@@ -315,11 +315,31 @@ documented code cannot reach a client as a generic `error`.
 | 409 | `email_taken`, `conflict` | duplicate email on register, or a write that conflicts with existing state |
 | 413 | `payload_too_large` | the request body is over 1 MB (see "Request size" below) |
 | 422 | `parts_exceed_session` | a session's parts add up to more than the session lasts |
+| 429 | `rate_limited` | too many failed sign-ins or sign-ups for that address or account; `Retry-After` and `details.retry_after_seconds` say how long |
 | 500 | `server_error` | an unexpected failure; the message carries the detail |
 | 501 | `live_payments_disabled` | a live payment was attempted while the money path is still fake |
 | 503 | `billing_not_configured` | no payment provider is configured for this deployment |
 
 A DELETE that RLS hides returns 404, never 204: the API asks for the deleted rows back and reports 404 when nothing came back.
+
+### Sign-in throttling
+
+`POST /api/login` and `POST /api/register` are limited on **two keys per attempt**: the client address
+(`ip:...`, first hop of `X-Forwarded-For` when a proxy sets it) and the account identifier (`id:` + the
+email lowercased and trimmed), so one address and one account are both defended. Only failures count.
+
+| rule | threshold | lock |
+|---|---|---|
+| burst | 10 failures for one key in 15 minutes | 15 minutes |
+| grind | 30 failures for one key in 24 hours | 1 hour |
+
+A locked attempt answers `429 rate_limited` with `Retry-After` in seconds and
+`details.retry_after_seconds`, never a silent 401 loop. A successful sign-in clears that account's counter.
+
+Counters live in `public.auth_throttle` (`0014_auth_throttle.sql`), written only through the definer
+functions `auth_check` and `auth_record`, so a deploy or a second instance does not reset them. Until
+0014 is applied to a database the same rules run in the API process's memory: that protects one instance
+but resets when it restarts, and it is a speed bump, not a wall.
 
 ### Session parts add up
 
@@ -344,8 +364,10 @@ Every response carries one, and it is true for this app: `default-src 'self'`, `
 
 ### Request size
 
-The largest request body the API accepts is **1 MB** (`PT_MAX_BODY_BYTES`, default 1048576). A
-bigger body is refused with `413 payload_too_large` before it is parsed. Nothing documented here
+The largest request body the API accepts is **1 MB** (`PT_MAX_BODY_BYTES`, default 1048576). A bigger
+body is refused with `413 payload_too_large` before it is parsed, with the connection closed after the
+answer so the client sees the status instead of a reset socket. A body under the limit is read
+normally: 600 KB is accepted, 1.2 MB is refused. Nothing documented here
 comes close: the biggest call is a bulk attendance batch or one game's box score.
 
 ### Parent links: `GET /api/player_guardians`, `POST /api/player_guardians/link`, `POST /api/player_guardians/unlink`

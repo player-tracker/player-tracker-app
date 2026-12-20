@@ -118,8 +118,84 @@ async function supa(path, { method = 'GET', token, body, headers = {} } = {}) {
   return { status: r.status, data };
 }
 
-function fail(res, status, error, message, details) {
-  send(res, status, { error, message, ...(details ? { details } : {}) });
+function fail(res, status, error, message, details, headers) {
+  send(res, status, { error, message, ...(details ? { details } : {}) }, headers || {});
+}
+
+// --- login and signup throttling -------------------------------------------------
+// Two keys per attempt: the address and the normalised account identifier, so one IP and one
+// account are both defended. Counters live in the database (0014) so a deploy does not reset them;
+// until that migration is applied the same rules run in memory, which is a speed bump rather than a
+// wall and is reported as such.
+const SHORT_LIMIT = 10, SHORT_WINDOW_MS = 15 * 60e3, SHORT_LOCK_MS = 15 * 60e3;
+const LONG_LIMIT = 30, LONG_WINDOW_MS = 24 * 3600e3, LONG_LOCK_MS = 3600e3;
+const memThrottle = new Map();
+let throttleDb = true;
+
+function clientIp(req) {
+  const fwd = (req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+  return fwd || (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function memCheck(key) {
+  const row = memThrottle.get(key);
+  if (!row) return { allowed: true, retry_after: 0 };
+  if (row.lockedUntil && row.lockedUntil > Date.now()) {
+    return { allowed: false, retry_after: Math.max(1, Math.ceil((row.lockedUntil - Date.now()) / 1000)) };
+  }
+  return { allowed: true, retry_after: 0 };
+}
+
+function memRecord(key, ok) {
+  if (ok) { memThrottle.delete(key); return { allowed: true, retry_after: 0 }; }
+  const now = Date.now();
+  const row = memThrottle.get(key) || { failures: 0, windowStart: now, longFailures: 0, longStart: now, lockedUntil: 0 };
+  if (now - row.windowStart > SHORT_WINDOW_MS) { row.failures = 0; row.windowStart = now; }
+  if (now - row.longStart > LONG_WINDOW_MS) { row.longFailures = 0; row.longStart = now; }
+  row.failures += 1;
+  row.longFailures += 1;
+  if (row.longFailures >= LONG_LIMIT) row.lockedUntil = now + LONG_LOCK_MS;
+  else if (row.failures >= SHORT_LIMIT) row.lockedUntil = now + SHORT_LOCK_MS;
+  memThrottle.set(key, row);
+  return memCheck(key);
+}
+
+async function throttleCheck(key) {
+  if (throttleDb) {
+    const r = await supa('/rest/v1/rpc/auth_check', { method: 'POST', body: { p_key: key } });
+    if (r.status < 400 && r.data && typeof r.data.allowed === 'boolean') return r.data;
+    if (r.status === 404) { throttleDb = false; console.warn('auth throttle: 0014 not applied, using in-memory counters'); }
+  }
+  return memCheck(key);
+}
+
+async function throttleRecord(key, ok) {
+  if (throttleDb) {
+    const r = await supa('/rest/v1/rpc/auth_record', { method: 'POST', body: { p_key: key, p_ok: ok } });
+    if (r.status < 400 && r.data && typeof r.data.allowed === 'boolean') return r.data;
+    if (r.status === 404) throttleDb = false;
+  }
+  return memRecord(key, ok);
+}
+
+function authKeys(req, email) {
+  return ['ip:' + clientIp(req), 'id:' + String(email || '').trim().toLowerCase()];
+}
+
+async function throttleGate(req, res, email) {
+  for (const key of authKeys(req, email)) {
+    const gate = await throttleCheck(key);
+    if (!gate.allowed) {
+      fail(res, 429, 'rate_limited', 'too many failed attempts; try again later',
+        { retry_after_seconds: gate.retry_after }, { 'retry-after': String(gate.retry_after) });
+      return false;
+    }
+  }
+  return true;
+}
+
+async function throttleOutcome(req, email, ok) {
+  for (const key of authKeys(req, email)) await throttleRecord(key, ok);
 }
 
 // map database/PostgREST errors to the API's documented error codes
@@ -151,6 +227,7 @@ const ERROR_STATUS = {
   conflict: 409, email_taken: 409,
   server_error: 500,
   payload_too_large: 413,
+  rate_limited: 429,
   live_payments_disabled: 501,
   billing_not_configured: 503,
 };
@@ -237,12 +314,15 @@ async function register(req, res) {
   const b = await readBody(req);
   if (!b || !b.email || !b.password || !b.academy) return fail(res, 400, 'invalid_request', 'academy, email and password are required');
   if (String(b.password).length < 12) return fail(res, 400, 'weak_password', 'password must be at least 12 characters');
+  if (!(await throttleGate(req, res, b.email))) return;
   const su = await supa('/auth/v1/signup', { method: 'POST', body: { email: b.email, password: b.password } });
   if (su.status >= 400) {
     const msg = (su.data && (su.data.msg || su.data.message || su.data.error_description)) || '';
     if (su.status === 422 || /already registered|already exists/i.test(msg)) {
+      await throttleOutcome(req, b.email, false);
       return fail(res, 409, 'email_taken', msg || 'this email already has an account');
     }
+    await throttleOutcome(req, b.email, false);
     return dbError(res, su);
   }
   const token = su.data.access_token;
@@ -255,8 +335,13 @@ async function register(req, res) {
 async function login(req, res) {
   const b = await readBody(req);
   if (!b || !b.email || !b.password) return fail(res, 400, 'invalid_request', 'email and password are required');
+  if (!(await throttleGate(req, res, b.email))) return;
   const r = await supa('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: b.email, password: b.password } });
-  if (r.status >= 400) return fail(res, 401, 'invalid_credentials', 'wrong email or password');
+  if (r.status >= 400) {
+    await throttleOutcome(req, b.email, false);
+    return fail(res, 401, 'invalid_credentials', 'wrong email or password');
+  }
+  await throttleOutcome(req, b.email, true);
   send(res, 200, { token: r.data.access_token, refresh_token: r.data.refresh_token, expires_in: r.data.expires_in });
 }
 
@@ -539,6 +624,15 @@ const server = http.createServer(async (req, res) => {
   const token = bearer(req);
   try {
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+    const declared = Number(req.headers['content-length'] || 0);
+    if (declared > MAX_BODY_BYTES) {
+      // answer before parsing, then close, so the client sees the 413 instead of a reset socket:
+      // a refusal a client cannot see is indistinguishable from a server that died.
+      res.writeHead(413, { ...CORS, connection: 'close', 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: 'payload_too_large', message: `request body is larger than ${MAX_BODY_BYTES} bytes` }));
+      req.destroy();
+      return;
+    }
     if (WEB_DIR && req.method === 'GET' && !url.pathname.startsWith('/api/')) return serveStatic(res, url);
     if (featureRoutes) {
       const handled = await featureRoutes(req, res, { url, parts, token, supa, send, fail, dbError, readBody, CORS });
@@ -574,7 +668,14 @@ const server = http.createServer(async (req, res) => {
     }
     fail(res, 404, 'not_found', 'unknown route');
   } catch (e) {
-    if (e && e.code === 'payload_too_large') return fail(res, 413, 'payload_too_large', e.message);
+    if (e && e.code === 'payload_too_large') {
+      if (!res.headersSent) {
+        res.writeHead(413, { ...CORS, connection: 'close', 'content-type': 'application/json' });
+        res.end(JSON.stringify({ error: 'payload_too_large', message: e.message }));
+      }
+      req.destroy();
+      return;
+    }
     fail(res, 500, 'server_error', e.message);
   }
 });
