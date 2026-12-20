@@ -1,0 +1,405 @@
+// The application shell.
+//
+// One app, one navigation, one auth session. The shell owns the header, the tabs, the language
+// switch and the screen host; a module owns only what it renders inside that host. Modules are
+// mounted through their exported `mount(root, ctx)` - never with their own top bar - so there is
+// exactly one navigation on screen.
+//
+// The design pass in web/index.html is the visual reference; this file is the application. The
+// CSS order in web/app.html (design system, module styles, design bridge) is what makes the module
+// screens look like the design pass.
+
+import { moduleById, modules, createApi, translate, dirOf } from '../modules/core/index.js';
+
+const params = new URLSearchParams(location.search);
+// Same origin by default (the API serves this page), overridable for local work: /app.html?api=http://localhost:8080
+const API_BASE = (params.get('api') || localStorage.getItem('pt.api') || '').replace(/\/$/, '');
+const TOKEN_KEY = 'pt.token';
+const LOCALE_KEY = 'pt.locale';
+
+const state = {
+  token: sessionStorage.getItem(TOKEN_KEY) || null,
+  me: null,
+  locale: localStorage.getItem(LOCALE_KEY) === 'en' ? 'en' : 'ar',
+  active: (location.hash || '').replace('#', '') || 'dashboard',
+  screen: null,
+};
+
+// Shell-owned strings. Module strings live in each module's i18n.
+const S = {
+  ar: {
+    appName: 'Player Tracker',
+    signIn: 'تسجيل الدخول',
+    email: 'البريد الإلكتروني',
+    password: 'كلمة السر',
+    signInBtn: 'دخول',
+    signOut: 'خروج',
+    language: 'English',
+    noAcademy: 'الحساب ده مش مربوط بأكاديمية. كلّم صاحب الأكاديمية يضيفك.',
+    wrongLogin: 'البريد أو كلمة السر غلط.',
+    matches: 'المباريات',
+    newMatch: 'مباراة جديدة',
+    team: 'الفريق',
+    date: 'التاريخ',
+    opponent: 'المنافس',
+    ourScore: 'نقاطنا',
+    theirScore: 'نقاط المنافس',
+    save: 'حفظ المباراة',
+    saved: 'تم حفظ المباراة.',
+    noMatches: 'مفيش مباريات مسجلة لسه.',
+    pickTeam: 'اختر فريق',
+    required: 'اختار الفريق والمنافس والتاريخ.',
+    bootFail: 'تعذر تحميل البيانات. جرّب تحديث الصفحة.',
+  },
+  en: {
+    appName: 'Player Tracker',
+    signIn: 'Sign in',
+    email: 'Email',
+    password: 'Password',
+    signInBtn: 'Sign in',
+    signOut: 'Sign out',
+    language: 'العربية',
+    noAcademy: 'This account is not attached to an academy yet. Ask the academy owner to add you.',
+    wrongLogin: 'Wrong email or password.',
+    matches: 'Matches',
+    newMatch: 'New match',
+    team: 'Team',
+    date: 'Date',
+    opponent: 'Opponent',
+    ourScore: 'Our score',
+    theirScore: 'Their score',
+    save: 'Save match',
+    saved: 'Match saved.',
+    noMatches: 'No matches recorded yet.',
+    pickTeam: 'Pick a team',
+    required: 'Team, opponent and date are required.',
+    bootFail: 'Could not load your data. Try reloading the page.',
+  },
+};
+
+function t(key) {
+  return (S[state.locale] && S[state.locale][key]) || key;
+}
+
+const api = createApi({
+  baseUrl: API_BASE,
+  getToken: () => state.token,
+  onUnauthorized: () => signOut(),
+});
+
+async function call(path, { method = 'GET', body } = {}) {
+  const res = await fetch(API_BASE + path, {
+    method,
+    headers: {
+      accept: 'application/json',
+      ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+      ...(state.token ? { authorization: 'Bearer ' + state.token } : {}),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    const err = new Error((data && (data.message || data.error)) || 'request failed');
+    err.status = res.status;
+    err.code = data && data.error;
+    throw err;
+  }
+  return data;
+}
+
+function el(tag, props = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else if (k === 'onClick') node.addEventListener('click', v);
+    else if (k === 'attrs') for (const [a, av] of Object.entries(v)) node.setAttribute(a, av);
+    else node[k] = v;
+  }
+  for (const c of children.flat()) if (c != null) node.append(c);
+  return node;
+}
+
+// ------------------------------- auth -----------------------------------
+
+function renderLogin(message, kind) {
+  document.documentElement.lang = state.locale;
+  document.documentElement.dir = dirOf(state.locale);
+  const email = el('input', { type: 'email', id: 'login-email', autocomplete: 'username', required: true, dir: 'ltr' });
+  const password = el('input', { type: 'password', id: 'login-password', autocomplete: 'current-password', required: true });
+  const msg = el('p', { class: 'pt-login-msg', text: message || '' });
+  if (kind) msg.dataset.kind = kind;
+
+  const form = el(
+    'form',
+    { class: 'pt-login-card' },
+    el(
+      'div',
+      { class: 'pt-login-head' },
+      el('img', { src: 'assets/img/logo.png', alt: '' }),
+      el('div', {}, el('h1', { class: 'pt-login-title', text: t('appName') }), el('p', { class: 'pt-login-sub', text: t('signIn') })),
+    ),
+    el('label', {}, el('span', { text: t('email') }), email),
+    el('label', {}, el('span', { text: t('password') }), password),
+    msg,
+    el('button', { class: 'pt-shell-btn pt-shell-btn-primary', type: 'submit', text: t('signInBtn') }),
+    el('button', {
+      class: 'pt-login-switch',
+      type: 'button',
+      text: t('language'),
+      onClick: () => {
+        state.locale = state.locale === 'ar' ? 'en' : 'ar';
+        localStorage.setItem(LOCALE_KEY, state.locale);
+        renderLogin(message, kind);
+      },
+    }),
+  );
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    msg.textContent = '';
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const out = await call('/api/login', { method: 'POST', body: { email: email.value.trim(), password: password.value } });
+      state.token = out.token;
+      sessionStorage.setItem(TOKEN_KEY, out.token);
+      await boot();
+    } catch (err) {
+      msg.textContent = err.code === 'invalid_credentials' ? t('wrongLogin') : err.message || t('wrongLogin');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.body.replaceChildren(el('div', { class: 'pt-login' }, form));
+  email.focus();
+}
+
+function signOut() {
+  state.token = null;
+  state.me = null;
+  sessionStorage.removeItem(TOKEN_KEY);
+  if (state.screen && state.screen.destroy) state.screen.destroy();
+  state.screen = null;
+  renderLogin();
+}
+
+// ------------------------------- screens --------------------------------
+
+// The shell's own screen for fixtures and results. It is not part of the core module because the
+// games module owns box scores and reports; this is the one screen the shell has to provide to
+// finish the day-to-day loop (a match result that then shows on the dashboard).
+function mountMatches(host) {
+  const wrap = el('div', { class: 'pt-matches' });
+  const msg = el('p', { class: 'pt-matches-msg', text: '' });
+  const listBox = el('div', { class: 'pt-matches-card' });
+  let teams = [];
+
+  const teamSelect = el('select', { id: 'match-team' });
+  const date = el('input', { type: 'date', id: 'match-date', value: new Date().toISOString().slice(0, 10) });
+  const opponent = el('input', { type: 'text', id: 'match-opponent' });
+  const our = el('input', { type: 'number', id: 'match-our', min: '0', value: '0', dir: 'ltr' });
+  const their = el('input', { type: 'number', id: 'match-their', min: '0', value: '0', dir: 'ltr' });
+
+  const form = el(
+    'form',
+    { class: 'pt-matches-card' },
+    el('h2', { text: t('newMatch') }),
+    el(
+      'div',
+      { class: 'pt-matches-grid' },
+      el('label', {}, el('span', { text: t('team') }), teamSelect),
+      el('label', {}, el('span', { text: t('date') }), date),
+      el('label', {}, el('span', { text: t('opponent') }), opponent),
+      el('label', {}, el('span', { text: t('ourScore') }), our),
+      el('label', {}, el('span', { text: t('theirScore') }), their),
+    ),
+    msg,
+    el('button', { class: 'pt-shell-btn pt-shell-btn-primary', type: 'submit', text: t('save') }),
+  );
+
+  async function load() {
+    const [teamRows, gameRows] = await Promise.all([
+      api.teams.list(),
+      call('/api/matches?select=*&order=date.desc&limit=50'),
+    ]);
+    teams = teamRows;
+    teamSelect.replaceChildren(el('option', { value: '', text: t('pickTeam') }), ...teams.map((team) => el('option', { value: team.id, text: team.name })));
+    const rows = (gameRows || []).map((g) => {
+      const team = teams.find((x) => x.id === g.team_id);
+      return el(
+        'tr',
+        {},
+        el('td', { class: 'pt-num', text: g.date }),
+        el('td', { text: team ? team.name : '-' }),
+        el('td', { text: g.opponent }),
+        el('td', { class: 'pt-num', text: `${g.our_score} - ${g.their_score}` }),
+        el('td', { text: g.status }),
+      );
+    });
+    listBox.replaceChildren(
+      el('h2', { text: t('matches') }),
+      rows.length
+        ? el(
+            'table',
+            {},
+            el('thead', {}, el('tr', {}, ...[t('date'), t('team'), t('opponent'), t('ourScore'), 'status'].map((h) => el('th', { text: h })))),
+            el('tbody', {}, ...rows),
+          )
+        : el('p', { class: 'pt-matches-empty', text: t('noMatches') }),
+    );
+  }
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    msg.textContent = '';
+    if (!teamSelect.value || !opponent.value.trim() || !date.value) {
+      msg.textContent = t('required');
+      return;
+    }
+    try {
+      await call('/api/matches', {
+        method: 'POST',
+        body: {
+          team_id: teamSelect.value,
+          date: date.value,
+          opponent: opponent.value.trim(),
+          our_score: Number(our.value || 0),
+          their_score: Number(their.value || 0),
+          status: 'final',
+        },
+      });
+      msg.textContent = t('saved');
+      msg.dataset.kind = 'ok';
+      opponent.value = '';
+      our.value = '0';
+      their.value = '0';
+      await load();
+      if (state.active === 'matches') go('matches');
+    } catch (err) {
+      msg.textContent = err.message;
+    }
+  });
+
+  wrap.append(form, listBox);
+  host.append(wrap);
+  load().catch((err) => {
+    msg.textContent = err.message;
+  });
+
+  return { destroy() {} };
+}
+
+function screenById(id) {
+  const core = moduleById(id);
+  if (core) return core;
+  if (id === 'matches') {
+    return { id: 'matches', titleKey: null, mount: (host) => mountMatches(host) };
+  }
+  return null;
+}
+
+const NAV = () => [...modules.map((m) => ({ id: m.id, title: translate(state.locale, m.titleKey) })), { id: 'matches', title: t('matches') }];
+
+function renderApp() {
+  document.documentElement.lang = state.locale;
+  document.documentElement.dir = dirOf(state.locale);
+
+  const host = el('main', { class: 'pt-shell-screen', id: 'pt-screen' });
+  const nav = el('nav', { class: 'pt-shell-nav', attrs: { role: 'tablist' } });
+
+  function paintNav() {
+    nav.replaceChildren(
+      ...NAV().map((item) =>
+        el('button', {
+          class: 'pt-shell-tab',
+          type: 'button',
+          text: item.title,
+          attrs: { role: 'tab', 'aria-selected': item.id === state.active ? 'true' : 'false' },
+          onClick: () => go(item.id),
+        }),
+      ),
+    );
+  }
+
+  const header = el(
+    'header',
+    { class: 'pt-shell-header' },
+    el('div', { class: 'pt-shell-brand' }, el('img', { src: 'assets/img/logo.png', alt: '' }), el('span', { text: t('appName') })),
+    nav,
+    el(
+      'div',
+      { class: 'pt-shell-right' },
+      el('span', { class: 'pt-shell-who', text: state.me ? state.me.email : '', attrs: { dir: 'ltr' } }),
+      el('button', {
+        class: 'pt-shell-btn',
+        type: 'button',
+        text: t('language'),
+        onClick: () => {
+          state.locale = state.locale === 'ar' ? 'en' : 'ar';
+          localStorage.setItem(LOCALE_KEY, state.locale);
+          renderApp();
+        },
+      }),
+      el('button', { class: 'pt-shell-btn', type: 'button', text: t('signOut'), onClick: () => signOut() }),
+    ),
+  );
+
+  document.body.replaceChildren(el('div', { class: 'pt-shell' }, header, host));
+  paintNav();
+
+  function go(id, nextParams) {
+    const screen = screenById(id);
+    if (!screen) return;
+    if (state.screen && state.screen.destroy) state.screen.destroy();
+    state.active = id;
+    if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
+    paintNav();
+    host.replaceChildren();
+    state.screen = screen.mount(host, {
+      api,
+      me: state.me,
+      locale: state.locale,
+      params: nextParams || null,
+      onNavigate: go,
+    });
+  }
+
+  state.go = go;
+  if (!screenById(state.active)) state.active = 'dashboard';
+  go(state.active);
+}
+
+// -------------------------------- boot ----------------------------------
+
+async function boot() {
+  if (!state.token) {
+    renderLogin();
+    return;
+  }
+  try {
+    const me = await api.me();
+    state.me = me;
+    if (!me || !me.role) {
+      renderLogin(t('noAcademy'));
+      return;
+    }
+    renderApp();
+  } catch (err) {
+    if (err && err.status === 401) {
+      signOut();
+      return;
+    }
+    renderLogin(t('bootFail') + (err && err.message ? ` (${err.message})` : ''));
+  }
+}
+
+window.addEventListener('hashchange', () => {
+  const id = (location.hash || '').replace('#', '');
+  if (id && id !== state.active && state.go) state.go(id);
+});
+
+boot();

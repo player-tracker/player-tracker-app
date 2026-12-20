@@ -1,0 +1,248 @@
+/* ==========================================================================
+   Core module — design bridge
+   Maps web/modules/core/styles.css onto the shared design system (tokens.css,
+   components.css) without touching a single line of markup or JS.
+
+   Link it once, after the module stylesheet:
+
+     <link rel="stylesheet" href="/web/modules/core/styles.css" />
+     <link rel="stylesheet" href="/web/modules/core/design-bridge.css" />
+
+   What it changes: brand colours and dark-mode surfaces, typeface and type
+   scale, touch targets, focus rings, card/stat/pill metrics, the logo, and the
+   desktop header. What it does not change: any class name, any DOM, any rule
+   that carries behaviour.
+   ========================================================================== */
+
+/* ---- 1. the real typeface ------------------------------------------------ */
+/* IBM Plex Sans Arabic, already in the repo at web/assets/fonts/ */
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-arabic-400.woff2") format("woff2");font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-arabic-500.woff2") format("woff2");font-weight:500;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-arabic-600.woff2") format("woff2");font-weight:600;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-arabic-700.woff2") format("woff2");font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-latin-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-latin-500.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-latin-600.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-latin-700.woff2") format("woff2");font-weight:700;font-display:swap}
+
+/* ---- 2. tokens: the module's own variables, set to brand values ---------- */
+/* One block. Every colour the module paints comes through these. */
+:root {
+  --ptc-navy: #06182d;          /* was #0b1f3a — brand navy */
+  --ptc-navy-soft: #0b2542;     /* was #12305a */
+  --ptc-orange: #ff7900;        /* was #f58220 — brand orange */
+  --ptc-orange-soft: #fff4ea;
+  --ptc-bg: #f5f7fa;            /* was #f4f6fa */
+  --ptc-surface: #ffffff;
+  --ptc-text: #06182d;          /* was #0f172a — navy ink, not slate */
+  --ptc-muted: #5b6b7f;         /* was #5b6b82 */
+  --ptc-border: #dde5ee;        /* was #e2e8f0 — brand line */
+  --ptc-ok: #0b7a55;            /* text-safe green; was #12805c */
+  --ptc-ok-bg: #dcfaee;
+  --ptc-bad: #b42318;
+  --ptc-bad-bg: #fee4e2;
+  --ptc-warn: #8a5b00;
+  --ptc-warn-bg: #fdf1d4;
+  --ptc-info: #1d4ed8;
+  --ptc-info-bg: #dbeafe;
+  --ptc-radius: 14px;
+  --ptc-shadow: 0 1px 2px rgba(4, 16, 29, 0.06), 0 6px 20px rgba(4, 16, 29, 0.07);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ptc-bg: #06182d;
+    --ptc-surface: #0b2542;
+    --ptc-text: #f5f7fa;
+    --ptc-muted: #9fb2c6;
+    --ptc-border: #24425e;
+    --ptc-ok: #34d399;
+    --ptc-ok-bg: #0d2c22;
+    --ptc-bad: #f87171;
+    --ptc-bad-bg: #33161a;
+    --ptc-warn: #fbbf24;
+    --ptc-warn-bg: #33260f;
+    --ptc-info: #7aa2ff;
+    --ptc-info-bg: #16213f;
+    --ptc-orange-soft: #33220f;
+    --ptc-shadow: none;
+  }
+}
+
+[data-theme="dark"] {
+  --ptc-bg: #06182d;
+  --ptc-surface: #0b2542;
+  --ptc-text: #f5f7fa;
+  --ptc-muted: #9fb2c6;
+  --ptc-border: #24425e;
+  --ptc-ok: #34d399;
+  --ptc-ok-bg: #0d2c22;
+  --ptc-bad: #f87171;
+  --ptc-bad-bg: #33161a;
+  --ptc-warn: #fbbf24;
+  --ptc-warn-bg: #33260f;
+  --ptc-info: #7aa2ff;
+  --ptc-info-bg: #16213f;
+  --ptc-orange-soft: #33220f;
+  --ptc-shadow: none;
+}
+
+/* ---- 3. type ------------------------------------------------------------- */
+body {
+  font-family: "Plex Arabic", "IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-size: 16px;              /* was 15px */
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  color: var(--ptc-text);
+}
+.ptc-h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.01em; }
+.ptc-h2 { font-size: 1.06rem; font-weight: 600; }
+.ptc-h3 { font-size: 0.8rem; font-weight: 600; color: var(--ptc-muted); letter-spacing: 0.01em; margin: 14px 0 6px; }
+.ptc-sub { font-size: 0.9rem; line-height: 1.5; }
+.ptc-muted,
+.ptc-today,
+.ptc-note { font-size: 0.86rem; line-height: 1.5; }
+.ptc-label { font-size: 0.8rem; font-weight: 500; color: var(--ptc-muted); }
+.ptc-hint { font-size: 0.78rem; line-height: 1.45; }
+
+/* ---- 4. header: brand mark + app-bar metrics ----------------------------- */
+.ptc-topbar { padding: 10px 16px; min-height: 56px; }
+.ptc-brand { font-size: 1rem; font-weight: 600; gap: 10px; }
+.ptc-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: transparent url("../../assets/img/logo.png") center / contain no-repeat;
+  color: transparent;            /* the whistle glyph stays in the DOM, unseen */
+  font-size: 0;
+  overflow: hidden;
+}
+.ptc-logo svg { display: none; }
+.ptc-tab { min-height: 40px; border-radius: 10px; font-size: 0.9rem; font-weight: 500; }
+.ptc-tab.is-active { font-weight: 600; background: var(--ptc-orange); }
+.ptc-lang { min-height: 36px; border-radius: 10px; font-size: 0.85rem; font-weight: 500; }
+
+/* ---- 5. frame ------------------------------------------------------------ */
+.ptc-main { padding: 18px 16px 48px; }
+.ptc-screen { gap: 14px; }
+
+/* ---- 6. cards ------------------------------------------------------------ */
+.ptc-card { padding: 16px; gap: 10px; border-radius: var(--ptc-radius); }
+.ptc-card-title { font-weight: 600; }
+.ptc-grid { gap: 12px; }
+
+/* ---- 7. stats: the brand's KPI card ------------------------------------- */
+.ptc-stats { gap: 10px; }
+.ptc-stat {
+  padding: 14px 16px;
+  gap: 4px;
+  border-radius: 12px;
+  border-inline-start: 3px solid var(--ptc-border);   /* tone accent, like the design pass */
+}
+.ptc-stat-label { font-size: 0.78rem; font-weight: 500; }
+.ptc-stat-value { font-size: 1.75rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; }
+.ptc-stat-hint { font-size: 0.76rem; font-weight: 500; }
+.ptc-stat-navy { border-inline-start-color: var(--ptc-navy-soft); }
+.ptc-stat-ok   { border-inline-start-color: var(--ptc-ok); }
+.ptc-stat-warn { border-inline-start-color: var(--ptc-warn); }
+.ptc-stat-bad  { border-inline-start-color: var(--ptc-bad); }
+
+/* ---- 8. rows ------------------------------------------------------------- */
+.ptc-row { padding: 12px 0; }
+.ptc-row-title { font-size: 0.95rem; }
+.ptc-row-sub { font-size: 0.84rem; }
+.ptc-row-meta { font-size: 0.8rem; gap: 6px 12px; }
+.ptc-jersey {
+  min-width: 38px;
+  height: 26px;
+  border-radius: 8px;
+  background: var(--ptc-navy-soft);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.76rem;
+}
+
+/* ---- 9. buttons, inputs, chips: 44px touch targets ----------------------- */
+.ptc-btn { min-height: 44px; padding: 0 16px; border-radius: 10px; font-size: 0.9rem; font-weight: 600; }
+.ptc-btn-primary { background: var(--ptc-orange); border-color: var(--ptc-orange); }
+.ptc-btn-ghost { font-weight: 500; }
+.ptc-input, .ptc-textarea { min-height: 44px; border-radius: 10px; font-size: 1rem; }
+.ptc-chip { min-height: 38px; font-size: 0.88rem; font-weight: 500; }
+.ptc-iconbtn { min-width: 44px; min-height: 44px; border-radius: 10px; }
+
+/* focus: the module's own outline is kept, on the brand orange */
+.ptc-input:focus-visible, .ptc-btn:focus-visible, .ptc-chip:focus-visible,
+.ptc-tab:focus-visible, .ptc-seg-btn:focus-visible, .ptc-iconbtn:focus-visible {
+  outline: 2px solid var(--ptc-orange);
+  outline-offset: 2px;
+}
+
+/* ---- 10. pills ----------------------------------------------------------- */
+.ptc-pill {
+  min-height: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+/* ---- 11. banners, dialogs, toasts --------------------------------------- */
+.ptc-banner { border-radius: 12px; padding: 12px 14px; border-inline-start-width: 3px; }
+.ptc-banner-title { font-weight: 600; }
+.ptc-dialog { border-radius: 16px; box-shadow: 0 18px 48px rgba(4, 16, 29, 0.28); }
+.ptc-dialog::backdrop { background: rgba(6, 24, 45, 0.42); }
+.ptc-toast { border-radius: 12px; font-weight: 500; }
+
+/* ---- 12. segmented control (attendance states, scores) ------------------- */
+.ptc-seg { border-radius: 10px; padding: 3px; }
+.ptc-seg-btn { min-height: 38px; border-radius: 8px; font-size: 0.82rem; font-weight: 500; }
+.ptc-seg-btn.is-active { font-weight: 600; }
+.ptc-seg-btn.is-present.is-active { background: var(--ptc-ok); }
+.ptc-seg-btn.is-absent.is-active { background: var(--ptc-bad); }
+.ptc-seg-btn.is-late.is-active { background: var(--ptc-warn); }
+.ptc-seg-btn.is-excused.is-active { background: var(--ptc-info); }
+
+/* ---- 13. desktop: an app header, not a stretched phone ------------------ */
+@media (min-width: 1024px) {
+  .ptc-topbar { min-height: 64px; padding-inline: max(24px, calc((100% - 1120px) / 2)); }
+  .ptc-brand { font-size: 1.05rem; }
+  .ptc-logo { width: 36px; height: 36px; border-radius: 11px; }
+  .ptc-main { padding: 24px 24px 64px; max-width: 1120px; }
+  .ptc-h1 { font-size: 1.65rem; }
+  .ptc-stat-value { font-size: 1.9rem; }
+  .ptc-card { padding: 20px; }
+  .ptc-row { padding: 14px 0; }
+}
+
+/* ---- 14. small phones ---------------------------------------------------- */
+@media (max-width: 359px) {
+  .ptc-main { padding: 12px 10px 40px; }
+  .ptc-stat-value { font-size: 1.5rem; }
+  .ptc-pill { font-size: 0.72rem; }
+}
+
+/* ---- 15. optional: two content columns at desktop ------------------------ */
+/* The module paints its cards as direct children of .ptc-screen, so on a wide
+   screen they stack full-bleed and the page reads as a stretched phone. This
+   block only fires when a screen actually has two or more cards, so single-card
+   screens (and the empty states) keep the full measure. Remove it if the shell
+   moves to a sidebar layout instead. */
+@media (min-width: 1024px) {
+  .ptc-screen:has(> .ptc-card ~ .ptc-card) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .ptc-screen:has(> .ptc-card ~ .ptc-card) > * { grid-column: 1 / -1; }
+  .ptc-screen:has(> .ptc-card ~ .ptc-card) > .ptc-card { grid-column: auto; }
+}
+
+/* ---- 16. score rows: fit the 1-5 control at 360px ------------------------ */
+/* At 360 the label plus six buttons (5 scores + clear) is wider than the card,
+   so the control used to spill past the card edge. The control now takes its own
+   full-width line and the buttons share it. */
+.ptc-score-row { gap: 6px; }
+.ptc-seg-score { flex: 1 1 100%; width: 100%; justify-content: space-between; }
+.ptc-seg-score .ptc-seg-btn,
+.ptc-seg-score .ptc-seg-clear { flex: 1 1 0; min-width: 0; padding: 0; }

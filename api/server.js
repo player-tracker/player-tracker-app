@@ -4,8 +4,33 @@
 // No dependencies: node:http and the built-in fetch (Node 18+).
 
 const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const PORT = Number(process.env.PORT || 8000);
+// Serve the app from this process when PT_WEB_DIR points at web/. One origin means no CORS in the
+// browser, one deploy target, and the app and the API can never drift apart by hostname.
+const WEB_DIR = process.env.PT_WEB_DIR ? path.resolve(process.env.PT_WEB_DIR) : '';
+const MIME = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+  '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8',
+};
+
+function serveStatic(res, url) {
+  let rel = decodeURIComponent(url.pathname);
+  if (rel === '/' || rel === '') rel = '/app.html';
+  const full = path.resolve(WEB_DIR, '.' + rel);
+  if (!full.startsWith(WEB_DIR)) { res.writeHead(403, CORS); return res.end('forbidden'); }
+  fs.readFile(full, (err, buf) => {
+    if (err) { res.writeHead(404, { ...CORS, 'content-type': 'text/plain; charset=utf-8' }); return res.end('not found'); }
+    res.writeHead(200, { ...CORS, 'content-type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' });
+    res.end(buf);
+  });
+}
+
 const STARTED_AT = new Date().toISOString();
 let COMMIT = process.env.PT_COMMIT || null;
 try { COMMIT = require('node:child_process').execSync('git rev-parse --short HEAD', { cwd: __dirname }).toString().trim(); } catch (e) { /* not a git checkout */ }
@@ -431,6 +456,7 @@ const server = http.createServer(async (req, res) => {
   const token = bearer(req);
   try {
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+    if (WEB_DIR && req.method === 'GET' && !url.pathname.startsWith('/api/')) return serveStatic(res, url);
     if (featureRoutes) {
       const handled = await featureRoutes(req, res, { url, parts, token, supa, send, fail, dbError, readBody, CORS });
       if (handled) return;
