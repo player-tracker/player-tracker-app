@@ -338,11 +338,12 @@ export function moneyKpi(piasters, locale = 'ar') {
  * dash, never a zero-height bar: "no data" and "0%" are different facts.
  */
 export function trendBars(points, { aria = '', locale = 'ar', showValue = true } = {}) {
-  const root = h('div', { class: 'pt-trend', attrs: { role: 'img', 'aria-label': aria } });
-  for (const point of points || []) {
+  const points_ = points || [];
+  const root = h('div', { class: `pt-trend${points_.length < 8 ? ' is-short' : ''}`, attrs: { role: 'img', 'aria-label': aria } });
+  for (const point of points_) {
     const missing = point.pct === null || point.pct === undefined;
     const col = h('div', { class: `pt-trend__col${missing ? ' is-missing' : ''}`, title: `${point.week}: ${missing ? '—' : `${point.pct}%`}` });
-    if (showValue) col.append(h('span', { class: 'pt-trend__val', text: missing ? '—' : `${Math.round(point.pct)}` }));
+    if (showValue) col.append(h('span', { class: 'pt-trend__val', text: missing ? '—' : `${Math.round(point.pct)}%` }));
     const bar = h('div', { class: 'pt-trend__bar' });
     if (!missing) bar.append(h('i', { style: { height: `${Math.max(4, Math.min(100, point.pct))}%` } }));
     col.append(bar, h('span', { class: 'pt-trend__lbl', text: point.label || point.week }));

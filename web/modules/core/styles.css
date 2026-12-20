@@ -1326,6 +1326,13 @@ body {
   gap: 6px;
   align-items: end;
   height: 132px;
+  max-width: 100%;
+  overflow: hidden;
+}
+/* a short series must not stretch into one giant bar */
+.pt-trend.is-short {
+  grid-auto-columns: minmax(0, 44px);
+  justify-content: start;
 }
 .pt-trend__col {
   display: flex;
@@ -1378,4 +1385,17 @@ body {
 }
 .ptc-stats-3 {
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
+
+/* no screen may scroll the page sideways */
+.ptc-screen,
+.ptc-main {
+  max-width: 100%;
+  overflow-x: clip;
+}
+.ptc-topbar {
+  max-width: 100vw;
+}
+.ptc-tabs {
+  min-width: 0;
 }

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Player Tracker · core module harness</title>
     <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="../design-bridge.css" />
     <style>
       .harness {
         display: flex;
@@ -107,6 +108,11 @@
       }
 
       async function real() {
+        // Scriptable real session for the end-to-end walk (fake test accounts only):
+        // ?mode=real&base=...&email=...&pass=...
+        if (params.get('base')) $('base').value = params.get('base');
+        if (params.get('email')) $('email').value = params.get('email');
+        if (params.get('pass')) $('pass').value = params.get('pass');
         const base = $('base').value.replace(/\/$/, '');
         const api = createApi({ baseUrl: base, getToken: () => localStorage.getItem('pt-token') });
         try {
