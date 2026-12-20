@@ -59,7 +59,14 @@ export const dashboardScreen = {
         statCard({
           label: t('dashboard.statAttendance'),
           value: data.attendance_pct === null ? '—' : num(`${data.attendance_pct}%`),
-          hint: data.attendance_pct === null ? t('dashboard.noRecords') : null,
+          // 100% off a single record is true and misleading. The server sends the
+          // denominator, so the number carries how thin its evidence is.
+          hint:
+            data.attendance_pct === null
+              ? t('dashboard.noRecords')
+              : data.attendance_records > 0
+                ? t('dashboard.fromRecords', { n: String(data.attendance_records) })
+                : null,
           tone: data.attendance_pct === null ? 'muted' : data.attendance_pct >= 80 ? 'ok' : 'warn',
         }),
         statCard({

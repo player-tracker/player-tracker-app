@@ -241,6 +241,7 @@ async function main() {
   check('dashboard KPI active players = 1', stat('لاعبين نشطين').includes('1'), stat('لاعبين نشطين'));
   check('dashboard KPI sessions this month = 1', stat('حصص الشهر').includes('1'), stat('حصص الشهر'));
   check('dashboard KPI attendance = 100%', stat('نسبة الحضور').includes('100%'), stat('نسبة الحضور'));
+  check('the attendance KPI carries the count it is measured on', stat('نسبة الحضور').includes('من 1 سجل'), stat('نسبة الحضور'));
   check('dashboard lists the upcoming session', dash.includes('الحصص القادمة') && dash.includes('فريق البراعم'), dash.slice(0, 200));
   await shot('07-dashboard');
 

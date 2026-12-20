@@ -424,6 +424,7 @@ export function createMockApi({ role = 'owner', data = seed() } = {}) {
           .slice(0, 10)
           .map((s) => ({ id: s.id, date: s.date, start_at: s.start_at, title: s.title, team: teamName(s.team_id), kind: s.kind })),
         attendance_pct: pct,
+        attendance_records: completed,
         evaluation_avg: scored.length ? Math.round((100 * scored.reduce((a, b) => a + b, 0)) / scored.length) / 100 : null,
         evaluated_players_this_month: new Set(db.evaluations.filter((e) => e.date >= `${month}-01`).map((e) => e.player_id)).size,
         pending_approvals: db.players.filter((p) => p.active === false).length,
