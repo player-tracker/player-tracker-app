@@ -64,14 +64,14 @@ export const dashboardScreen = {
         }),
         statCard({
           label: t('dashboard.statEvaluation'),
-          value: data.evaluation_avg === null ? '—' : num(`${data.evaluation_avg}/5`),
+          value: data.evaluation_avg === null ? h('span', { class: 'ptc-stat-value-text', text: t('dashboard.noEvaluations') }) : num(`${data.evaluation_avg}/5`),
           hint: `${data.evaluated_players_this_month}/${data.active_players} ${t('dashboard.evaluated')}`,
           tone: 'navy',
         }),
         data.pending_approvals
           ? statCard({ label: t('dashboard.pending'), value: num(data.pending_approvals), tone: 'warn' })
           : null,
-        data.overdue_invoices === null
+        data.overdue_invoices === null || (!data.overdue_invoices && !data.invoices)
           ? null
           : statCard({
               label: t('dashboard.statOverdue'),
@@ -81,8 +81,11 @@ export const dashboardScreen = {
             }),
       );
 
+      const moneyIsSilent =
+        !data.money ||
+        (!data.money.billed_piasters && !data.money.collected_piasters && !data.money.outstanding_piasters && !data.invoices);
       const money =
-        data.money === null
+        data.money === null || moneyIsSilent
           ? null
           : card(
               h('h2', { class: 'ptc-h2', text: t('dashboard.money') }),

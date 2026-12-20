@@ -218,6 +218,8 @@ async function main() {
   await shot('05-attendance-empty');
   await clickText('حاضر');
   await clickText('حفظ الحضور');
+  check('the save is confirmed next to the button, not in a corner', await waitFor('تم حفظ الحضور.'), await text());
+  await shot('06a-attendance-toast');
   check('attendance saved and the rate appears', await waitFor('نسبة الحضور: 100%'), await text());
   await shot('06-attendance-saved');
   const overflow = await evaluate(`(() => {

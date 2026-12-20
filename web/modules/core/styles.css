@@ -1124,20 +1124,20 @@ body {
   font-weight: 700;
 }
 .ptc-seg-btn.is-present.is-active {
-  background: var(--ptc-ok-bg);
-  color: var(--ptc-ok);
+  background: var(--ptc-ok);
+  color: #fff;
 }
 .ptc-seg-btn.is-absent.is-active {
-  background: var(--ptc-bad-bg);
-  color: var(--ptc-bad);
+  background: var(--ptc-bad);
+  color: #fff;
 }
 .ptc-seg-btn.is-late.is-active {
-  background: var(--ptc-warn-bg);
-  color: var(--ptc-warn);
+  background: var(--ptc-warn);
+  color: #fff;
 }
 .ptc-seg-btn.is-excused.is-active {
-  background: var(--ptc-info-bg);
-  color: var(--ptc-info);
+  background: var(--ptc-info);
+  color: #fff;
 }
 .ptc-seg-score {
   flex-wrap: nowrap;
@@ -1398,4 +1398,24 @@ body {
 }
 .ptc-tabs {
   min-width: 0;
+}
+.ptc-stat-value-text {
+  font-size: var(--pt-fs-sm, 13px);
+  font-weight: 600;
+  color: var(--ptc-muted);
+}
+.ptc-toast-inline {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-start: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--ptc-ok-bg);
+  color: var(--ptc-ok);
+  font-size: var(--pt-fs-sm, 13px);
+  font-weight: 600;
+}
+.ptc-toast-inline-info {
+  background: var(--ptc-info-bg);
+  color: var(--ptc-info);
 }

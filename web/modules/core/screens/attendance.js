@@ -247,9 +247,12 @@ export const attendanceScreen = {
               records: state.records,
               draft: state.draft,
             });
-            if (!result.saved && !result.cleared) toast(t('attendance.noChanges'), 'info');
-            else toast(t('attendance.saved'));
+            // Refresh first: it re-renders the card, so a toast anchored to the old
+            // button would be wiped before anyone could read it.
             await controller.refresh();
+            const anchor = root.querySelector('[data-ptc-save]') || saveBtn;
+            if (!result.saved && !result.cleared) toast(t('attendance.noChanges'), 'info', { anchor });
+            else toast(t('attendance.saved'), 'ok', { anchor });
           } catch (err) {
             view.showError(err);
           } finally {
@@ -258,6 +261,8 @@ export const attendanceScreen = {
           }
         },
       });
+
+      saveBtn.dataset.ptcSave = '';
 
       const markAll = button(t('attendance.markAllPresent'), {
         kind: 'ghost',
@@ -277,9 +282,8 @@ export const attendanceScreen = {
             ? h(
                 'div',
                 { class: 'ptc-row-meta' },
-                h('span', { text: `${t('attendance.date')}: ${fmtDate(session.date, view.locale, { weekday: 'long', day: 'numeric', month: 'long' })}` }),
-                h('span', { text: `${fmtTime(session.start_at)} – ${fmtTime(session.end_at)}` }),
                 session.title ? h('span', { text: session.title }) : null,
+                session.kind ? h('span', { text: t(`trainings.kind.${session.kind}`) }) : null,
               )
             : null,
           h('p', { class: 'ptc-hint', text: t('attendance.notAbsentNote') }),
