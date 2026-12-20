@@ -405,6 +405,9 @@ async function dashboard(req, res, token) {
     upcoming_sessions: sessions.filter((s2) => s2.date >= today).slice(0, 10)
       .map((s2) => ({ id: s2.id, date: s2.date, start_at: s2.start_at, title: s2.title, team: teamName[s2.team_id] || null, kind: s2.kind })),
     attendance_pct: total ? Math.round((1000 * present) / total) / 10 : null,
+    // the denominator behind attendance_pct. Without it a brand-new academy shows "100%" after one
+    // saved row, which is arithmetically true and misleading: a number must carry what it is based on.
+    attendance_records: total,
     evaluation_avg: evalAvg,
     evaluated_players_this_month: new Set(evals.map((e) => e.player_id)).size,
     pending_approvals: players.filter((p2) => !p2.active).length,

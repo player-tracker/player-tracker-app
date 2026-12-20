@@ -151,6 +151,7 @@ Every row is the database row, so the names below are exact. Money is always pia
   "sessions_this_month": 12,
   "upcoming_sessions": [{"id":"...","date":"2026-12-21","start_at":"18:00:00","title":"Skills","team":"U12","kind":"training"}],
   "attendance_pct": 87.5,
+  "attendance_records": 48,
   "evaluation_avg": 3.42,
   "evaluated_players_this_month": 21,
   "pending_approvals": 2,
@@ -163,7 +164,12 @@ Every row is the database row, so the names below are exact. Money is always pia
   "role": "owner"
 }
 ```
-Rules: `attendance_pct`, `evaluation_avg` and a week's `pct` are `null` when there is no denominator, never 0. `money` is `null` for a coach (no money visibility) and `overdue_invoices` is `null` for a coach too. `billed_piasters` is invoices issued in the current month, `collected_piasters` is payments received in the current month, `outstanding_piasters` is the sum of every open balance. `attendance_trend` is the last 8 Monday-based weeks, oldest first. `upcoming_matches.court` is `null` until a court is attached to the fixture. Everything is computed by the server; the client must not recompute totals from lists.
+Rules: `attendance_pct`, `evaluation_avg` and a week's `pct` are `null` when there is no denominator, never 0.
+`attendance_records` is that denominator for `attendance_pct`: the number of attendance rows this month
+that count (present, absent, late, excused). A screen that prints a percentage prints this next to it, so
+"100%" from one saved row reads as "100% of 1". `subscription.price_piasters` is `0` for the free plan and
+`launch_price_piasters` is `null`: a zero price and no price are different facts, and the client must not
+print a price at all for `plan: "free"`. `money` is `null` for a coach (no money visibility) and `overdue_invoices` is `null` for a coach too. `billed_piasters` is invoices issued in the current month, `collected_piasters` is payments received in the current month, `outstanding_piasters` is the sum of every open balance. `attendance_trend` is the last 8 Monday-based weeks, oldest first. `upcoming_matches.court` is `null` until a court is attached to the fixture. Everything is computed by the server; the client must not recompute totals from lists.
 
 `pending_approvals` counts players with `active = false`. The schema has no separate "pending" status yet; if the product needs pending/inactive/active as three states, that is a schema change and a decision, not a client-side label.
 
