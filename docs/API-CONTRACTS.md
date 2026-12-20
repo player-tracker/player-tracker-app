@@ -275,14 +275,47 @@ documented code cannot reach a client as a generic `error`.
 | 400 | `unknown_plan`, `unknown_provider`, `invoice_settled`, `email_confirmation_required` | unknown plan code, unknown payment provider, an invoice that is already settled, a sign-up that needs its email confirmed |
 | 401 | `unauthorized`, `invalid_credentials`, `invalid_signature` | no token, wrong password, bad webhook signature |
 | 403 | `forbidden`, `not_authorized` | the caller has no right to that row or action |
-| 404 | `not_found`, `academy_not_found`, `invoice_not_found` | nothing to read, update or delete that the caller can see |
+| 404 | `not_found`, `academy_not_found`, `invoice_not_found`, `player_not_found`, `guardian_not_found` | nothing to read, update or delete that the caller can see; a parent link to an email that has no account |
 | 405 | `method_not_allowed` | the route exists but not for that method |
 | 409 | `email_taken`, `conflict` | duplicate email on register, or a write that conflicts with existing state |
+| 413 | `payload_too_large` | the request body is over 1 MB (see "Request size" below) |
 | 500 | `server_error` | an unexpected failure; the message carries the detail |
 | 501 | `live_payments_disabled` | a live payment was attempted while the money path is still fake |
 | 503 | `billing_not_configured` | no payment provider is configured for this deployment |
 
 A DELETE that RLS hides returns 404, never 204: the API asks for the deleted rows back and reports 404 when nothing came back.
+
+### Request size
+
+The largest request body the API accepts is **1 MB** (`PT_MAX_BODY_BYTES`, default 1048576). A
+bigger body is refused with `413 payload_too_large` before it is parsed. Nothing documented here
+comes close: the biggest call is a bulk attendance batch or one game's box score.
+
+### Parent links: `GET /api/player_guardians`, `POST /api/player_guardians/link`, `POST /api/player_guardians/unlink`
+
+A parent link is what makes the parent portal reachable: without it a parent can sign in and see
+nothing. `player_guardians` keys on the parent's `auth.users.id`, which an owner cannot see, so the
+owner links by the email the parent signed up with.
+
+`POST /api/player_guardians/link` — owner only.
+```json
+{ "player_id": "uuid", "email": "parent@example.com", "relationship": "father" }
+```
+`201 {"player_id","user_id","academy_id","relationship","email"}`.
+Refusals: `404 player_not_found` (the player is not in the caller's academy), `403 not_authorized`
+(the caller is not the owner), `404 guardian_not_found` (no account with that email — the parent
+signs up first, then is linked). Re-linking the same pair updates the relationship, never
+duplicates it: the table's primary key is `(player_id, user_id)`.
+
+`GET /api/player_guardians` — owner only. `[{player_id, player_name, user_id, email, relationship}]`
+from `public.academy_guardians()`; this is the only way the screen can show which parent is linked,
+because `auth.users` is not readable through the API.
+
+`POST /api/player_guardians/unlink` — owner only. `{player_id, user_id}` →
+`200 {"unlinked": true}`, `404 not_found` when there was no such link.
+
+A parent reads their own links through the ordinary `GET /api/player_guardians?user_id=eq.<me>`
+path (the policy `pg_select` allows `user_id = auth.uid()`), and nothing else.
 
 ### Deletes: deactivate is the normal action, delete is for records with no history
 

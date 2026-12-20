@@ -51,6 +51,7 @@ const TABLES = {
   invoices: 'invoices',
   payments: 'payments',
   coach_attendance: 'coach_attendance',
+  player_guardians: 'player_guardians',
   users: 'members',
   audit: 'audit_log',
 };
@@ -68,9 +69,24 @@ function send(res, status, body, headers = {}) {
   res.end(text);
 }
 
+// One megabyte is far more than any documented call needs (the largest is a bulk attendance
+// batch or a box score) and it is documented in API-CONTRACTS.md. An undocumented limit is a
+// limit someone discovers in production.
+const MAX_BODY_BYTES = Number(process.env.PT_MAX_BODY_BYTES || 1048576);
+
 async function readBody(req) {
   const chunks = [];
-  for await (const c of req) chunks.push(c);
+  let size = 0;
+  for await (const c of req) {
+    size += c.length;
+    if (size > MAX_BODY_BYTES) {
+      const err = new Error('request body is larger than ' + MAX_BODY_BYTES + ' bytes');
+      err.status = 413;
+      err.code = 'payload_too_large';
+      throw err;
+    }
+    chunks.push(c);
+  }
   if (!chunks.length) return {};
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { return null; }
 }
@@ -111,10 +127,12 @@ const ERROR_STATUS = {
   unauthorized: 401, invalid_credentials: 401, invalid_signature: 401,
   forbidden: 403, not_authorized: 403,
   not_found: 404, academy_not_found: 404, invoice_not_found: 404,
+  player_not_found: 404, guardian_not_found: 404,
   // 405 / 409 / 5xx
   method_not_allowed: 405,
   conflict: 409, email_taken: 409,
   server_error: 500,
+  payload_too_large: 413,
   live_payments_disabled: 501,
   billing_not_configured: 503,
 };
@@ -403,6 +421,38 @@ async function dashboard(req, res, token) {
   });
 }
 
+// ---------- parent links ----------
+// A parent link keys on the parent's user id, which an owner cannot see. The owner knows the
+// email, so the link is made by email through public.link_guardian() - which checks that the
+// player is in the caller's academy and that the caller owns it. Nothing here decides that; the
+// database does.
+async function guardiansList(req, res, token) {
+  const r = await supa('/rest/v1/rpc/academy_guardians', { method: 'POST', token, body: {} });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 200, r.data);
+}
+
+async function guardianLink(req, res, token) {
+  const b = await readBody(req);
+  if (!b || !b.player_id || !b.email) return fail(res, 400, 'invalid_request', 'player_id and email are required');
+  const r = await supa('/rest/v1/rpc/link_guardian', {
+    method: 'POST', token, body: { p_player_id: b.player_id, p_email: b.email, p_relationship: b.relationship || '' },
+  });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 201, r.data);
+}
+
+async function guardianUnlink(req, res, token) {
+  const b = await readBody(req);
+  if (!b || !b.player_id || !b.user_id) return fail(res, 400, 'invalid_request', 'player_id and user_id are required');
+  const r = await supa('/rest/v1/rpc/unlink_guardian', {
+    method: 'POST', token, body: { p_player_id: b.player_id, p_user_id: b.user_id },
+  });
+  if (r.status >= 400) return dbError(res, r);
+  if (r.data !== true) return fail(res, 404, 'not_found', 'no such parent link');
+  send(res, 200, { unlinked: true });
+}
+
 async function attendanceBulk(req, res, token) {
   const b = await readBody(req);
   if (!b || !b.session_id || !Array.isArray(b.records)) return fail(res, 400, 'invalid_request', 'session_id and records[] are required');
@@ -477,6 +527,9 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/attendance/bulk' && req.method === 'POST') return attendanceBulk(req, res, token);
     if (url.pathname === '/api/export' && req.method === 'POST') return exportAcademy(req, res, token);
     if (url.pathname === '/api/trial' && req.method === 'POST') return startTrial(req, res, token);
+    if (url.pathname === '/api/player_guardians' && req.method === 'GET') return guardiansList(req, res, token);
+    if (url.pathname === '/api/player_guardians/link' && req.method === 'POST') return guardianLink(req, res, token);
+    if (url.pathname === '/api/player_guardians/unlink' && req.method === 'POST') return guardianUnlink(req, res, token);
     if (url.pathname === '/api/invite' && req.method === 'POST') return invite(req, res, token);
     if (url.pathname === '/api/invite/accept' && req.method === 'POST') return inviteAccept(req, res, token);
     if (await matchRoute(req, res, req.method, url.pathname, token)) return;
@@ -488,6 +541,7 @@ const server = http.createServer(async (req, res) => {
     }
     fail(res, 404, 'not_found', 'unknown route');
   } catch (e) {
+    if (e && e.code === 'payload_too_large') return fail(res, 413, 'payload_too_large', e.message);
     fail(res, 500, 'server_error', e.message);
   }
 });
