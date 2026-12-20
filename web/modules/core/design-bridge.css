@@ -246,3 +246,29 @@ body {
 .ptc-seg-score { flex: 1 1 100%; width: 100%; justify-content: space-between; }
 .ptc-seg-score .ptc-seg-btn,
 .ptc-seg-score .ptc-seg-clear { flex: 1 1 0; min-width: 0; padding: 0; }
+
+/* --------------------------------------------------------------------------
+   Integrator fixes (shell level), 2026-12-20.
+
+   The dashboard KPI grid: six cards in a four-column grid left a two-cell hole,
+   and the last two cards read as a pair under the wrong columns. Three across
+   gives two even rows; stretch keeps equal heights.
+   Delete this block to revert it.
+   -------------------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .ptc-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .ptc-stats > * {
+    height: 100%;
+  }
+}
+
+/* The status pill is 0.75rem bold, and at 1x the "نه" ligature in "منتهية" merges so the pill
+   reads as a clipped word. Slightly larger type and a little more room keeps the word whole. */
+.ptc-pill {
+  font-size: 0.8rem;
+  padding: 0 10px;
+  letter-spacing: 0.01em;
+}
