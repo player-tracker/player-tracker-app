@@ -300,13 +300,55 @@ export function pill(text, tone = 'neutral') {
 }
 
 export function statCard({ label, value, hint, tone }) {
+  const valueNode = h('span', { class: 'ptc-stat-value' });
+  if (value instanceof Node) valueNode.append(value);
+  else valueNode.textContent = String(value);
   return h(
     'div',
     { class: `ptc-stat${tone ? ` ptc-stat-${tone}` : ''}` },
     h('span', { class: 'ptc-stat-label', text: label }),
-    h('span', { class: 'ptc-stat-value', text: value }),
+    valueNode,
     hint ? h('span', { class: 'ptc-stat-hint', text: hint }) : null,
   );
+}
+
+/** Money for a tight KPI slot: latin digits, tabular, with the currency as a small unit. */
+export function moneyKpi(piasters, locale = 'ar') {
+  const wrap = h('span', { class: 'ptc-money-kpi' });
+  if (piasters === null || piasters === undefined) {
+    wrap.append(document.createTextNode('—'));
+    return wrap;
+  }
+  const value = Math.round(Number(piasters) / 100);
+  let text;
+  try {
+    text = new Intl.NumberFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { maximumFractionDigits: 0 }).format(value);
+  } catch {
+    text = String(value);
+  }
+  wrap.append(
+    h('span', { class: 'pt-num', attrs: { dir: 'ltr' }, text }),
+    h('small', { class: 'ptc-money-unit', text: locale === 'ar' ? 'ج.م' : 'EGP' }),
+  );
+  return wrap;
+}
+
+/**
+ * Eight-week trend. A week with no records (pct === null) is a dashed gap with a
+ * dash, never a zero-height bar: "no data" and "0%" are different facts.
+ */
+export function trendBars(points, { aria = '', locale = 'ar', showValue = true } = {}) {
+  const root = h('div', { class: 'pt-trend', attrs: { role: 'img', 'aria-label': aria } });
+  for (const point of points || []) {
+    const missing = point.pct === null || point.pct === undefined;
+    const col = h('div', { class: `pt-trend__col${missing ? ' is-missing' : ''}`, title: `${point.week}: ${missing ? '—' : `${point.pct}%`}` });
+    if (showValue) col.append(h('span', { class: 'pt-trend__val', text: missing ? '—' : `${Math.round(point.pct)}` }));
+    const bar = h('div', { class: 'pt-trend__bar' });
+    if (!missing) bar.append(h('i', { style: { height: `${Math.max(4, Math.min(100, point.pct))}%` } }));
+    col.append(bar, h('span', { class: 'pt-trend__lbl', text: point.label || point.week }));
+    root.append(col);
+  }
+  return root;
 }
 
 export function debounce(fn, ms = 220) {
@@ -338,6 +380,20 @@ export function fmtDate(iso, locale = 'ar', opts = { weekday: 'short', day: 'num
     return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', opts).format(new Date(y, m - 1, d));
   } catch {
     return String(iso);
+  }
+}
+
+/** Piasters to a currency string. The server sends integer piasters; we only format. */
+export function egp(piasters, locale = 'ar') {
+  const value = Number(piasters || 0) / 100;
+  try {
+    return new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+      style: 'currency',
+      currency: 'EGP',
+      maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    }).format(value);
+  } catch {
+    return `${value} EGP`;
   }
 }
 

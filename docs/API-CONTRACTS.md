@@ -64,38 +64,10 @@ Documented here before the code that calls them, per rule 2. The client in
 
 ### `GET /api/dashboard`
 
-One call for the home screen. The academy comes from the caller's membership, never
-from the request.
-
-```json
-{
-  "date": "2026-12-20",
-  "counts": { "teams": 3, "players_active": 11, "players_total": 12, "courts": 2 },
-  "sessions_today": [
-    {
-      "id": "uuid",
-      "team_id": "uuid",
-      "team_name": "فريق البراعم",
-      "court_id": "uuid",
-      "court_name": "ملعب الصالة",
-      "start_at": "17:00:00",
-      "end_at": "18:30:00",
-      "title": "تدريب مهارات",
-      "kind": "training",
-      "attendance": { "total": 4, "recorded": 2, "unrecorded": 2, "present": 2, "absent": 0, "late": 0, "excused": 0 }
-    }
-  ],
-  "attendance_today": { "total": 4, "recorded": 2, "unrecorded": 2, "present": 2, "absent": 0, "late": 0, "excused": 0 },
-  "recent_evaluations": [
-    { "id": "uuid", "player_id": "uuid", "player_name": "أحمد سامي", "date": "2026-12-15", "behaviour": 4, "average": 2.7 }
-  ]
-}
-```
-
-Rules: `total` is the active roster of the session's team; `recorded` counts
-attendance rows only; `unrecorded = total - recorded` and is **not** part of
-`absent`. `average` is the mean of the scored criteria (not behaviour). `plan` may
-be added as `{code, max_teams, max_active_players, max_users}`.
+One call for the home screen. The shape is the final one in §10 ("GET /api/dashboard
+(final, complete)"); this section used to hold an earlier draft and must not drift
+from §10. The client in `web/modules/core` normalises exactly the §10 fields and
+never recomputes a total from lists.
 
 ### `POST /api/attendance/bulk`
 
@@ -109,9 +81,11 @@ Upsert one session's attendance in a single call.
 - Upsert on the existing `unique (session_id, player_id)`: an existing row is
   updated, a missing one inserted. A player left out of `records` keeps whatever
   they had (a missing row means "not recorded", never "absent").
-- `200 { "saved": 2 }`. `400 invalid_request` for an unknown status or a record
-  outside the caller's academy; `403 forbidden` when RLS refuses; `404 not_found`
-  when the session is not visible to the caller.
+- `200 { "saved": 2, "records": [ ...attendance rows... ] }`. `400 invalid_request`
+  for an unknown status or a record outside the caller's academy; `403 forbidden`
+  when RLS refuses; `404 not_found` when the session is not visible to the caller.
+- Re-sending the same batch updates the same rows and returns the same ids (verified
+  live); it never creates duplicates and never answers 409.
 
 ### `session_parts`
 
@@ -119,8 +93,22 @@ Upsert one session's attendance in a single call.
 `GET /api/session_parts` (filter `session_id=eq.<uuid>`, `order=position.asc`),
 `POST /api/session_parts` `{session_id, name, minutes, position}`,
 `PATCH|DELETE /api/session_parts/:id`.
-It is already readable nested: `GET /api/trainings?select=*,session_parts(*)`.
-Server work needed: add `session_parts: 'session_parts'` to the `TABLES` map.
+It is readable nested too: `GET /api/trainings?select=*,session_parts(*)`.
+The resource is live (create, read back nested and delete are covered by
+`tests/core-live.test.mjs`).
+
+### Pro-only tables and the delete order (verified live 20 Dec 2026)
+
+- `courts`, `game_stats`, `invoices` and `payments` raise `pro_required` from a
+  database trigger on a free academy. The database error text says `pro_required`,
+  but `api/server.js` does not map it in `dbError`, so the client receives
+  `400 { "error": "error", "message": "...pro_required..." }`. Mapping it to
+  `400 pro_required` is a one-line addition to the `known` list in `dbError`.
+- The composite foreign keys added in `0008_security_fixes.sql` are restrictive, so
+  a hard delete only works bottom-up: evaluations and attendance, then the session,
+  then the players, then the team. The core screens say this in their delete
+  confirmations and show the server's 409 instead of pretending the delete worked.
+  Deactivating a player (`active=false`) is the supported path once history exists.
 
 ## Rules for builders
 

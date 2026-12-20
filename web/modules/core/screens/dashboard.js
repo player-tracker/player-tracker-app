@@ -1,10 +1,10 @@
-// Dashboard: today at a glance. Numbers come from GET /api/dashboard when it exists,
-// otherwise they are composed from the documented list endpoints and labelled as such.
+// Dashboard: one call to GET /api/dashboard (final shape, docs/API-CONTRACTS.md §10).
+// Every number comes from the server; a missing measurement is shown as "—" with a
+// reason, never as 0. Nothing here recomputes totals from lists.
 
-import { h, statCard, card, emptyState, button, fmtDate, fmtTime, pill, notice } from '../ui.js';
+import { h, card, emptyState, button, statCard, fmtDate, fmtTime, pill, moneyKpi, trendBars, egp } from '../ui.js';
 import { createView } from '../view.js';
 import { loadDashboard } from '../models/dashboard.js';
-import { todayIso } from '../ui.js';
 
 export const dashboardScreen = {
   id: 'dashboard',
@@ -14,29 +14,29 @@ export const dashboardScreen = {
   mount(root, ctx) {
     const view = createView(root, ctx, { titleKey: 'dashboard.title', iconName: 'grid' });
 
-    async function load() {
-      return loadDashboard(ctx.api, { today: todayIso() });
-    }
+    const load = () => loadDashboard(ctx.api);
 
     function go(moduleId, params) {
       if (typeof ctx.onNavigate === 'function') ctx.onNavigate(moduleId, params);
     }
 
-    function paint({ source, data }) {
+    /** Numbers keep Latin digits and left-to-right order inside an Arabic page. */
+    function num(value) {
+      return h('span', { class: 'ptc-num', attrs: { dir: 'ltr' }, text: String(value) });
+    }
+
+    function paint(data) {
       const t = view.t.bind(view);
-      const planLabel = data.plan?.code === 'pro' ? t('dashboard.planPro') : t('dashboard.planFree');
-      const today = data.date || todayIso();
-      const attendance = data.attendance_today || { recorded: 0, total: 0, unrecorded: 0 };
-      const sessions = data.sessions_today || [];
+      const plan = data.subscription?.plan || ctx.me?.plan;
+      const role = data.role || ctx.me?.role || null;
 
       const head = view.header([
-        pill(`${t('dashboard.planLabel')}: ${planLabel}`, data.plan?.code === 'pro' ? 'ok' : 'neutral'),
+        plan ? pill(`${t('dashboard.planLabel')}: ${plan === 'pro' ? t('dashboard.planPro') : t('dashboard.planFree')}`, plan === 'pro' ? 'ok' : 'neutral') : null,
       ]);
 
-      if (!data.counts || data.counts.teams === 0) {
+      if (!data.teams) {
         view.paint(
           head,
-          source === 'composed' ? notice({ text: t('dashboard.composed') }) : null,
           card(
             emptyState({
               title: t('dashboard.startTitle'),
@@ -50,25 +50,60 @@ export const dashboardScreen = {
         return;
       }
 
-      const stats = h(
+      const kpis = h(
         'div',
         { class: 'ptc-stats' },
-        statCard({ label: t('dashboard.statTeams'), value: data.counts.teams, tone: 'navy' }),
-        statCard({ label: t('dashboard.statPlayers'), value: data.counts.players_active }),
-        statCard({ label: t('dashboard.statSessions'), value: sessions.length }),
+        statCard({ label: t('dashboard.statTeams'), value: num(data.teams), tone: 'navy' }),
+        statCard({ label: t('dashboard.statPlayers'), value: num(data.active_players) }),
+        statCard({ label: t('dashboard.statSessionsMonth'), value: num(data.sessions_this_month) }),
         statCard({
-          label: t('dashboard.statRecorded'),
-          value: `${attendance.recorded}/${attendance.total}`,
-          hint: attendance.unrecorded ? `${attendance.unrecorded} ${t('dashboard.unrecorded')}` : null,
-          tone: attendance.unrecorded ? 'warn' : 'ok',
+          label: t('dashboard.statAttendance'),
+          value: data.attendance_pct === null ? '—' : num(`${data.attendance_pct}%`),
+          hint: data.attendance_pct === null ? t('dashboard.noRecords') : null,
+          tone: data.attendance_pct === null ? 'muted' : data.attendance_pct >= 80 ? 'ok' : 'warn',
         }),
+        statCard({
+          label: t('dashboard.statEvaluation'),
+          value: data.evaluation_avg === null ? '—' : num(`${data.evaluation_avg}/5`),
+          hint: `${data.evaluated_players_this_month}/${data.active_players} ${t('dashboard.evaluated')}`,
+          tone: 'navy',
+        }),
+        data.pending_approvals
+          ? statCard({ label: t('dashboard.pending'), value: num(data.pending_approvals), tone: 'warn' })
+          : null,
+        data.overdue_invoices === null
+          ? null
+          : statCard({
+              label: t('dashboard.statOverdue'),
+              value: num(data.overdue_invoices),
+              hint: data.invoices === null ? null : `${data.invoices} ${t('dashboard.statInvoices')}`,
+              tone: data.overdue_invoices > 0 ? 'warn' : 'ok',
+            }),
       );
 
-      const sessionList = sessions.length
+      const money =
+        data.money === null
+          ? null
+          : card(
+              h('h2', { class: 'ptc-h2', text: t('dashboard.money') }),
+              h(
+                'div',
+                { class: 'ptc-stats ptc-stats-3' },
+                statCard({ label: t('dashboard.billed'), value: moneyKpi(data.money.billed_piasters, view.locale), tone: 'navy' }),
+                statCard({ label: t('dashboard.collected'), value: moneyKpi(data.money.collected_piasters, view.locale), tone: 'ok' }),
+                statCard({
+                  label: t('dashboard.outstanding'),
+                  value: moneyKpi(data.money.outstanding_piasters, view.locale),
+                  tone: data.money.outstanding_piasters > 0 ? 'warn' : 'muted',
+                }),
+              ),
+            );
+
+      const upcoming = data.upcoming_sessions.length
         ? h(
             'ul',
             { class: 'ptc-list' },
-            sessions.map((session) =>
+            data.upcoming_sessions.map((session) =>
               h(
                 'li',
                 { class: 'ptc-row' },
@@ -78,70 +113,106 @@ export const dashboardScreen = {
                   h(
                     'div',
                     { class: 'ptc-row-title' },
-                    h('strong', { text: session.team_name || t('common.noData') }),
-                    session.title ? h('span', { class: 'ptc-row-sub', text: session.title }) : null,
+                    h('strong', { text: session.title || t(`trainings.kind.${session.kind || 'training'}`) }),
+                    session.team ? pill(session.team, 'navy') : null,
                   ),
                   h(
                     'div',
                     { class: 'ptc-row-meta' },
-                    h('span', { text: `${fmtTime(session.start_at)} – ${fmtTime(session.end_at)}` }),
-                    session.court_name ? h('span', { text: session.court_name }) : null,
-                    pill(
-                      `${session.attendance.recorded}/${session.attendance.total}`,
-                      session.attendance.unrecorded ? 'warn' : 'ok',
-                    ),
+                    h('span', { text: fmtDate(session.date, view.locale, { weekday: 'short', day: 'numeric', month: 'short' }) }),
+                    session.start_at ? h('span', null, num(fmtTime(session.start_at))) : null,
                   ),
                 ),
                 button(t('dashboard.openAttendance'), {
                   kind: 'ghost',
-                  onClick: () => go('attendance', { sessionId: session.id, teamId: session.team_id }),
+                  onClick: () => go('attendance', { sessionId: session.id }),
                 }),
               ),
             ),
           )
         : emptyState({
-            title: t('dashboard.noSessionsToday'),
+            title: t('dashboard.noUpcoming'),
             body: null,
             actionLabel: t('dashboard.addSession'),
             onAction: () => go('trainings'),
             iconName: 'whistle',
           });
 
-      const evaluations = (data.recent_evaluations || []).length
-        ? h(
-            'ul',
-            { class: 'ptc-list' },
-            data.recent_evaluations.map((row) =>
-              h(
-                'li',
-                { class: 'ptc-row' },
+      const matches =
+        data.upcoming_matches && data.upcoming_matches.count
+          ? h(
+              'ul',
+              { class: 'ptc-list' },
+              data.upcoming_matches.rows.map((match) =>
                 h(
-                  'div',
-                  { class: 'ptc-row-main' },
-                  h('div', { class: 'ptc-row-title' }, h('strong', { text: row.player_name || '—' })),
+                  'li',
+                  { class: 'ptc-row' },
                   h(
                     'div',
-                    { class: 'ptc-row-meta' },
-                    h('span', { text: fmtDate(row.date, view.locale) }),
-                    row.average != null ? pill(`${row.average} ${t('evaluations.ofFive')}`, 'navy') : null,
-                    row.behaviour != null ? pill(`${t('evaluations.behaviour')}: ${row.behaviour}`, 'info') : null,
+                    { class: 'ptc-row-main' },
+                    h('div', { class: 'ptc-row-title' }, h('strong', { text: `${match.team || ''} × ${match.opponent}` })),
+                    h(
+                      'div',
+                      { class: 'ptc-row-meta' },
+                      h('span', { text: fmtDate(match.date, view.locale, { weekday: 'short', day: 'numeric', month: 'short' }) }),
+                      match.court ? h('span', { text: match.court }) : null,
+                      pill(t(`match.status.${match.status || 'scheduled'}`), match.status === 'final' ? 'ok' : 'info'),
+                    ),
                   ),
                 ),
               ),
-            ),
+            )
+          : h('p', { class: 'ptc-muted', text: t('dashboard.noMatches') });
+
+      const trend = (data.attendance_trend || []).length
+        ? trendBars(
+            data.attendance_trend.map((week) => ({
+              week: week.week,
+              pct: week.pct,
+              label: fmtDate(week.week, view.locale, { day: 'numeric', month: 'numeric' }),
+            })),
+            { aria: t('dashboard.trend'), locale: view.locale },
           )
-        : h('p', { class: 'ptc-muted', text: t('dashboard.noEvaluations') });
+        : null;
+
+      const subscription = data.subscription
+        ? h(
+            'p',
+            { class: 'ptc-muted' },
+            `${t('dashboard.subscription')}: ${data.subscription.plan === 'pro' ? t('dashboard.planPro') : t('dashboard.planFree')}`,
+            data.subscription.renews_on ? ` · ${t('dashboard.renews')} ${fmtDate(data.subscription.renews_on, view.locale, { day: 'numeric', month: 'long', year: 'numeric' })}` : '',
+            data.subscription.price_piasters != null ? ` · ${egp(data.subscription.price_piasters, view.locale)} / ${t('dashboard.perMonth')}` : '',
+          )
+        : null;
 
       view.paint(
         head,
-        source === 'composed' ? notice({ text: t('dashboard.composed') }) : null,
-        h('p', { class: 'ptc-today', text: `${t('dashboard.today')} · ${fmtDate(today, view.locale, { weekday: 'long', day: 'numeric', month: 'long' })}` }),
-        stats,
-        attendance.unrecorded
-          ? notice({ text: `${attendance.unrecorded} ${t('dashboard.unrecorded')} — ${t('dashboard.unrecordedNote')}`, kind: 'warn' })
-          : null,
-        card(h('h2', { class: 'ptc-h2', text: t('dashboard.todaySessions') }), sessionList),
-        card(h('h2', { class: 'ptc-h2', text: t('dashboard.recentEvaluations') }), evaluations),
+        h(
+          'section',
+          { class: 'ptc-hero' },
+          h(
+            'div',
+            { class: 'ptc-hero-text' },
+            h('span', { class: 'ptc-hero-eyebrow', text: ctx.me?.academy?.name || t('app.academy') }),
+            h('h1', { class: 'ptc-hero-title', text: ctx.me?.display_name || t('dashboard.greeting') }),
+            role ? h('p', { class: 'ptc-hero-sub', text: t(`role.${role}`) }) : null,
+          ),
+          h('div', { class: 'ptc-hero-actions' }, button(t('dashboard.addSession'), { onClick: () => go('trainings'), iconName: 'plus' })),
+        ),
+        kpis,
+        h(
+          'div',
+          { class: 'ptc-cols' },
+          h('div', { class: 'ptc-stack' },
+            card(h('h2', { class: 'ptc-h2', text: t('dashboard.upcoming') }), upcoming),
+            card(h('h2', { class: 'ptc-h2', text: t('dashboard.upcomingMatches') }), matches),
+          ),
+          h('div', { class: 'ptc-stack' },
+            money,
+            trend ? card(h('h2', { class: 'ptc-h2', text: t('dashboard.trend') }), trend) : null,
+            subscription ? card(subscription) : null,
+          ),
+        ),
       );
     }
 
@@ -149,7 +220,7 @@ export const dashboardScreen = {
       refresh: () => view.run(load, paint),
       setLocale(locale) {
         view.setLocale(locale);
-        view.run(load, paint);
+        controller.refresh();
       },
       destroy() {},
     };

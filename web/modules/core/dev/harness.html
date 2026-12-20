@@ -52,7 +52,6 @@
       <strong>Dev harness</strong>
       <span class="sep">|</span>
       <label>بيانات <select id="mode"><option value="mock">تجريبية</option><option value="real">سيرفر حقيقي</option></select></label>
-      <label><input type="checkbox" id="fullserver" /> سيرفر كامل (dashboard + bulk + parts)</label>
       <label>الدور <select id="role"><option value="owner">owner</option><option value="coach">coach</option><option value="parent">parent</option></select></label>
       <span class="sep">|</span>
       <input id="base" placeholder="http://127.0.0.1:8000" value="http://127.0.0.1:8000" size="26" />
@@ -73,7 +72,6 @@
       // Query parameters make the harness scriptable for screenshots:
       // ?mode=mock|real&full=1&role=owner|coach|parent&locale=ar|en
       const params = new URLSearchParams(location.search);
-      if (params.get('full') === '1') $('fullserver').checked = true;
       if (params.get('role')) $('role').value = params.get('role');
       if (params.get('mode')) $('mode').value = params.get('mode');
       if (params.get('bare') === '1') {
@@ -89,18 +87,23 @@
         if (router) router.destroy();
         const container = $('app');
         container.replaceChildren();
-        router = createCoreRouter({ container, api, me, locale: document.documentElement.lang || 'ar' });
+        router = createCoreRouter({
+          container,
+          api,
+          me,
+          locale: document.documentElement.lang || 'ar',
+          chrome: params.get('chrome') !== '0',
+        });
       }
 
       function mock() {
         const empty = params.get('empty') === '1';
         const api = createMockApi({
-          fullServer: $('fullserver').checked,
           role: $('role').value,
           ...(empty ? { data: { teams: [], courts: [], players: [], sessions: [], parts: [], attendance: [], evaluations: [] } } : {}),
         });
         boot({ api, me: { user_id: 'user-1', email: 'coach@example.test', role: $('role').value, display_name: 'كابتن عاطف', academy: { name: 'أكاديمية تجريبية' }, plan: 'free' } });
-        $('status').textContent = `بيانات تجريبية · role=${$('role').value} · fullServer=${$('fullserver').checked}`;
+        $('status').textContent = `بيانات تجريبية · role=${$('role').value}`;
       }
 
       async function real() {
@@ -125,7 +128,6 @@
 
       $('connect').addEventListener('click', start);
       $('mode').addEventListener('change', start);
-      $('fullserver').addEventListener('change', start);
       $('role').addEventListener('change', start);
 
       start();

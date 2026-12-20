@@ -44,7 +44,7 @@ export function moduleById(id) {
  * one mounted screen at a time. Used by dev/harness.html; the real app shell can
  * replace it without touching the screens.
  */
-export function createCoreRouter({ container, api, me, locale = 'ar', onLocaleChange }) {
+export function createCoreRouter({ container, api, me, locale = 'ar', onLocaleChange, chrome = true }) {
   const state = { id: 'dashboard', params: null, locale, screen: null, api, me };
   const tabs = h('nav', { class: 'ptc-tabs', attrs: { role: 'tablist' } });
   const host = h('main', { class: 'ptc-main', id: 'ptc-main' });
@@ -56,7 +56,8 @@ export function createCoreRouter({ container, api, me, locale = 'ar', onLocaleCh
     tabs,
     langBtn,
   );
-  container.replaceChildren(bar, host);
+  // chrome: false when the shell already owns navigation (it must not render two).
+  container.replaceChildren(...(chrome ? [bar] : []), host);
 
   function t(key) {
     return translate(state.locale, key);

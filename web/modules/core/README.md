@@ -15,10 +15,11 @@ web/modules/core/
   view.js           per-screen scaffold: loading, error/refusal, RTL/LTR, re-render
   styles.css        navy + orange, mobile-first down to 360px, light and dark
   models/           pure rules, tested without a DOM
-    attendance.js   per-session attendance; unrecorded is not absent; bulk with row fallback
-    evaluations.js  1-5 scores, behaviour separate, discipline always null
-    dashboard.js    GET /api/dashboard, with a labelled composed fallback
+    attendance.js   per-session attendance; unrecorded is not absent; the spec's rate
+    evaluations.js  eight 1-5 criteria, behaviour separate, equal average
+    dashboard.js    GET /api/dashboard (final shape), nulls preserved
   screens/          one file per screen
+  tests/            api.test.mjs: the module's own contract tests
   dev/              harness.html, states.html, mock-api.js (fake data only)
 ```
 
@@ -50,7 +51,7 @@ and routing; `createCoreRouter` exists so the module can be opened on its own.
 
 | Screen | Endpoints |
 |---|---|
-| dashboard | `GET /api/dashboard`, falls back to teams + players + courts + trainings + attendance + evaluations lists |
+| dashboard | `GET /api/dashboard` only (final shape: teams, active_players, sessions_this_month, upcoming_sessions, attendance_pct, evaluation_avg, evaluated_players_this_month, pending_approvals, upcoming_matches, attendance_trend, money, invoices, overdue_invoices, subscription, role) |
 | teams | `GET/POST/PATCH/DELETE /api/teams` |
 | players | `GET/POST/PATCH/DELETE /api/players` |
 | courts | `GET/POST/PATCH/DELETE /api/courts` |
@@ -66,25 +67,31 @@ The client never sends `academy_id` and never writes `plan`/`status`/`created_at
 - **Attendance is per session, never per day.** Each row belongs to one session.
 - **A player with no record is not absent.** The summary counts `unrecorded`
   separately, the roster shows `—`, and clearing a status deletes the row.
-- **Evaluations are 1-5**, with `coach_id` and `date` always attached.
-  `behaviour` is its own column; `discipline` is always sent as `null` and never
-  shown (the product does not score it).
+- **The rate is the spec's:** (present + late) / completed records, `—` when there
+  is no denominator. Counts stay next to it.
+- **Evaluations are 1-5 on the eight criteria** (including الالتزام), with
+  `coach_id` and `date` always attached. `behaviour` is its own column and stays
+  out of the average. Weights are not defined by the product, so the average is an
+  equal average and the screen says «الوزن غير محدد».
 - **A refusal is shown, never hidden.** There is no client-side role gating of
   actions: if the server says 403 / `42501`, the screen shows the refusal banner
   with the code.
-- **No invented data.** If `GET /api/dashboard` is missing, the dashboard is
-  composed from the list endpoints and says so in a banner.
+- **No invented data.** The dashboard is one call; a null measurement is shown as
+  `—` with its reason, never as 0.
+- **Deletes tell the truth.** The foreign keys are restrictive, so a team with
+  players or sessions, or a player with history, cannot be deleted. The
+  confirmation says the order, and the server's 409 is shown.
 
-## Current server gaps (reported, not worked around silently)
+## Server facts this module depends on
 
-| Endpoint | Today's answer | What the screen does |
-|---|---|---|
-| `GET /api/dashboard` | 404 `not_found` | composes the numbers from list endpoints, shows the "not published" banner |
-| `POST /api/attendance/bulk` | 405 `method_not_allowed` | saves row by row through `/api/attendance`, shows the warning |
-| `/api/session_parts` | 404 `unknown resource` | parts read nested via `/api/trainings?select=*,session_parts(*)`; creating a part shows the server refusal |
-
-`session_parts` needs `session_parts: 'session_parts'` in the `TABLES` map in
-`api/server.js`; the two routes are documented in `API-CONTRACTS.md`.
+- `GET /api/dashboard`, `POST /api/attendance/bulk` (upsert) and `/api/session_parts`
+  are live; there is no fallback path any more and the client has none.
+- `courts` is Pro-only: on a free academy the database raises `pro_required`, which
+  `api/server.js` currently reports as a generic `400 error`. The courts screen says
+  the feature is Pro and shows the refusal.
+- The composite foreign keys from migration 0008 are restrictive: a hard delete goes
+  bottom-up (evaluations, attendance, session, players, team). Deactivating a player
+  is the path once history exists.
 
 ## Run it
 
@@ -93,15 +100,18 @@ The client never sends `academy_id` and never writes `plan`/`status`/`created_at
 python3 -m http.server 8099
 # open http://127.0.0.1:8099/web/modules/core/dev/harness.html
 
-node --test tests/core-api.test.mjs            # contract + rules, no network
+cd web/modules/core && npm test                # 27 contract tests, no network
 PT_LIVE=1 PT_API_BASE=http://127.0.0.1:8000 \
-  node --test tests/core-live.test.mjs         # against the real API + database
+  node --test tests/core-live.test.mjs         # 14 live checks against the real API + database
 ```
+
+The module is self-contained: `web/modules/core` can be checked out alone and its
+own tests run. `tests/core-api.test.mjs` at the repo root imports the same file so
+the repo-level test run covers it too.
 
 Harness query parameters (screenshots, manual checks):
 `?bare=1` hides the controls, `?locale=en`, `?role=coach|parent` to see real
-refusals, `?full=1` pretends the three missing endpoints exist, `?empty=1` for
-empty states, `#teams` etc. to open a screen.
+refusals, `?empty=1` for empty states, `#teams` etc. to open a screen.
 `dev/states.html` renders the empty, refusal, conflict, fallback and dialog states
 on one page.
 

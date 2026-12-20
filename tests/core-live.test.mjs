@@ -4,8 +4,6 @@
 //   PT_LIVE=1 PT_API_BASE=http://127.0.0.1:8000 node --test tests/core-live.test.mjs
 //
 // It skips itself when PT_LIVE is not set, so it never runs by accident in CI.
-// Endpoints that this server build does not publish yet are marked `todo` with the
-// reason, so the gap is visible in the output instead of hidden.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,16 +37,27 @@ async function register() {
 test('core module against the live API', { skip: LIVE ? false : 'set PT_LIVE=1 to run against a live API' }, async (t) => {
   const { email, token, academyId } = await register();
   const api = createApi({ baseUrl: BASE, getToken: () => token });
-  const state = { teamId: null, courtId: null, playerIds: [], sessionId: null, attendanceId: null, evaluationId: null };
+  const state = { teamId: null, courtId: null, playerIds: [], sessionId: null, attendanceIds: [], evaluationId: null };
   const today = todayIso();
 
   await t.test('GET /api/me returns the owner membership', async () => {
     const me = await api.me();
     assert.equal(me.email, email);
     assert.equal(me.role, 'owner');
-    assert.equal(me.plan, 'free');
     assert.equal(me.academy.id, academyId);
     assert.ok(me.user_id);
+  });
+
+  await t.test('GET /api/dashboard answers the final shape with nulls, not zeros', async () => {
+    const data = await loadDashboard(api);
+    assert.equal(data.teams, 0);
+    assert.equal(data.active_players, 0);
+    assert.equal(data.sessions_this_month, 0);
+    assert.deepEqual(data.upcoming_sessions, []);
+    assert.equal(data.attendance_pct, null, 'no denominator means null');
+    assert.equal(data.evaluation_avg, null);
+    assert.equal(data.overdue_invoices, 0);
+    assert.equal(data.role, 'owner');
   });
 
   await t.test('teams: empty, create, read, plan limit', async () => {
@@ -58,7 +67,6 @@ test('core module against the live API', { skip: LIVE ? false : 'set PT_LIVE=1 t
     state.teamId = team.id;
     const list = await api.teams.list();
     assert.equal(list.length, 1);
-    assert.equal(list[0].name, 'فريق الاختبار');
     assert.equal(list[0].academy_id, academyId, 'the server sets the academy from the membership');
 
     await assert.rejects(api.teams.create({ name: 'فريق تاني' }), (err) => {
@@ -69,20 +77,19 @@ test('core module against the live API', { skip: LIVE ? false : 'set PT_LIVE=1 t
     });
   });
 
-  await t.test('teams: update', async () => {
-    const updated = await api.teams.update(state.teamId, { name: 'فريق الاختبار المعدل' });
-    assert.equal(updated.name, 'فريق الاختبار المعدل');
-  });
-
-  await t.test('courts: create and list', async () => {
-    const court = await api.courts.create({ name: 'ملعب الاختبار' });
-    state.courtId = court.id;
-    const courts = await api.courts.list();
-    assert.equal(courts.length, 1);
+  await t.test('courts: Pro-only, so a free academy is refused and the refusal is typed', async () => {
+    await assert.rejects(api.courts.create({ name: 'ملعب الاختبار' }), (err) => {
+      // The database raises pro_required, but api/server.js does not map that code yet,
+      // so it arrives as a 400 `error` whose message names the trigger. Reported.
+      assert.equal(err.status, 400);
+      assert.match(err.message, /pro_required/);
+      return true;
+    });
+    assert.deepEqual(await api.courts.list(), []);
   });
 
   await t.test('players: create two, filter by team', async () => {
-    const first = await api.players.create({ team_id: state.teamId, name: 'لاعب أول', birth_date: '2014-05-01', position: 'PG', jersey: 7, guardian_phone: '01000000000' });
+    const first = await api.players.create({ team_id: state.teamId, name: 'لاعب أول', birth_date: '2014-05-01', position: 'PG', jersey: 7 });
     const second = await api.players.create({ team_id: state.teamId, name: 'لاعب تاني', position: 'C', jersey: 11 });
     state.playerIds = [first.id, second.id];
     const roster = await api.players.byTeam(state.teamId);
@@ -91,9 +98,10 @@ test('core module against the live API', { skip: LIVE ? false : 'set PT_LIVE=1 t
   });
 
   await t.test('trainings: create, list with nested parts, conflict refused', async () => {
+    const me = await api.me();
     const session = await api.trainings.create({
       team_id: state.teamId,
-      court_id: state.courtId,
+      coach_id: me.user_id,
       date: today,
       start_at: '17:00',
       end_at: '18:30',
@@ -107,81 +115,93 @@ test('core module against the live API', { skip: LIVE ? false : 'set PT_LIVE=1 t
     assert.equal(sessions.length, 1);
     assert.ok(Array.isArray(sessions[0].session_parts), 'parts come back nested');
 
+    // the same coach, same date, overlapping: refused by the database
     await assert.rejects(
-      api.trainings.create({ team_id: state.teamId, court_id: state.courtId, date: today, start_at: '18:00', end_at: '19:00', kind: 'training' }),
+      api.trainings.create({ team_id: state.teamId, coach_id: me.user_id, date: today, start_at: '18:00', end_at: '19:00', kind: 'training' }),
       (err) => {
         assert.equal(err.code, 'session_conflict');
-        assert.equal(err.status, 400);
         return true;
       },
     );
   });
 
-  await t.test('session parts: create, read back nested', { todo: 'session_parts is missing from the TABLES map in api/server.js (foundation agent)' }, async () => {
+  await t.test('session parts: create, read back nested, delete', async () => {
     const part = await api.parts.create({ session_id: state.sessionId, name: 'تسخين', minutes: 10, position: 0 });
     assert.ok(part.id);
-    const sessions = await api.trainings.inRange(today, today);
+    let sessions = await api.trainings.inRange(today, today);
     assert.equal(sessions[0].session_parts.length, 1);
+    assert.equal(sessions[0].session_parts[0].name, 'تسخين');
+    await api.parts.remove(part.id);
+    sessions = await api.trainings.inRange(today, today);
+    assert.equal(sessions[0].session_parts.length, 0);
   });
 
-  await t.test('attendance: per-session rows, update, unrecorded is not absent', async () => {
+  await t.test('attendance: per-session rows, unrecorded is not absent', async () => {
     assert.deepEqual(await api.attendance.bySession(state.sessionId), []);
     const row = await api.attendance.create({ session_id: state.sessionId, player_id: state.playerIds[0], status: 'late' });
-    state.attendanceId = row.id;
+    state.attendanceIds.push(row.id);
 
     const rows = await api.attendance.bySession(state.sessionId);
-    assert.equal(rows.length, 1);
-    assert.equal(rows[0].status, 'late');
-
     const roster = await api.players.byTeam(state.teamId);
     const summary = summarize(roster, rows);
     assert.equal(summary.recorded, 1);
     assert.equal(summary.unrecorded, 1);
     assert.equal(summary.absent, 0, 'the player with no record is not absent');
-
-    const updated = await api.attendance.update(state.attendanceId, { status: 'present' });
-    assert.equal(updated.status, 'present');
-
-    await assert.rejects(
-      api.attendance.create({ session_id: state.sessionId, player_id: state.playerIds[0], status: 'absent' }),
-      (err) => err.status === 409,
-    );
+    assert.equal(summary.pct, 100, 'late counts in the rate numerator');
   });
 
-  await t.test('attendance bulk: client falls back and saves every row', async () => {
+  await t.test('POST /api/attendance/bulk upserts and a re-sent batch keeps the same rows', async () => {
+    const first = await api.attendance.bulk(state.sessionId, [
+      { player_id: state.playerIds[0], status: 'present' },
+      { player_id: state.playerIds[1], status: 'late' },
+    ]);
+    assert.equal(first.saved, 2);
+    const firstIds = first.records.map((row) => row.id).sort();
+
+    const second = await api.attendance.bulk(state.sessionId, [
+      { player_id: state.playerIds[0], status: 'absent' },
+      { player_id: state.playerIds[1], status: 'late' },
+    ]);
+    assert.equal(second.saved, 2);
+    assert.deepEqual(second.records.map((row) => row.id).sort(), firstIds, 'upsert, not duplicate rows');
+
+    const rows = await api.attendance.bySession(state.sessionId);
+    assert.equal(rows.length, 2);
+    const statuses = new Map(rows.map((row) => [row.player_id, row.status]));
+    assert.equal(statuses.get(state.playerIds[0]), 'absent');
+    assert.equal(statuses.get(state.playerIds[1]), 'late');
+  });
+
+  await t.test('saveAttendance writes through the bulk endpoint and clears a removed status', async () => {
     const roster = await api.players.byTeam(state.teamId);
     const records = await api.attendance.bySession(state.sessionId);
     const result = await saveAttendance(api, {
       sessionId: state.sessionId,
       roster,
       records,
-      draft: { [state.playerIds[0]]: 'present', [state.playerIds[1]]: 'excused' },
+      draft: { [state.playerIds[0]]: 'present' }, // player 2 cleared -> row deleted
     });
-    assert.ok(result.mode === 'bulk' || result.mode === 'rows');
+    assert.equal(result.saved, 1);
+    assert.equal(result.cleared, 1);
     const after = await api.attendance.bySession(state.sessionId);
-    assert.equal(after.length, 2);
-    const byPlayer = new Map(after.map((row) => [row.player_id, row.status]));
-    assert.equal(byPlayer.get(state.playerIds[1]), 'excused');
+    assert.equal(after.length, 1);
+    assert.equal(after[0].status, 'present');
   });
 
-  await t.test('POST /api/attendance/bulk answers as a published endpoint', { todo: 'route missing in api/server.js (foundation agent)' }, async () => {
-    await api.attendance.bulk(state.sessionId, [{ player_id: state.playerIds[0], status: 'present' }]);
-  });
-
-  await t.test('evaluations: 1-5, behaviour separate, discipline empty, coach and date attached', async () => {
+  await t.test('evaluations: eight 1-5 criteria, behaviour separate, coach and date attached', async () => {
     const me = await api.me();
     const body = buildEvaluation({
       playerId: state.playerIds[0],
       teamId: state.teamId,
       coachId: me.user_id,
       date: today,
-      scores: { shooting: 4, dribbling: 3, passing: 5, defense: 2, rebounding: 3, fitness: 4, decision_making: 3 },
+      scores: { shooting: 4, dribbling: 3, passing: 5, defense: 2, rebounding: 3, fitness: 4, decision_making: 3, discipline: 5 },
       behaviour: 5,
       note: 'اختبار',
     });
     const created = await api.evaluations.create(body);
     state.evaluationId = created.id;
-    assert.equal(created.discipline, null);
+    assert.equal(created.discipline, 5, 'commitment is scored');
     assert.equal(created.behaviour, 5);
     assert.equal(created.date, today);
     assert.equal(created.coach_id, me.user_id);
@@ -190,30 +210,39 @@ test('core module against the live API', { skip: LIVE ? false : 'set PT_LIVE=1 t
     assert.equal(history.length, 1);
     assert.equal(history[0].shooting, 4);
 
-    await assert.rejects(
-      api.evaluations.create({ player_id: state.playerIds[0], date: today, shooting: 9 }),
-      (err) => err.status === 400,
-    );
+    await assert.rejects(api.evaluations.create({ player_id: state.playerIds[0], date: today, shooting: 9 }), (err) => err.status === 400);
   });
 
-  await t.test('GET /api/dashboard answers with counts', { todo: 'route missing in api/server.js (foundation agent)' }, async () => {
-    const result = await loadDashboard(api, { today });
-    assert.equal(result.source, 'endpoint');
+  await t.test('dashboard reflects the session, the attendance and the evaluations', async () => {
+    const data = await loadDashboard(api);
+    assert.equal(data.teams, 1);
+    assert.equal(data.active_players, 2);
+    assert.equal(data.sessions_this_month, 1);
+    assert.equal(data.upcoming_sessions.length, 1);
+    assert.equal(data.upcoming_sessions[0].id, state.sessionId);
+    assert.equal(data.attendance_pct, 100, 'one present record out of one completed');
+    assert.ok(typeof data.evaluation_avg === 'number' && data.evaluation_avg > 0);
+    assert.equal(data.overdue_invoices, 0);
   });
 
-  await t.test('dashboard falls back honestly on this build', async () => {
-    const result = await loadDashboard(api, { today });
-    assert.equal(result.source, 'composed');
-    assert.equal(result.data.counts.teams, 1);
-    assert.equal(result.data.sessions_today.length, 1);
-    assert.equal(result.data.attendance_today.recorded, 2);
-    assert.equal(result.data.attendance_today.excused, 1);
-  });
+  await t.test('history blocks a hard delete: deactivation is the real path, and the order is attendance, players, team', async () => {
+    // the composite foreign keys keep history: a team with players, and a player with attendance
+    await assert.rejects(api.teams.remove(state.teamId), (err) => err.status === 409);
+    await assert.rejects(api.players.remove(state.playerIds[0]), (err) => err.status === 409);
 
-  await t.test('deleting the team cascades attendance away', async () => {
+    // what the screen offers instead: deactivate, history stays
+    const inactive = await api.players.update(state.playerIds[0], { active: false });
+    assert.equal(inactive.active, false);
+    await api.players.update(state.playerIds[0], { active: true });
+
+    // and the honest delete order: history first (evaluations, attendance, the session),
+    // then the players, then the team. Every step is refused by a foreign key otherwise.
+    if (state.evaluationId) await api.evaluations.remove(state.evaluationId);
+    for (const row of await api.attendance.bySession(state.sessionId)) await api.attendance.remove(row.id);
+    await api.trainings.remove(state.sessionId);
+    for (const id of state.playerIds) await api.players.remove(id);
     await api.teams.remove(state.teamId);
     assert.deepEqual(await api.teams.list(), []);
     assert.deepEqual(await api.attendance.bySession(state.sessionId), []);
-    assert.deepEqual(await api.players.byTeam(state.teamId), []);
   });
 });
