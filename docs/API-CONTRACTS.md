@@ -268,22 +268,43 @@ Owner only: `403 forbidden` for every other role. `{rows[], limit}`, newest firs
 
 ## 11. Errors the API actually returns (complete list)
 
+Every code below is implemented. `api/server.js` holds the one status per code in `ERROR_STATUS`, and
+`tests/error-contract.test.mjs` fails if this table, that map and the `fail()` calls disagree, so a
+documented code cannot reach a client as a generic `error`.
+
 | HTTP | error code | when |
 |---|---|---|
 | 400 | `plan_limit_teams` / `plan_limit_players` / `plan_limit_users` | free plan limits reached |
 | 400 | `pro_required` | a free academy touched a Pro entity: courts, game_stats, invoices, payments, billing |
 | 400 | `payment_exceeds_invoice` | the payment would push the invoice past its total |
 | 400 | `invoice_academy_mismatch` | the payment's academy is not the invoice's |
+| 400 | `period_total_mismatch` | a billing period's total does not match its parts |
 | 400 | `session_conflict` | court, coach or team already booked in that time slot |
 | 400 | `player_not_on_game_team` | a box score line for a player outside the game's team |
 | 400 | `trial_already_used`, `not_on_free_plan` | the one-time trial has already been used |
 | 400 | `invite_not_found`, `invite_expired`, `invite_already_used`, `invite_email_mismatch`, `invite_already_pending` | invite flow |
-| 401 | `unauthorized`, `invalid_credentials` | no token, or wrong password |
+| 400 | `invalid_request`, `invalid_role`, `weak_password`, `weak_secret` | a malformed body, an unknown role, or a password under the minimum |
+| 400 | `unknown_plan`, `unknown_provider`, `invoice_settled`, `email_confirmation_required` | unknown plan code, unknown payment provider, an invoice that is already settled, a sign-up that needs its email confirmed |
+| 401 | `unauthorized`, `invalid_credentials`, `invalid_signature` | no token, wrong password, bad webhook signature |
 | 403 | `forbidden`, `not_authorized` | the caller has no right to that row or action |
-| 404 | `not_found` | nothing to read, update or delete that the caller can see |
-| 409 | `email_taken`, `conflict` | duplicate email on register |
+| 404 | `not_found`, `academy_not_found`, `invoice_not_found` | nothing to read, update or delete that the caller can see |
+| 405 | `method_not_allowed` | the route exists but not for that method |
+| 409 | `email_taken`, `conflict` | duplicate email on register, or a write that conflicts with existing state |
+| 500 | `server_error` | an unexpected failure; the message carries the detail |
+| 501 | `live_payments_disabled` | a live payment was attempted while the money path is still fake |
+| 503 | `billing_not_configured` | no payment provider is configured for this deployment |
 
 A DELETE that RLS hides returns 404, never 204: the API asks for the deleted rows back and reports 404 when nothing came back.
+
+### Deletes: deactivate is the normal action, delete is for records with no history
+
+This is a product decision, not an oversight, and it must not be "fixed".
+
+- **Deactivate** (`active = false` on players) is what the screens offer and what a coach uses day to day. It is reversible and it keeps the history.
+- **Delete** exists only for a record with no history: a team with no sessions, a player with no attendance, a court never used.
+- The composite foreign keys in `0008_security_fixes.sql` are **restrictive on purpose**. A team with sessions, or a player with attendance or evaluations, cannot be hard-deleted at all. That is the guarantee that a mis-tap never destroys a child's record.
+- Hard delete, when it is allowed, is bottom-up: children first, parent last. Nothing cascades a team or a player out from under its history.
+- An API `DELETE` on a record with history returns `409 conflict`; the UI turns that into "deactivate instead" rather than an error.
 
 ## 12. Reaching Pro without an admin (tests and real academies)
 

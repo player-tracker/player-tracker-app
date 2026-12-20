@@ -205,10 +205,22 @@ begin
 end $$;
 
 -- money in bigint piasters
+-- invoice_balances reads invoices.amount_piasters, and Postgres refuses to retype a column a view
+-- depends on. A replay into an empty database hit exactly that, so the view is dropped and rebuilt
+-- with the same definition in bigint (0002 created it in integer).
+drop view if exists public.invoice_balances;
 alter table public.invoices alter column amount_piasters type bigint;
 alter table public.payments alter column amount_piasters type bigint;
 alter table public.plans    alter column price_piasters type bigint;
 alter table public.plans    alter column launch_price_piasters type bigint;
+create view public.invoice_balances with (security_invoker = true) as
+  select i.id, i.academy_id, i.player_id, i.month, i.amount_piasters,
+         coalesce(sum(p.amount_piasters), 0)::bigint as paid_piasters,
+         (i.amount_piasters - coalesce(sum(p.amount_piasters), 0))::bigint as balance_piasters
+  from public.invoices i
+  left join public.payments p on p.invoice_id = i.id
+  group by i.id;
+grant select on public.invoice_balances to authenticated;
 
 -- the accountant needs name and team only, without the player RLS policy granting contact data
 drop view if exists public.billing_players;

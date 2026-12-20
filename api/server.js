@@ -65,11 +65,42 @@ function fail(res, status, error, message, details) {
 }
 
 // map database/PostgREST errors to the API's documented error codes
+// Every code this API may answer with, and the one status that carries it. Codes come from two
+// places: a database constraint, trigger or function (raised in a PostgREST message) and this
+// service itself. A client switches on the code, so a code that reaches the wire as a generic 400
+// "error" is a bug. tests/error-contract.test.mjs checks this map against the error table in
+// docs/API-CONTRACTS.md and against the statuses used by fail() calls, so the three cannot drift -
+// pro_required was documented and reached clients as "error" before this map existed.
+const ERROR_STATUS = {
+  // 400: the request is understood and refused for a domain reason
+  plan_limit_teams: 400, plan_limit_players: 400, plan_limit_users: 400,
+  pro_required: 400,
+  payment_exceeds_invoice: 400, invoice_academy_mismatch: 400, period_total_mismatch: 400,
+  session_conflict: 400, player_not_on_game_team: 400,
+  trial_already_used: 400, not_on_free_plan: 400, unknown_plan: 400,
+  invite_not_found: 400, invite_expired: 400, invite_already_used: 400,
+  invite_email_mismatch: 400, invite_already_pending: 400,
+  invalid_request: 400, invalid_role: 400, weak_secret: 400, weak_password: 400,
+  unknown_provider: 400, email_confirmation_required: 400, invoice_settled: 400,
+  // 401 / 403 / 404
+  unauthorized: 401, invalid_credentials: 401, invalid_signature: 401,
+  forbidden: 403, not_authorized: 403,
+  not_found: 404, academy_not_found: 404, invoice_not_found: 404,
+  // 405 / 409 / 5xx
+  method_not_allowed: 405,
+  conflict: 409, email_taken: 409,
+  server_error: 500,
+  live_payments_disabled: 501,
+  billing_not_configured: 503,
+};
+
+// longest code first: 'session_conflict' contains 'conflict', 'invoice_not_found' contains
+// 'not_found', so a plain scan would answer with the generic code and the wrong status.
+const ERROR_CODES = Object.keys(ERROR_STATUS).sort((a, b) => b.length - a.length);
+
 function dbError(res, r) {
   const msg = typeof r.data === 'object' && r.data ? (r.data.message || '') : String(r.data || '');
-  const known = ['plan_limit_teams', 'plan_limit_players', 'plan_limit_users', 'payment_exceeds_invoice',
-    'invoice_academy_mismatch', 'session_conflict', 'not_authorized', 'academy_not_found', 'unknown_plan'];
-  for (const k of known) if (msg.includes(k)) return fail(res, 400, k, msg);
+  for (const code of ERROR_CODES) if (msg.includes(code)) return fail(res, ERROR_STATUS[code], code, msg);
   if (r.status === 401) return fail(res, 401, 'unauthorized', 'sign in required');
   if (r.status === 403 || msg.includes('row-level security') || msg.includes('permission denied'))
     return fail(res, 403, 'forbidden', 'not allowed for this user');
@@ -292,18 +323,29 @@ async function dashboard(req, res, token) {
     if (['present', 'absent', 'late', 'excused'].includes(r.status)) w.t += 1;
     weekPct.set(key, w);
   }
-  const trend = [...weekPct.entries()]
-    .sort((x, y) => (x[0] < y[0] ? -1 : 1))
-    .slice(-8)
-    .map(([week, w]) => ({ week, pct: w.t ? Math.round((1000 * w.p) / w.t) / 10 : null }));
+  // Always eight weeks, oldest first. A week with no records is null, which the chart draws as a
+  // dashed gap; an empty array draws an empty chart and reads as a broken screen, not a new academy.
+  const thisMonday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  thisMonday.setUTCDate(thisMonday.getUTCDate() - ((thisMonday.getUTCDay() + 6) % 7));
+  const trend = [];
+  for (let i = 7; i >= 0; i -= 1) {
+    const week = new Date(thisMonday.getTime() - i * 7 * 864e5).toISOString().slice(0, 10);
+    const w = weekPct.get(week);
+    trend.push({ week, pct: w && w.t ? Math.round((1000 * w.p) / w.t) / 10 : null });
+  }
 
   const billed = invoices.filter((i) => i.month === month).reduce((s2, i) => s2 + Number(i.amount_piasters || 0), 0);
   const collected = payments.filter((p2) => (p2.date || '').slice(0, 7) === month).reduce((s2, p2) => s2 + Number(p2.amount_piasters || 0), 0);
   const outstanding = balances.reduce((s2, b) => s2 + Number(b.balance_piasters || 0), 0);
 
-  const monthAtt = att.filter((r) => sessionDate[r.session_id] && sessionDate[r.session_id].slice(0, 7) === month);
+  // Scoped to this month's sessions, not to every attendance row in the academy: the dashboard
+  // labels the number "this month", so it has to be this month.
+  const monthSessionIds = new Set(sessions.filter((s2) => String(s2.date).slice(0, 7) === month).map((s2) => s2.id));
+  const monthAtt = att.filter((r) => monthSessionIds.has(r.session_id));
   const present = monthAtt.filter((r) => r.status === 'present' || r.status === 'late').length;
   const total = monthAtt.filter((r) => ['present', 'absent', 'late', 'excused'].includes(r.status)).length;
+  // The same eight criteria the evaluations screen scores, including الالتزام. `behaviour` is its own
+  // column on purpose and is never averaged: a summary that disagrees with the detail is worse than none.
   const scoreKeys = ['shooting', 'dribbling', 'passing', 'defense', 'rebounding', 'fitness', 'decision_making', 'discipline'];
   const scores = [];
   for (const e of evals) for (const k of scoreKeys) if (e[k] != null) scores.push(e[k]);
