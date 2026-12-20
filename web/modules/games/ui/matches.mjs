@@ -1,4 +1,8 @@
 // Matches list and the match form (create / edit).
+//
+// Two layouts from the same rows: a table from 900px up, and one card per match
+// below that, where the actions sit in a row under the score instead of behind
+// a sideways scroll.
 
 import { h, clear, numCell, textCell, statusTag, resultTag, message, formatStamp } from './dom.mjs';
 
@@ -7,19 +11,16 @@ const STATUSES = ['scheduled', 'finished', 'cancelled'];
 export async function renderMatches(shell, { query }) {
   const t = shell.t;
   const wrap = h('section', { class: 'panel' });
-  const head = h('div', { class: 'panel-head' },
+  wrap.append(h('div', { class: 'panel-head' },
     h('h1', {}, t('nav.matches')),
-    h('div', { class: 'actions' },
-      h('a', { class: 'btn primary', href: '#/matches/new' }, t('btn.newMatch')),
-    ),
-  );
-  wrap.append(head);
+    h('div', { class: 'actions' }, h('a', { class: 'btn primary', href: '#/matches/new' }, t('btn.newMatch'))),
+  ));
 
   const teams = await shell.teams();
   const teamFilter = query.get('team') || '';
   const statusFilter = query.get('status') || '';
 
-  const filters = h('div', { class: 'filters' },
+  wrap.append(h('div', { class: 'filters' },
     h('label', {}, t('label.team'),
       h('select', {
         onchange: (e) => {
@@ -41,11 +42,10 @@ export async function renderMatches(shell, { query }) {
         },
       },
         h('option', { value: '' }, '—'),
-        ...STATUSES.map((s) => h('option', { value: s, selected: s === statusFilter }, t('status.' + s))),
+        ...STATUSES.map((s) => h('option', { value: s, selected: s === statusFilter }, t('status.' + (s === 'finished' ? 'final' : s)))),
       ),
     ),
-  );
-  wrap.append(filters);
+  ));
 
   const status = h('div', { class: 'msg', role: 'status', 'aria-live': 'polite' });
   wrap.append(status);
@@ -62,7 +62,54 @@ export async function renderMatches(shell, { query }) {
     return wrap;
   }
 
-  const table = h('table', { class: 'grid' },
+  async function finalize(m) {
+    try {
+      const res = await shell.api.request(`/api/matches/${m.id}/finalize`, { method: 'POST' });
+      message(status, 'ok', t('msg.finalized') + ' ' + t('msg.scoreMatch', { pts: res.box_total }));
+      shell.notify('ok', t('msg.finalized'));
+      shell.navigate('matches');
+    } catch (err) {
+      if (err.code === 'score_mismatch') {
+        const d = err.details || {};
+        message(status, 'err', t('msg.scoreMismatch', { team: d.our_score, box: d.box_total, diff: Math.abs(d.difference ?? 0) }));
+      } else if (err.code === 'period_total_mismatch') {
+        const d = err.details || {};
+        message(status, 'err', t('msg.periodMismatch', { our: d.our_total, their: d.their_total, match: `${d.our_score}-${d.their_score}` }));
+      } else if (err.code === 'match_cancelled') {
+        message(status, 'err', t('msg.cancelledMatch'));
+      } else {
+        message(status, 'err', t('msg.error', { message: err.message }));
+      }
+    }
+  }
+
+  async function remove(m) {
+    if (!confirm(t('msg.confirmDelete', { opponent: m.opponent, date: m.date }))) return;
+    try {
+      await shell.api.request(`/api/matches/${m.id}`, { method: 'DELETE' });
+      shell.notify('ok', t('msg.deleted'));
+      shell.navigate('matches');
+    } catch (err) {
+      message(status, 'err', t('msg.error', { message: err.message }));
+    }
+  }
+
+  /** The same four actions, used by the table and by the phone card. */
+  function actionsFor(m, result) {
+    return h('div', { class: 'row-actions' },
+      h('a', { class: 'btn small', href: `#/matches/${m.id}/box` }, t('btn.boxScore')),
+      m.status === 'scheduled'
+        ? h('button', { class: 'btn small primary', onclick: (e) => { e.target.disabled = true; finalize(m); } }, t('btn.finalize'))
+        : null,
+      h('a', { class: 'btn small', href: `#/matches/${m.id}/edit` }, t('btn.edit')),
+      shell.role === 'owner'
+        ? h('button', { class: 'btn small danger', onclick: () => remove(m) }, t('btn.delete'))
+        : null,
+    );
+  }
+
+  // ---------- table, 900px and up ----------
+  const table = h('table', { class: 'grid desk-only' },
     h('thead', {}, h('tr', {},
       h('th', {}, t('col.date')),
       h('th', {}, t('label.team')),
@@ -73,66 +120,43 @@ export async function renderMatches(shell, { query }) {
       h('th', {}, t('col.action')),
     )),
   );
-  const body = h('tbody');
+  const tbody = h('tbody');
+
+  // ---------- cards, below 900px ----------
+  const cards = h('div', { class: 'match-cards phone-only' });
 
   for (const m of list) {
     const result = m.status === 'final' ? (m.our_score > m.their_score ? 'W' : m.our_score < m.their_score ? 'L' : 'D') : null;
-    const actions = h('div', { class: 'row-actions' },
-      h('a', { class: 'btn small', href: `#/matches/${m.id}/box` }, t('btn.boxScore')),
-      m.status === 'scheduled'
-        ? h('button', {
-          class: 'btn small primary',
-          onclick: async (e) => {
-            e.target.disabled = true;
-            try {
-              const res = await shell.api.request(`/api/matches/${m.id}/finalize`, { method: 'POST' });
-              message(status, 'ok', t('msg.finalized') + ' ' + t('msg.scoreMatch', { pts: res.box_total }));
-              shell.notify('ok', t('msg.finalized'));
-              shell.navigate('matches');
-            } catch (err) {
-              if (err.code === 'score_mismatch') {
-                const d = err.details || {};
-                message(status, 'err', t('msg.scoreMismatch', { team: d.our_score, box: d.box_total, diff: Math.abs(d.difference ?? 0) }));
-              } else if (err.code === 'match_cancelled') {
-                message(status, 'err', t('msg.cancelledMatch'));
-              } else {
-                message(status, 'err', t('msg.error', { message: err.message }));
-              }
-              e.target.disabled = false;
-            }
-          },
-        }, t('btn.finalize'))
-        : null,
-      h('a', { class: 'btn small', href: `#/matches/${m.id}/edit` }, t('btn.edit')),
-      shell.role === 'owner'
-        ? h('button', {
-          class: 'btn small danger',
-          onclick: async () => {
-            if (!confirm(t('msg.confirmDelete', { opponent: m.opponent, date: m.date }))) return;
-            try {
-              await shell.api.request(`/api/matches/${m.id}`, { method: 'DELETE' });
-              shell.notify('ok', t('msg.deleted'));
-              shell.navigate('matches');
-            } catch (err) {
-              message(status, 'err', t('msg.error', { message: err.message }));
-            }
-          },
-        }, t('btn.delete'))
-        : null,
-    );
-
-    body.append(h('tr', {},
+    tbody.append(h('tr', {},
       textCell(m.date, { class: 'date' }),
       textCell(teamName.get(m.team_id) || '—'),
       textCell(m.opponent),
       h('td', { class: 'num' }, h('bdi', { dir: 'ltr' }, `${m.our_score} - ${m.their_score}`)),
       h('td', {}, resultTag(result, t)),
       h('td', {}, statusTag(m.status, t)),
-      h('td', {}, actions),
+      h('td', {}, actionsFor(m, result)),
+    ));
+
+    cards.append(h('article', { class: 'match-card' },
+      h('header', { class: 'mc-head' },
+        h('span', { class: 'mc-date' }, h('bdi', { dir: 'ltr' }, String(m.date).slice(0, 10))),
+        statusTag(m.status, t),
+      ),
+      h('div', { class: 'mc-teams' },
+        h('span', { class: 'mc-team' }, teamName.get(m.team_id) || '—'),
+        h('span', { class: 'mc-vs' }, '×'),
+        h('span', { class: 'mc-opp' }, m.opponent),
+      ),
+      h('div', { class: 'mc-score' },
+        h('bdi', { dir: 'ltr', class: 'mc-numbers' }, `${m.our_score} - ${m.their_score}`),
+        resultTag(result, t),
+      ),
+      actionsFor(m, result),
     ));
   }
-  table.append(body);
-  wrap.append(h('div', { class: 'table-wrap' }, table));
+  table.append(tbody);
+
+  wrap.append(h('div', { class: 'table-wrap desk-only' }, table), cards);
   return wrap;
 }
 

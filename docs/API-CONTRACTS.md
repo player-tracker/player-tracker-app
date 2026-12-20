@@ -351,3 +351,23 @@ This is a product decision, not an oversight, and it must not be "fixed".
 `POST /api/trial` with the owner's token, empty body. It calls the database function `start_trial()`, which moves a free academy to Pro for 14 days, once, no card. The same function is reachable directly as `POST /rest/v1/rpc/start_trial` with the publishable key and the user's bearer token, which is the path the billing agent uses. There is no GET trial resource.
 
 A platform admin exists for plan changes outside the trial: credentials live in the vault under `Player Tracker dev platform admin` and are never written to the repo, a bundle or a chat message. `admin_set_plan(academy_id, plan, status)` requires that admin.
+
+### Quarters, overtime and starters (migration 0009)
+
+`game_periods` is a normal resource served by the games module:
+`GET /api/game_periods?game_id=eq.<uuid>&order=period.asc`, `POST /api/game_periods`
+`{game_id, period, label, our_score, their_score}`, `PATCH|DELETE /api/game_periods/:id`.
+`period` is 1-4 for the quarters and 5-8 for overtime; `label` defaults to `Q1..Q4` / `OT1..OT4`.
+A row is `{id, academy_id, game_id, period, label, our_score, their_score, created_at}`.
+
+- `400 period_total_mismatch` with `details {our_total, their_total, our_score, their_score}`
+  when a write would make the periods stop adding up to a match that is already `final`,
+  and on `POST /api/matches/:id/finalize` when the recorded periods do not add up.
+  Quarters are optional: a match with no periods finalizes on the box score total alone.
+- Migration 0009 defines `check_period_total()` but creates no trigger, so the rule is
+  enforced by the API on every write; a trigger can be added later without changing this contract.
+
+`is_starter` is a boolean on every box score line (`match_stats`), default false. The module
+writes it with the line, and both reports carry it: the player report has `starts` and
+`games[].stats.is_starter`, the team report has `players[].starts` and, per match,
+`games[].periods[]` plus `periods_match_score` (true/false, null when no periods are recorded).

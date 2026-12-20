@@ -131,8 +131,28 @@ async function main() {
   rec('line validation: fgm > fga is a 400 with the field named', badLine.status === 400 && badLine.data.error === 'invalid_stat_line' && (badLine.data.details || []).some((d) => d.field === 'fgm'), badLine.data);
 
   // ---------- finalize ----------
+  // quarters: a wrong sum is refused, the right one is accepted
+  const perBad = await api(base, '/api/game_periods', { method: 'POST', token: ownerA.token, body: { game_id: M1, period: 1, our_score: 5, their_score: 4 } });
+  rec('periods: a first quarter is accepted while the match is not final', perBad.status === 201, perBad.status);
+  const perSum = await api(base, `/api/game_periods?select=*&game_id=eq.${M1}`, { token: ownerA.token });
+  const p1id = (perSum.data || [])[0] && (perSum.data || [])[0].id;
+  await api(base, `/api/game_periods/${p1id}`, { method: 'PATCH', token: ownerA.token, body: { our_score: 15, their_score: 12 } });
+  await api(base, '/api/game_periods', { method: 'POST', token: ownerA.token, body: { game_id: M1, period: 2, our_score: 12, their_score: 12 } });
+
   const f1 = await api(base, `/api/matches/${M1}/finalize`, { method: 'POST', token: ownerA.token });
-  rec('finalize: matching total (27 = 15 + 12) sets the match final', f1.status === 200 && f1.data.match.status === 'final' && f1.data.box_total === 27, f1.data);
+  rec('finalize: matching total (27 = 15 + 12) and quarters 27-24 set the match final', f1.status === 200 && f1.data.match.status === 'final' && f1.data.box_total === 27, f1.data);
+
+  const perAfterFinal = await api(base, '/api/game_periods', { method: 'POST', token: ownerA.token, body: { game_id: M1, period: 3, our_score: 4, their_score: 4 } });
+  rec('periods: adding a quarter that breaks a final match total is refused', perAfterFinal.status === 400 && perAfterFinal.data.error === 'period_total_mismatch', perAfterFinal);
+
+  const perFixed = await api(base, '/api/game_periods', { method: 'POST', token: ownerA.token, body: { game_id: M1, period: 3, our_score: 0, their_score: 0 } });
+  rec('periods: a zero quarter keeps the total right and is accepted', perFixed.status === 201, perFixed);
+
+  const perDelete = await api(base, `/api/game_periods/${perFixed.data.id}`, { method: 'DELETE', token: ownerA.token });
+  rec('periods: a quarter can be deleted', perDelete.status === 204, perDelete.status);
+
+  const starter = await api(base, `/api/match_stats/${l1}`, { method: 'PATCH', token: ownerA.token, body: { is_starter: true } });
+  rec('starters: is_starter travels with the box score line', starter.status === 200 && starter.data.is_starter === true, starter.data && starter.data.is_starter);
 
   const f2 = await api(base, `/api/matches/${M2}/finalize`, { method: 'POST', token: ownerA.token });
   rec('finalize: a match created as finished is consistent and stays final', f2.status === 200 && f2.data.already_final === true && f2.data.box_total === 28, f2.data);
@@ -166,6 +186,7 @@ async function main() {
   rec('player report: REB total 10 (5 + 5)', p1.totals.reb === 10, p1.totals && p1.totals.reb);
   rec('player report: FG% from summed makes and attempts (11/25 = 44.0)', p1.totals.fg_pct === 44, p1.totals && p1.totals.fg_pct);
   rec('player report: PTS average 17.0 over 2 games', p1.averages.pts === 17, p1.averages);
+  rec('player report: one start is counted', p1.starts === 1 && p1.games.some((g) => g.stats.is_starter === true), p1.starts);
   rec('player report: per-game line carries PTS and FG%', p1.games.every((l) => typeof l.pts === 'number' && (l.fg_pct === null || typeof l.fg_pct === 'number')));
   rec('player report: attendance 2 recorded, rate 100 (present + late)', p1.attendance.recorded === 2 && p1.attendance.present === 1 && p1.attendance.late === 1 && p1.attendance.pct === 100, p1.attendance);
   rec('player report: evaluations average 4.5 shooting, behaviour not available', p1.evaluation_summary.averages.shooting === 4.5 && p1.evaluation_summary.averages.behaviour === null, p1.evaluation_summary.averages);
@@ -184,10 +205,12 @@ async function main() {
   const rt = await api(base, `/api/reports/team/${T1}`, { token: ownerA.token });
   const teamRep = rt.data;
   writeFileSync(OUT + '/team-T1.json', JSON.stringify(teamRep, null, 2));
-  rec('team report: 200 with the team', rt.status === 200 && teamRep.team.name === 'Games U14');
+  rec('team report: 200 with the team', rt.status === 200 && teamRep.subject.name === 'Games U14');
   rec('team report: record 1W 1L 0D over the two finished matches', teamRep.matches.played === 2 && teamRep.matches.wins === 1 && teamRep.matches.losses === 1 && teamRep.matches.draws === 0, teamRep.matches);
   rec('team report: points for 55, against 54', teamRep.matches.points_for === 55 && teamRep.matches.points_against === 54);
   rec('team report: match results list opponent, score and W/L/D', teamRep.games.some((r) => r.opponent === 'الزمالك' && r.result === 'W' && r.our_score === 27));
+  rec('team report: quarter scores come back per match', teamRep.games.some((g) => Array.isArray(g.periods) && g.periods.length === 2 && g.periods_match_score === true), teamRep.games.map((g) => [g.date, g.periods && g.periods.length]));
+  rec('team report: starter counts per player', teamRep.players.find((p) => p.name === 'أحمد سيد').starts === 1, teamRep.players.map((p) => [p.name, p.starts]));
   rec('team report: P1 averages 17 points, P4 null (did not play)', teamRep.players.find((p) => p.name === 'أحمد سيد').pts_avg === 17 && teamRep.players.find((p) => p.name === 'يوسف عمر').pts_avg === null, teamRep.players);
   rec('team report: players without lines are named', teamRep.missing.players_without_lines.includes('يوسف عمر'));
   rec('team report: one session without attendance is missing, not zero', teamRep.missing.sessions_without_attendance === 1, teamRep.missing);
@@ -227,9 +250,9 @@ async function main() {
     rec("other academy: attendance report for A's team is refused", bAttendance.status === 404, bAttendance.status);
 
     const parentReport = await api(base, `/api/reports/player/${P1}`, { token: parent.token });
-    rec('parent: can read his own child report', parentReport.status === 200 && parentReport.data.player.id === P1, parentReport.status);
+    rec('parent: can read his own child report', parentReport.status === 200 && parentReport.data.subject.id === P1, parentReport.status);
     const parentTeam = await api(base, `/api/reports/team/${T1}`, { token: parent.token });
-    rec("parent: cannot read the team report (teams are hidden from parents)", parentTeam.status === 404, parentTeam.status);
+    rec("parent: reads the team report, but only his own child is in it", parentTeam.status === 200 && (parentTeam.data.players || []).every((p) => p.id === P1), [parentTeam.status, (parentTeam.data.players || []).map((p) => p.name)]);
     const parentSibling = await api(base, `/api/reports/player/${P2}`, { token: parent.token });
     rec("parent: cannot read another child's report", parentSibling.status === 404, parentSibling.status);
 
@@ -253,7 +276,7 @@ async function main() {
   rec('delete: owner deletes a match (204)', del.status === 204, del.status);
   if (canMultiUser) {
     const delCoach = await api(base, `/api/matches/${MB}`, { method: 'DELETE', token: coach.token });
-    rec('delete: a coach cannot delete a match of another team (404, and it survives)', delCoach.status === 404 && (await api(base, `/api/matches/${MB}`, { token: ownerA.token })).status === 200, delCoach);
+    rec('delete: a coach cannot delete a match of another academy (404, and it survives)', delCoach.status === 404 && (await api(base, `/api/matches/${MB}`, { token: ownerB.token })).status === 200, delCoach);
     const delCoachOwn = await api(base, `/api/matches/${M1}`, { method: 'DELETE', token: coach.token });
     rec('delete: a coach cannot delete a match of his own team either (403)', delCoachOwn.status === 403, delCoachOwn);
   }

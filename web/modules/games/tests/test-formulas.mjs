@@ -130,7 +130,8 @@ rec('csv: has a player table header', headerIdx > 0, rows.slice(0, 6));
 const p1Row = rows.find((r) => r.includes('أحمد'));
 const p2Row = rows.find((r) => r.includes('كريم'));
 const p2Cells = p2Row.split(',');
-rec('csv: a player with no line has empty stat cells, never 0', p2Cells[4] === '' && p2Cells[5] === '' && p2Cells[6] === '', p2Row);
+rec('csv: a player with no line has empty stat cells, never 0', p2Cells[5] === '' && p2Cells[6] === '' && p2Cells[7] === '', p2Row);
+rec('csv: his zero starts is a real 0, next to the empty stat cells', p2Cells[4] === '0', p2Row);
 rec('csv: his recorded attendance 0 is still a real 0', p2Cells[p2Cells.length - 1] === '0', p2Row);
 rec('csv: Arabic names are not mangled', csv.includes('كريم'));
 

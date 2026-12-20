@@ -5,6 +5,11 @@ import { h, clear, numCell, textCell, resultTag, statusTag, message } from './do
 import { renderReportHtml } from '../core/report-html.mjs';
 import { reportCsv, csvFileName } from '../core/csv.mjs';
 
+function periodText(periods, t) {
+  if (!periods || !periods.length) return '—';
+  return periods.map((p) => `${p.label || 'Q' + p.period} ${p.our_score}-${p.their_score}`).join(' · ');
+}
+
 function download(name, text, type) {
   const blob = new Blob([text], { type });
   const a = document.createElement('a');
@@ -157,6 +162,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
       [t('col.ptsAvg'), report.averages.pts],
       [t('col.rebAvg'), report.averages.reb],
       [t('col.fgPct'), report.totals ? report.totals.fg_pct : null],
+      [t('col.starts'), report.starts],
       [t('label.attendanceRate'), report.attendance.pct],
     ]));
 
@@ -254,7 +260,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
     const rt = h('table', { class: 'grid' },
       h('thead', {}, h('tr', {},
         h('th', {}, t('col.date')), h('th', {}, t('col.opponent')),
-        h('th', { class: 'num' }, t('col.score')), h('th', {}, t('col.result')),
+        h('th', { class: 'num' }, t('col.score')), h('th', {}, t('col.periods')), h('th', {}, t('col.result')),
       )),
     );
     const rb = h('tbody');
@@ -263,6 +269,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
         textCell(String(r.date).slice(0, 10), { class: 'date' }),
         textCell(r.opponent),
         h('td', { class: 'num' }, h('bdi', { dir: 'ltr' }, `${r.our_score} - ${r.their_score}`)),
+        h('td', { class: 'quarters' }, periodText(r.periods, t)),
         h('td', {}, r.result ? resultTag(r.result, t) : statusTag(r.status, t)),
       ));
     }
@@ -273,7 +280,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
     const pt = h('table', { class: 'grid compact-names' },
       h('thead', {}, h('tr', {},
         h('th', {}, t('col.name')), h('th', { class: 'num' }, t('col.jersey')),
-        h('th', { class: 'num' }, t('col.gamesPlayed')), h('th', { class: 'num' }, 'PTS'),
+        h('th', { class: 'num' }, t('col.gamesPlayed')), h('th', { class: 'num' }, t('col.starts')), h('th', { class: 'num' }, 'PTS'),
         h('th', { class: 'num' }, 'REB'), h('th', { class: 'num' }, 'AST'),
         h('th', { class: 'num' }, 'FG%'), h('th', { class: 'num' }, t('col.attendance')),
       )),
@@ -284,6 +291,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
         textCell(p.name, { class: 'name' }),
         numCell(p.jersey, t),
         numCell(p.games_played, t),
+        numCell(p.starts, t),
         numCell(p.pts_avg, t),
         numCell(p.reb_avg, t),
         numCell(p.ast_avg, t),

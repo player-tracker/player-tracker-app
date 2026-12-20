@@ -54,6 +54,7 @@ export function playerReportCsv(report, t) {
   const p = report.subject;
   const rows = head(report, t, `${t('label.playerReport')}: ${p.name}`);
   rows.push([t('label.player'), p.name, t('label.jersey'), cell(p.jersey), t('label.team'), p.team_name || '']);
+  rows.push([t('col.starts'), cell(report.starts), t('col.gamesPlayed'), cell(report.averages.played)]);
   rows.push([]);
 
   rows.push([
@@ -114,21 +115,22 @@ export function teamReportCsv(report, t) {
   ]);
   rows.push([]);
 
-  rows.push([t('col.date'), t('col.opponent'), t('col.score'), t('col.result')]);
+  rows.push([t('col.date'), t('col.opponent'), t('col.score'), t('col.periods'), t('col.result')]);
   for (const m of report.games) {
-    rows.push([fmtDate(m.date), m.opponent, `${m.our_score} - ${m.their_score}`, m.result || t('status.' + m.status)]);
+    const quarters = (m.periods || []).map((q) => `${q.label || 'Q' + q.period} ${q.our_score}-${q.their_score}`).join(' | ');
+    rows.push([fmtDate(m.date), m.opponent, `${m.our_score} - ${m.their_score}`, quarters, m.result || t('status.' + m.status)]);
   }
   rows.push([]);
 
   rows.push([
-    t('col.name'), t('col.jersey'), t('col.position'), t('col.gamesPlayed'),
+    t('col.name'), t('col.jersey'), t('col.position'), t('col.gamesPlayed'), t('col.starts'),
     t('col.pts'), t('col.ptsAvg'), t('col.reb'), t('col.rebAvg'),
     t('col.astAvg'), t('col.fgPct'), t('col.attendance'),
   ]);
   for (const p of report.players) {
     rows.push([
       p.name, cell(p.jersey), t('pos.' + (p.position || 'غير محدد')),
-      p.games_played,
+      p.games_played, p.starts,
       cell(p.pts_total), cell(p.pts_avg), cell(p.reb_total), cell(p.reb_avg),
       cell(p.ast_avg), cell(p.fg_pct), cell(p.attendance_pct),
     ]);

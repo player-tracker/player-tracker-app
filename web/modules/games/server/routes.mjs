@@ -43,6 +43,7 @@ function mapDbError(r, fallback = 'error') {
   const known = [
     'plan_limit_teams', 'plan_limit_players', 'plan_limit_users', 'payment_exceeds_invoice',
     'invoice_academy_mismatch', 'session_conflict', 'not_authorized',
+    'pro_required', 'player_not_on_game_team', 'period_total_mismatch',
   ];
   for (const k of known) if (msg.includes(k)) return err(400, k, msg);
   if (r.status === 401) return err(401, 'unauthorized', 'sign in required');
@@ -94,6 +95,17 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     const out = [];
     for (const ids of chunk(gameIds, 80)) {
       const r = await get(`/rest/v1/game_stats?select=*&game_id=in.(${ids.join(',')})`, token);
+      if (r.status >= 400) return r;
+      out.push(...(r.data || []));
+    }
+    return { status: 200, data: out };
+  }
+
+  async function periodsForGames(gameIds, token) {
+    if (!gameIds.length) return { status: 200, data: [] };
+    const out = [];
+    for (const ids of chunk(gameIds, 80)) {
+      const r = await get(`/rest/v1/game_periods?select=*&game_id=in.(${ids.join(',')})&order=period.asc`, token);
       if (r.status >= 400) return r;
       out.push(...(r.data || []));
     }
@@ -219,6 +231,18 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     const boxTotal = lines.reduce((sum, l) => sum + 2 * Number(l.fgm || 0) + Number(l.three_pm || 0) + Number(l.ftm || 0), 0);
     const teamTotal = Number(match.our_score || 0);
 
+    const periods = await periodsForGame(id, token);
+    if (periods.error) return periods.error;
+    if (periods.rows.length) {
+      const ourPeriods = periods.rows.reduce((sum, p) => sum + Number(p.our_score || 0), 0);
+      const theirPeriods = periods.rows.reduce((sum, p) => sum + Number(p.their_score || 0), 0);
+      if (ourPeriods !== teamTotal || theirPeriods !== Number(match.their_score || 0)) {
+        return err(400, 'period_total_mismatch',
+          `quarters add up to ${ourPeriods}-${theirPeriods}, the match is ${teamTotal}-${match.their_score}`,
+          { our_total: ourPeriods, their_total: theirPeriods, our_score: teamTotal, their_score: Number(match.their_score || 0), periods: periods.rows.length });
+      }
+    }
+
     if (boxTotal !== teamTotal) {
       return err(400, 'score_mismatch',
         `team total ${teamTotal} does not match the box score total ${boxTotal}`,
@@ -254,6 +278,7 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     if (errors.length) return err(400, 'invalid_stat_line', 'the box score line breaks a rule', errors);
     const body = { academy_id: m.academy_id, game_id: raw.game_id, player_id: raw.player_id };
     for (const f of STAT_COLUMNS) body[f] = Number.isFinite(Number(raw[f])) ? Number(raw[f]) : 0;
+    body.is_starter = Boolean(raw.is_starter);
     const r = await write('/rest/v1/game_stats', token, 'POST', body);
     if (r.status >= 400) return mapDbError(r);
     return { status: 201, body: r.data[0] };
@@ -263,6 +288,7 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     const raw = url.body || {};
     const patch = {};
     for (const f of STAT_COLUMNS) if (raw[f] !== undefined) patch[f] = Number(raw[f]);
+    if (raw.is_starter !== undefined) patch.is_starter = Boolean(raw.is_starter);
     if (!Object.keys(patch).length) return err(400, 'invalid_request', 'nothing to update');
     const errors = validateLine(patch);
     if (errors.length) return err(400, 'invalid_stat_line', 'the box score line breaks a rule', errors);
@@ -281,6 +307,106 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
         return err(403, 'forbidden', 'not allowed to delete this line');
       }
       return err(404, 'not_found', 'line not found');
+    }
+    return { status: 204, body: null };
+  }
+
+  // ---------- quarters and overtime ----------
+
+  async function listPeriods(url, token) {
+    const qs = url.search && url.search.length > 1 ? url.search : '?select=*&order=period.asc';
+    const r = await get(`/rest/v1/game_periods${qs}`, token);
+    if (r.status >= 400) return mapDbError(r);
+    return { status: 200, body: r.data };
+  }
+
+  async function periodsForGame(gameId, token) {
+    const r = await get(`/rest/v1/game_periods?select=*&game_id=eq.${encodeURIComponent(gameId)}&order=period.asc`, token);
+    if (r.status >= 400) return { error: mapDbError(r) };
+    return { rows: r.data || [] };
+  }
+
+  /** Migration 0009 defines check_period_total() but creates no trigger on
+   *  game_periods, so the rule is enforced here for every write: the quarters
+   *  of a final match must add up to its score. */
+  async function periodSumBreaks(gameId, token, { add = null, ignoreId = null } = {}) {
+    const g = await get(`/rest/v1/games?select=id,our_score,their_score,status&id=eq.${encodeURIComponent(gameId)}`, token);
+    if (g.status >= 400) return { error: mapDbError(g) };
+    if (!g.data || !g.data.length) return { error: err(404, 'not_found', 'match not found') };
+    const match = g.data[0];
+    if (match.status !== 'final') return { ok: true };
+    const p = await get(`/rest/v1/game_periods?select=*&game_id=eq.${encodeURIComponent(gameId)}`, token);
+    if (p.status >= 400) return { error: mapDbError(p) };
+    const rows = (p.data || []).filter((r) => r.id !== ignoreId).concat(add ? [add] : []);
+    const our = rows.reduce((sum, r) => sum + Number(r.our_score || 0), 0);
+    const their = rows.reduce((sum, r) => sum + Number(r.their_score || 0), 0);
+    if (our !== Number(match.our_score) || their !== Number(match.their_score)) {
+      return {
+        error: err(400, 'period_total_mismatch', `quarters add up to ${our}-${their}, the match is ${match.our_score}-${match.their_score}`, {
+          our_total: our, their_total: their, our_score: match.our_score, their_score: match.their_score,
+        }),
+      };
+    }
+    return { ok: true };
+  }
+
+  async function createPeriod(url, token) {
+    const m = await membership(token);
+    if (!m) return err(403, 'forbidden', 'no academy membership');
+    const raw = url.body || {};
+    if (!raw.game_id) return err(400, 'invalid_request', 'game_id is required');
+    const period = Number(raw.period);
+    if (!Number.isInteger(period) || period < 1 || period > 8) return err(400, 'invalid_request', 'period must be 1..8 (1-4 quarters, 5+ overtime)');
+    const body = {
+      academy_id: m.academy_id,
+      game_id: raw.game_id,
+      period,
+      label: String(raw.label || (period <= 4 ? 'Q' + period : 'OT' + (period - 4))),
+      our_score: Number.isFinite(Number(raw.our_score)) ? Number(raw.our_score) : 0,
+      their_score: Number.isFinite(Number(raw.their_score)) ? Number(raw.their_score) : 0,
+    };
+    if (body.our_score < 0 || body.their_score < 0) return err(400, 'invalid_request', 'scores cannot be negative');
+    const check = await periodSumBreaks(body.game_id, token, { add: body });
+    if (check.error) return check.error;
+    const r = await write('/rest/v1/game_periods', token, 'POST', body);
+    if (r.status >= 400) return mapDbError(r);
+    return { status: 201, body: r.data[0] };
+  }
+
+  async function patchPeriod(id, url, token) {
+    const raw = url.body || {};
+    const patch = {};
+    if (raw.period !== undefined) {
+      const period = Number(raw.period);
+      if (!Number.isInteger(period) || period < 1 || period > 8) return err(400, 'invalid_request', 'period must be 1..8');
+      patch.period = period;
+    }
+    if (raw.label !== undefined) patch.label = String(raw.label);
+    for (const k of ['our_score', 'their_score']) if (raw[k] !== undefined) patch[k] = Number(raw[k]);
+    if (!Object.keys(patch).length) return err(400, 'invalid_request', 'nothing to update');
+
+    const current = await get(`/rest/v1/game_periods?select=*&id=eq.${encodeURIComponent(id)}`, token);
+    if (current.status >= 400) return mapDbError(current);
+    if (!current.data || !current.data.length) return err(404, 'not_found', 'period not found');
+    const row = current.data[0];
+    const check = await periodSumBreaks(row.game_id, token, { add: { ...row, ...patch, id: row.id }, ignoreId: row.id });
+    if (check.error) return check.error;
+
+    const r = await write(`/rest/v1/game_periods?id=eq.${encodeURIComponent(id)}`, token, 'PATCH', patch);
+    if (r.status >= 400) return mapDbError(r);
+    if (!r.data || !r.data.length) return err(404, 'not_found', 'period not found');
+    return { status: 200, body: r.data[0] };
+  }
+
+  async function deletePeriod(id, token) {
+    const r = await write(`/rest/v1/game_periods?id=eq.${encodeURIComponent(id)}`, token, 'DELETE');
+    if (r.status >= 400) return mapDbError(r);
+    if (!Array.isArray(r.data) || !r.data.length) {
+      const still = await get(`/rest/v1/game_periods?select=id&id=eq.${encodeURIComponent(id)}`, token);
+      if (still.status < 400 && Array.isArray(still.data) && still.data.length) {
+        return err(403, 'forbidden', 'not allowed to delete this period');
+      }
+      return err(404, 'not_found', 'period not found');
     }
     return { status: 204, body: null };
   }
@@ -360,10 +486,12 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     if (ar.status >= 400) return mapDbError(ar);
     const er = await get(`/rest/v1/evaluations?select=*&team_id=eq.${encodeURIComponent(id)}`, token);
     if (er.status >= 400) return mapDbError(er);
+    const per = await periodsForGames(games.map((g) => g.id), token);
+    if (per.status >= 400) return mapDbError(per);
 
     const report = buildTeamReport({
       team, players: pr.data || [], games, lines: lr.data, sessions, attendance: ar.data,
-      evaluations: er.data || [], from, to, generatedAt: now().toISOString(),
+      evaluations: er.data || [], periods: per.data || [], from, to, generatedAt: now().toISOString(),
     });
     report.academy = { name: await academyName(token) };
     return { status: 200, body: report };
@@ -453,6 +581,15 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
       if (id && !UUID.test(id)) return err(404, 'not_found', 'line not found');
       if (method === 'PATCH' && id && !action) return patchLine(id, url, token);
       if (method === 'DELETE' && id && !action) return deleteLine(id, token);
+      return null;
+    }
+
+    if (res === 'game_periods') {
+      if (method === 'GET' && !id) return listPeriods(url, token);
+      if (method === 'POST' && !id) return createPeriod(url, token);
+      if (id && !UUID.test(id)) return err(404, 'not_found', 'period not found');
+      if (method === 'PATCH' && id && !action) return patchPeriod(id, url, token);
+      if (method === 'DELETE' && id && !action) return deletePeriod(id, token);
       return null;
     }
 
