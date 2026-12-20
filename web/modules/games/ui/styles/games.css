@@ -238,5 +238,7 @@ body.pt-demo { margin: 0; background: #f4f6fb; }
 }
 @media (min-width: 900px) {
   .pt-games .phone-only { display: none !important; }
-  .pt-games .desk-only { display: block; }
+  /* revert, not block: .desk-only is also on the table itself, and
+     display:block on a table makes it shrink to its content */
+  .pt-games .desk-only { display: revert; }
 }
