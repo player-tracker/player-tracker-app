@@ -1,51 +1,36 @@
+@import url('../../assets/css/tokens.css');
+
 /* Player Tracker core screens. Navy + orange, Arabic RTL first, mobile-first to 360px.
    Every rule is scoped under .ptc so the shell can own the rest of the page. */
 
 :root {
-  --ptc-navy: #0b1f3a;
-  --ptc-navy-soft: #12305a;
-  --ptc-orange: #f58220;
-  --ptc-orange-soft: #fff1e3;
-  --ptc-bg: #f4f6fa;
-  --ptc-surface: #ffffff;
-  --ptc-text: #0f172a;
-  --ptc-muted: #5b6b82;
-  --ptc-border: #e2e8f0;
-  --ptc-ok: #12805c;
-  --ptc-ok-bg: #e6f6ef;
-  --ptc-bad: #b42318;
-  --ptc-bad-bg: #fdecea;
-  --ptc-warn: #9a5b00;
-  --ptc-warn-bg: #fff5e0;
-  --ptc-info: #1d4ed8;
-  --ptc-info-bg: #e8efff;
-  --ptc-radius: 14px;
-  --ptc-shadow: 0 1px 2px rgba(11, 31, 58, 0.06), 0 8px 24px rgba(11, 31, 58, 0.06);
+  /* brand and surface come from the design system's tokens.css when it is loaded;
+     the fallbacks keep this folder usable on its own. */
+  --ptc-navy: var(--pt-navy-900, #06182d);
+  --ptc-navy-soft: var(--pt-navy-800, #0b2542);
+  --ptc-orange: var(--pt-brand, #ff7900);
+  --ptc-orange-soft: var(--pt-brand-tint, #fff4ea);
+  --ptc-bg: var(--pt-bg, #f5f7fa);
+  --ptc-surface: var(--pt-surface, #ffffff);
+  --ptc-surface-2: var(--pt-surface-2, #eaf0f7);
+  --ptc-text: var(--pt-ink, #06182d);
+  --ptc-muted: var(--pt-muted, #5b6b7f);
+  --ptc-border: var(--pt-line, #dde5ee);
+  --ptc-line-strong: var(--pt-line-strong, #c8d5e2);
+  --ptc-ok: var(--pt-ok-ink, #0b7a55);
+  --ptc-ok-bg: var(--pt-ok-bg, #dcfaee);
+  --ptc-bad: var(--pt-bad-ink, #b42318);
+  --ptc-bad-bg: var(--pt-bad-bg, #fee4e2);
+  --ptc-warn: var(--pt-warn-ink, #8a5b00);
+  --ptc-warn-bg: var(--pt-warn-bg, #fdf1d4);
+  --ptc-info: var(--pt-info-ink, #1d4ed8);
+  --ptc-info-bg: var(--pt-info-bg, #dbeafe);
+  --ptc-radius: var(--pt-r-lg, 14px);
+  --ptc-radius-sm: var(--pt-r-md, 10px);
+  --ptc-font: var(--pt-font, "Plex Arabic", system-ui, "Segoe UI", Tahoma, Arial, sans-serif);
+  --ptc-shadow: var(--pt-shadow-md, 0 6px 20px rgba(4, 16, 29, 0.08));
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --ptc-bg: #0a1424;
-    --ptc-surface: #101d31;
-    --ptc-text: #eef2f8;
-    --ptc-muted: #9fb0c6;
-    --ptc-border: #1e2f49;
-    --ptc-ok-bg: #0f2b22;
-    --ptc-bad-bg: #33161a;
-    --ptc-warn-bg: #33260f;
-    --ptc-info-bg: #16213f;
-    --ptc-orange-soft: #33220f;
-    --ptc-shadow: none;
-  }
-}
-
-[data-theme='dark'] {
-  --ptc-bg: #0a1424;
-  --ptc-surface: #101d31;
-  --ptc-text: #eef2f8;
-  --ptc-muted: #9fb0c6;
-  --ptc-border: #1e2f49;
-}
 
 * {
   box-sizing: border-box;
@@ -936,4 +921,399 @@ body {
   .ptc-skeleton {
     animation: none;
   }
+}
+
+/* ==========================================================================
+   Design-system alignment.
+   The look comes from the interface build's tokens.css and components.css
+   (navy #06182d, orange #ff7900, Plex Arabic, 14px cards, 44px controls).
+   The markup and the wiring stay the core module's own.
+   ========================================================================== */
+
+body {
+  font-family: var(--ptc-font);
+  font-size: var(--pt-fs-base, 16px);
+  line-height: var(--pt-lh-normal, 1.6);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ptc-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+[dir='rtl'] .ptc-num {
+  unicode-bidi: isolate;
+}
+
+/* top bar: the app header is a surface, not a navy band */
+.ptc-topbar {
+  background: var(--pt-header-bg, var(--ptc-surface));
+  color: var(--pt-header-ink, var(--ptc-text));
+  border-bottom: 1px solid var(--ptc-border);
+  padding: var(--pt-s2, 8px) var(--pt-s3, 12px);
+}
+.ptc-logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--ptc-orange);
+  color: #fff;
+}
+.ptc-brand {
+  font-size: var(--pt-fs-md, 14px);
+}
+.ptc-tab {
+  color: var(--ptc-muted);
+  border-radius: 0;
+  min-height: 44px;
+  padding: 0 var(--pt-s3, 12px);
+  font-size: var(--pt-fs-md, 14px);
+  font-weight: 500;
+  position: relative;
+}
+.ptc-tab:hover {
+  background: transparent;
+  color: var(--ptc-text);
+}
+.ptc-tab.is-active {
+  background: transparent;
+  color: var(--ptc-text);
+  font-weight: 600;
+}
+.ptc-tab.is-active::after {
+  content: '';
+  position: absolute;
+  inset-inline: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ptc-orange);
+}
+.ptc-lang {
+  border: 1px solid var(--ptc-border);
+  color: var(--ptc-text);
+  min-height: 34px;
+  border-radius: var(--ptc-radius-sm);
+  background: transparent;
+  font-size: var(--pt-fs-sm, 13px);
+  font-weight: 500;
+}
+
+/* cards and KPIs */
+.ptc-card {
+  border-radius: var(--ptc-radius);
+  padding: var(--pt-s4, 16px);
+  box-shadow: none;
+  border: 1px solid var(--ptc-border);
+  gap: var(--pt-s2, 8px);
+}
+.ptc-stat {
+  border-radius: var(--ptc-radius);
+  padding: var(--pt-s3, 12px) var(--pt-s4, 16px);
+  position: relative;
+  overflow: hidden;
+  gap: 2px;
+}
+.ptc-stat::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block: 0;
+  width: 3px;
+  background: var(--ptc-orange);
+}
+.ptc-stat-ok::before {
+  background: var(--pt-green-500, #34d399);
+}
+.ptc-stat-warn::before {
+  background: var(--pt-amber-500, #fbbf24);
+}
+.ptc-stat-muted::before {
+  background: var(--ptc-border);
+}
+.ptc-stat-navy::before {
+  background: var(--ptc-navy);
+}
+.ptc-stat-label {
+  font-size: var(--pt-fs-xs, 12px);
+  font-weight: 500;
+}
+.ptc-stat-value {
+  font-size: clamp(20px, 5.6vw, var(--pt-fs-2xl, 28px));
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ptc-stat-hint {
+  color: var(--ptc-muted);
+  font-size: var(--pt-fs-xs, 12px);
+}
+
+/* buttons and fields */
+.ptc-btn {
+  min-height: 44px;
+  border-radius: var(--ptc-radius-sm);
+  font-size: var(--pt-fs-md, 14px);
+  font-weight: 600;
+}
+.ptc-btn-primary {
+  background: var(--ptc-orange);
+  border-color: var(--ptc-orange);
+  color: #fff;
+}
+.ptc-btn-ghost {
+  background: transparent;
+  border-color: var(--ptc-border);
+  color: var(--ptc-text);
+}
+.ptc-btn-ghost:hover {
+  background: var(--ptc-surface-2);
+}
+.ptc-btn-danger {
+  background: transparent;
+  border-color: var(--ptc-bad);
+  color: var(--ptc-bad);
+}
+.ptc-iconbtn {
+  border-radius: var(--ptc-radius-sm);
+  border-color: transparent;
+  background: transparent;
+}
+.ptc-iconbtn:hover {
+  background: var(--ptc-surface-2);
+}
+.ptc-input {
+  border-radius: var(--ptc-radius-sm);
+  border-color: var(--pt-field-border, var(--ptc-line-strong));
+  background: var(--pt-field, var(--ptc-surface));
+  font-size: var(--pt-fs-base, 16px);
+}
+.ptc-input:focus-visible {
+  outline: none;
+  border-color: var(--ptc-orange);
+  box-shadow: 0 0 0 3px var(--pt-focus, rgba(255, 121, 0, 0.45));
+}
+.ptc-label {
+  color: var(--pt-ink-2, var(--ptc-text));
+  font-weight: 500;
+  font-size: var(--pt-fs-sm, 13px);
+}
+
+/* segmented control: a track with a raised active pill */
+.ptc-seg {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  background: var(--ptc-surface-2);
+  border: 1px solid var(--ptc-border);
+  border-radius: var(--ptc-radius-sm);
+}
+.ptc-seg-btn {
+  min-height: 34px;
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
+  font-size: var(--pt-fs-xs, 12px);
+  font-weight: 600;
+  color: var(--ptc-muted);
+}
+.ptc-seg-btn.is-active {
+  background: var(--ptc-surface);
+  color: var(--ptc-text);
+  box-shadow: var(--pt-shadow-sm, 0 1px 2px rgba(4, 16, 29, 0.06));
+  font-weight: 700;
+}
+.ptc-seg-btn.is-present.is-active {
+  background: var(--ptc-ok-bg);
+  color: var(--ptc-ok);
+}
+.ptc-seg-btn.is-absent.is-active {
+  background: var(--ptc-bad-bg);
+  color: var(--ptc-bad);
+}
+.ptc-seg-btn.is-late.is-active {
+  background: var(--ptc-warn-bg);
+  color: var(--ptc-warn);
+}
+.ptc-seg-btn.is-excused.is-active {
+  background: var(--ptc-info-bg);
+  color: var(--ptc-info);
+}
+.ptc-seg-score {
+  flex-wrap: nowrap;
+}
+.ptc-seg-score .ptc-seg-btn {
+  min-width: 36px;
+}
+
+/* badges */
+.ptc-pill {
+  padding: 3px 9px;
+  font-size: var(--pt-fs-xs, 12px);
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+/* alerts */
+.ptc-banner {
+  border-radius: var(--ptc-radius-sm);
+  padding: var(--pt-s3, 12px) var(--pt-s4, 16px);
+}
+.ptc-banner-error {
+  background: var(--ptc-bad-bg);
+  border-color: color-mix(in srgb, var(--ptc-bad) 22%, transparent);
+  color: var(--ptc-bad);
+}
+.ptc-banner-refusal,
+.ptc-banner-warn {
+  background: var(--ptc-warn-bg);
+  border-color: color-mix(in srgb, var(--ptc-warn) 22%, transparent);
+  color: var(--ptc-warn);
+}
+.ptc-banner-info {
+  background: var(--ptc-info-bg);
+  border-color: color-mix(in srgb, var(--ptc-info) 22%, transparent);
+  color: var(--ptc-info);
+}
+
+/* empty state */
+.ptc-empty-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+}
+
+/* jersey badge reads as the design's avatar */
+.ptc-jersey {
+  border-radius: 999px;
+  background: var(--ptc-orange-soft);
+  color: var(--ptc-orange);
+  border: 1px solid color-mix(in srgb, var(--ptc-orange) 25%, transparent);
+  min-width: 36px;
+  height: 28px;
+}
+
+/* dialog becomes the design's bottom sheet on phones */
+.ptc-dialog {
+  border-radius: var(--pt-r-xl, 20px) var(--pt-r-xl, 20px) 0 0;
+  padding: var(--pt-s4, 16px);
+  max-height: 88vh;
+}
+@media (min-width: 640px) {
+  .ptc-dialog {
+    border-radius: var(--pt-r-xl, 20px);
+  }
+}
+
+/* dashboard: hero, money, trend, two-column layout */
+.ptc-hero {
+  display: flex;
+  align-items: center;
+  gap: var(--pt-s3, 12px);
+  flex-wrap: wrap;
+  background: linear-gradient(135deg, var(--pt-navy-800, #0b2542), var(--pt-navy-900, #06182d) 60%, #0a2b4a);
+  color: #f5f7fa;
+  border-radius: var(--ptc-radius);
+  padding: var(--pt-s4, 16px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.ptc-hero-text {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.ptc-hero-eyebrow {
+  font-size: var(--pt-fs-xs, 12px);
+  font-weight: 600;
+  color: var(--pt-orange-300, #ffb066);
+}
+.ptc-hero-title {
+  margin: 2px 0 0;
+  font-size: var(--pt-fs-xl, 22px);
+  color: #fff;
+  line-height: var(--pt-lh-tight, 1.15);
+}
+.ptc-hero-sub {
+  margin: 2px 0 0;
+  font-size: var(--pt-fs-sm, 13px);
+  color: var(--pt-navy-300, #9fb2c6);
+}
+.ptc-hero-actions {
+  display: flex;
+  gap: var(--pt-s2, 8px);
+}
+.ptc-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pt-s3, 12px);
+  min-width: 0;
+}
+.ptc-cols {
+  display: grid;
+  gap: var(--pt-s3, 12px);
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1100px) {
+  .ptc-cols {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.ptc-money {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--pt-s3, 12px);
+  margin: 0;
+}
+.ptc-money div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--pt-s3, 12px);
+  border-radius: var(--ptc-radius-sm);
+  background: var(--ptc-surface-2);
+}
+.ptc-money dt {
+  font-size: var(--pt-fs-xs, 12px);
+  color: var(--ptc-muted);
+}
+.ptc-money dd {
+  margin: 0;
+  font-weight: 700;
+  font-size: var(--pt-fs-lg, 18px);
+}
+.ptc-trend {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 6px;
+  align-items: end;
+  height: 120px;
+}
+.ptc-trend-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.ptc-trend-bar {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  background: var(--ptc-surface-2);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.ptc-trend-bar span {
+  display: block;
+  width: 100%;
+  background: var(--ptc-orange);
+  border-radius: 6px 6px 0 0;
+}
+.ptc-trend-label {
+  font-size: 10px;
+  color: var(--ptc-muted);
+  font-variant-numeric: tabular-nums;
 }

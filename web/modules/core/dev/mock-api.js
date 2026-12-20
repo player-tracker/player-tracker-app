@@ -118,7 +118,12 @@ export function seed() {
     }
   }
 
-  return { teams, courts, players, sessions, parts, attendance, evaluations };
+  const games = [
+    { id: uuid('game'), academy_id: 'acad', team_id: teams[0].id, date: daysFromToday(3), opponent: 'فريق النصر', our_score: 0, their_score: 0, status: 'scheduled', created_at: new Date().toISOString() },
+    { id: uuid('game'), academy_id: 'acad', team_id: teams[1].id, date: daysFromToday(6), opponent: 'أكاديمية المستقبل', our_score: 0, their_score: 0, status: 'scheduled', created_at: new Date().toISOString() },
+  ];
+
+  return { teams, courts, players, sessions, parts, attendance, evaluations, games };
 }
 
 function clone(value) {
@@ -397,12 +402,18 @@ export function createMockApi({ role = 'owner', data = seed() } = {}) {
       await delay();
       const today = daysFromToday(0);
       const month = today.slice(0, 7);
-      const scored = db.evaluations.flatMap((row) =>
-        ['shooting', 'dribbling', 'passing', 'defense', 'rebounding', 'fitness', 'decision_making', 'discipline'].map((k) => row[k]).filter((v) => v != null),
-      );
+      const criteria = ['shooting', 'dribbling', 'passing', 'defense', 'rebounding', 'fitness', 'decision_making', 'discipline'];
+      const scored = db.evaluations.flatMap((row) => criteria.map((k) => row[k]).filter((v) => v != null));
       const statuses = db.attendance.map((row) => row.status);
       const completed = statuses.filter((s) => ['present', 'absent', 'late', 'excused'].includes(s)).length;
       const presentOrLate = statuses.filter((s) => s === 'present' || s === 'late').length;
+      const pct = completed ? Math.round((1000 * presentOrLate) / completed) / 10 : null;
+      const teamName = (id) => db.teams.find((t) => t.id === id)?.name || '';
+      const courtName = (id) => db.courts.find((c) => c.id === id)?.name || null;
+      const canSeeMoney = role === 'owner' || role === 'accountant';
+      const upcomingGames = db.games
+        .filter((g) => g.date >= today && g.status === 'scheduled')
+        .sort((a, b) => a.date.localeCompare(b.date));
       return {
         teams: db.teams.length,
         active_players: db.players.filter((p) => p.active !== false).length,
@@ -411,11 +422,30 @@ export function createMockApi({ role = 'owner', data = seed() } = {}) {
           .filter((s) => s.date >= today)
           .sort((a, b) => (a.date + a.start_at).localeCompare(b.date + b.start_at))
           .slice(0, 10)
-          .map((s) => ({ id: s.id, date: s.date, start_at: s.start_at, title: s.title })),
-        attendance_pct: completed ? Math.round((1000 * presentOrLate) / completed) / 10 : null,
+          .map((s) => ({ id: s.id, date: s.date, start_at: s.start_at, title: s.title, team: teamName(s.team_id), kind: s.kind })),
+        attendance_pct: pct,
         evaluation_avg: scored.length ? Math.round((100 * scored.reduce((a, b) => a + b, 0)) / scored.length) / 100 : null,
-        invoices: 0,
-        overdue_invoices: role === 'owner' || role === 'accountant' ? 0 : null,
+        evaluated_players_this_month: new Set(db.evaluations.filter((e) => e.date >= `${month}-01`).map((e) => e.player_id)).size,
+        pending_approvals: db.players.filter((p) => p.active === false).length,
+        upcoming_matches: {
+          count: upcomingGames.length,
+          rows: upcomingGames.map((g) => ({
+            id: g.id,
+            team: teamName(g.team_id),
+            opponent: g.opponent,
+            date: g.date,
+            status: g.status,
+            court: g.court_id ? courtName(g.court_id) : null,
+          })),
+        },
+        attendance_trend: [7, 6, 5, 4, 3, 2, 1, 0].map((back) => ({
+          week: daysFromToday(-7 * back - 2),
+          pct: back > 2 ? (back % 2 ? null : Math.max(0, Math.min(100, (pct ?? 70) - back * 3))) : pct,
+        })),
+        money: canSeeMoney ? { billed_piasters: 0, collected_piasters: 0, outstanding_piasters: 0 } : null,
+        invoices: canSeeMoney ? 0 : null,
+        overdue_invoices: canSeeMoney ? 0 : null,
+        subscription: { plan: 'pro', price_piasters: 39900, launch_price_piasters: 27900, renews_on: daysFromToday(14) },
         role,
       };
     },

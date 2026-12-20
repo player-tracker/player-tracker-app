@@ -36,6 +36,7 @@ export const courtsScreen = {
       }
       view.paint(
         head,
+        ctx.me?.plan === 'free' ? h('p', { class: 'ptc-banner ptc-banner-info', text: t('courts.proOnly') }) : null,
         card(
           h(
             'ul',

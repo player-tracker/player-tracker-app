@@ -77,10 +77,15 @@ test('core module against the live API', { skip: LIVE ? false : 'set PT_LIVE=1 t
     });
   });
 
-  await t.test('courts: create and list', async () => {
-    const court = await api.courts.create({ name: 'ملعب الاختبار' });
-    state.courtId = court.id;
-    assert.equal((await api.courts.list()).length, 1);
+  await t.test('courts: Pro-only, so a free academy is refused and the refusal is typed', async () => {
+    await assert.rejects(api.courts.create({ name: 'ملعب الاختبار' }), (err) => {
+      // The database raises pro_required, but api/server.js does not map that code yet,
+      // so it arrives as a 400 `error` whose message names the trigger. Reported.
+      assert.equal(err.status, 400);
+      assert.match(err.message, /pro_required/);
+      return true;
+    });
+    assert.deepEqual(await api.courts.list(), []);
   });
 
   await t.test('players: create two, filter by team', async () => {
@@ -93,9 +98,10 @@ test('core module against the live API', { skip: LIVE ? false : 'set PT_LIVE=1 t
   });
 
   await t.test('trainings: create, list with nested parts, conflict refused', async () => {
+    const me = await api.me();
     const session = await api.trainings.create({
       team_id: state.teamId,
-      court_id: state.courtId,
+      coach_id: me.user_id,
       date: today,
       start_at: '17:00',
       end_at: '18:30',
@@ -109,8 +115,9 @@ test('core module against the live API', { skip: LIVE ? false : 'set PT_LIVE=1 t
     assert.equal(sessions.length, 1);
     assert.ok(Array.isArray(sessions[0].session_parts), 'parts come back nested');
 
+    // the same coach, same date, overlapping: refused by the database
     await assert.rejects(
-      api.trainings.create({ team_id: state.teamId, court_id: state.courtId, date: today, start_at: '18:00', end_at: '19:00', kind: 'training' }),
+      api.trainings.create({ team_id: state.teamId, coach_id: me.user_id, date: today, start_at: '18:00', end_at: '19:00', kind: 'training' }),
       (err) => {
         assert.equal(err.code, 'session_conflict');
         return true;
@@ -218,10 +225,24 @@ test('core module against the live API', { skip: LIVE ? false : 'set PT_LIVE=1 t
     assert.equal(data.overdue_invoices, 0);
   });
 
-  await t.test('deleting the team cascades attendance away', async () => {
+  await t.test('history blocks a hard delete: deactivation is the real path, and the order is attendance, players, team', async () => {
+    // the composite foreign keys keep history: a team with players, and a player with attendance
+    await assert.rejects(api.teams.remove(state.teamId), (err) => err.status === 409);
+    await assert.rejects(api.players.remove(state.playerIds[0]), (err) => err.status === 409);
+
+    // what the screen offers instead: deactivate, history stays
+    const inactive = await api.players.update(state.playerIds[0], { active: false });
+    assert.equal(inactive.active, false);
+    await api.players.update(state.playerIds[0], { active: true });
+
+    // and the honest delete order: history first (evaluations, attendance, the session),
+    // then the players, then the team. Every step is refused by a foreign key otherwise.
+    if (state.evaluationId) await api.evaluations.remove(state.evaluationId);
+    for (const row of await api.attendance.bySession(state.sessionId)) await api.attendance.remove(row.id);
+    await api.trainings.remove(state.sessionId);
+    for (const id of state.playerIds) await api.players.remove(id);
     await api.teams.remove(state.teamId);
     assert.deepEqual(await api.teams.list(), []);
     assert.deepEqual(await api.attendance.bySession(state.sessionId), []);
-    assert.deepEqual(await api.players.byTeam(state.teamId), []);
   });
 });

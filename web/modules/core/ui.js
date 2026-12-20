@@ -341,6 +341,20 @@ export function fmtDate(iso, locale = 'ar', opts = { weekday: 'short', day: 'num
   }
 }
 
+/** Piasters to a currency string. The server sends integer piasters; we only format. */
+export function egp(piasters, locale = 'ar') {
+  const value = Number(piasters || 0) / 100;
+  try {
+    return new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+      style: 'currency',
+      currency: 'EGP',
+      maximumFractionDigits: Number.isInteger(value) ? 0 : 2,
+    }).format(value);
+  } catch {
+    return `${value} EGP`;
+  }
+}
+
 export function fmtTime(value) {
   if (!value) return '';
   return String(value).slice(0, 5);

@@ -403,11 +403,17 @@ const DASH = {
   teams: 3,
   active_players: 11,
   sessions_this_month: 12,
-  upcoming_sessions: [{ id: 's1', date: '2026-12-21', start_at: '18:00:00', title: 'Skills' }],
+  upcoming_sessions: [{ id: 's1', date: '2026-12-21', start_at: '18:00:00', title: 'Skills', team: 'U12', kind: 'training' }],
   attendance_pct: 87.5,
   evaluation_avg: 3.42,
+  evaluated_players_this_month: 21,
+  pending_approvals: 2,
+  upcoming_matches: { count: 1, rows: [{ id: 'g1', team: 'U12', opponent: 'فريق س', date: '2026-12-24', status: 'scheduled', court: null }] },
+  attendance_trend: [{ week: '2026-12-14', pct: 84.2 }, { week: '2026-12-07', pct: null }],
+  money: { billed_piasters: 350000, collected_piasters: 210000, outstanding_piasters: 140000 },
   invoices: 40,
   overdue_invoices: 6,
+  subscription: { plan: 'pro', price_piasters: 39900, launch_price_piasters: 27900, renews_on: '2027-01-03' },
   role: 'owner',
 };
 
@@ -417,12 +423,14 @@ test('the dashboard is passed through, and null measurements stay null', async (
   assert.deepEqual(data, DASH);
 
   const empty = await loadDashboard({
-    dashboard: async () => ({ ...DASH, attendance_pct: null, evaluation_avg: null, overdue_invoices: null, upcoming_sessions: [] }),
+    dashboard: async () => ({ ...DASH, attendance_pct: null, evaluation_avg: null, overdue_invoices: null, invoices: null, money: null, upcoming_sessions: [] }),
   });
   assert.equal(empty.attendance_pct, null, 'no denominator must not become 0');
   assert.equal(empty.evaluation_avg, null);
   assert.equal(empty.overdue_invoices, null, 'a coach must not see money');
+  assert.equal(empty.money, null, 'money is null for a coach, not zeros');
   assert.deepEqual(empty.upcoming_sessions, []);
+  assert.deepEqual(empty.attendance_trend.map((w) => w.pct), [84.2, null], 'a week with no records stays null');
 });
 
 test('a dashboard answer that is not the documented shape is rejected, and refusals propagate', async () => {
@@ -439,7 +447,7 @@ test('a dashboard answer that is not the documented shape is rejected, and refus
 
 test('normalizeDashboard never invents a session field', () => {
   const data = normalizeDashboard({ ...DASH, upcoming_sessions: [{ id: 's1' }] });
-  assert.deepEqual(data.upcoming_sessions, [{ id: 's1', date: undefined, start_at: null, title: '' }]);
+  assert.deepEqual(data.upcoming_sessions, [{ id: 's1', date: undefined, start_at: null, title: '', team: '', kind: 'training' }]);
 });
 
 // ---------------------------------------------------------------- i18n
