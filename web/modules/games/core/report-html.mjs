@@ -50,9 +50,9 @@ function stamp(iso, lang) {
 }
 
 function period(report, t) {
-  if (!report.range || (!report.range.from && !report.range.to)) return t('label.noData');
-  const from = report.range.from || '—';
-  const to = report.range.to || '—';
+  if (!report.period || (!report.period.from && !report.period.to)) return t('label.noData');
+  const from = report.period.from || '—';
+  const to = report.period.to || '—';
   return `${esc(t('label.from'))} <bdi dir="ltr">${esc(from)}</bdi> — ${esc(t('label.to'))} <bdi dir="ltr">${esc(to)}</bdi>`;
 }
 
@@ -149,9 +149,9 @@ function statusTag(s, t) {
 }
 
 function playerDoc(report, ctx, t) {
-  const p = report.player;
+  const p = report.subject;
   const g = report.games;
-  const avg = g.averages;
+  const avg = report.averages;
   const att = report.attendance;
 
   const ident = `<div class="identity">
@@ -162,11 +162,11 @@ function playerDoc(report, ctx, t) {
   </div>`;
 
   const summary = metrics([
-    [t('col.gamesPlayed'), num(g.played, t)],
+    [t('col.gamesPlayed'), num(avg.played, t)],
     [t('col.ptsAvg'), num(avg.pts, t)],
     [t('col.rebAvg'), num(avg.reb, t)],
-    [t('col.fgPct'), num(g.totals ? g.totals.fg_pct : null, t)],
-    [t('label.attendanceRate'), num(att.rate_pct, t)],
+    [t('col.fgPct'), num(report.totals ? report.totals.fg_pct : null, t)],
+    [t('label.attendanceRate'), num(att.pct, t)],
   ]);
 
   const headers = [
@@ -176,7 +176,7 @@ function playerDoc(report, ctx, t) {
     { label: 'FT', num: true }, { label: 'AST', num: true }, { label: 'STL', num: true },
     { label: 'BLK', num: true }, { label: 'TO', num: true }, { label: 'PF', num: true },
   ];
-  const rows = g.lines.map((l) => [
+  const rows = g.map((l) => [
     plain(String(l.date).slice(0, 10)),
     esc(l.opponent),
     l.result ? resultTag(l.result, t) : statusTag(l.status, t),
@@ -190,8 +190,8 @@ function playerDoc(report, ctx, t) {
   if (!rows.length) {
     rows.push([`<span class="na">${esc(t('msg.noLine'))}</span>`, '', '', '', '', '', '', '', '', '', '', '', '', '', '']);
   }
-  const tot = g.totals;
-  const foot = g.lines.length
+  const tot = report.totals;
+  const foot = g.length
     ? `<tfoot><tr>
         <td>${esc(t('msg.totalRow'))}</td><td></td><td></td>
         <td class="num">${num(tot.minutes, t)}</td><td class="num">${num(tot.pts, t)}</td><td class="num">${num(tot.reb, t)}</td>
@@ -207,14 +207,14 @@ function playerDoc(report, ctx, t) {
 
   const attTable = table(
     [{ label: t('col.present'), num: true }, { label: t('col.absent'), num: true }, { label: t('col.late'), num: true }, { label: t('col.excused'), num: true }, { label: t('col.recorded'), num: true }, { label: t('col.rate'), num: true }],
-    [[num(att.present, t), num(att.absent, t), num(att.late, t), num(att.excused, t), num(att.recorded, t), num(att.rate_pct, t)]],
+    [[num(att.present, t), num(att.absent, t), num(att.late, t), num(att.excused, t), num(att.recorded, t), num(att.pct, t)]],
     { className: 'attendance' },
   );
 
   const evalRows = EVAL_CRITERIA.map((c) => [
     esc(t('crit.' + c)),
-    num(report.evaluations.latest ? report.evaluations.latest[c] : null, t),
-    num(report.evaluations.averages[c], t),
+    num(report.evaluation_summary.latest ? report.evaluation_summary.latest[c] : null, t),
+    num(report.evaluation_summary.averages[c], t),
   ]);
   const evalTable = table(
     [{ label: t('col.criterion') }, { label: t('label.latest') + ' ' + t('col.score5'), num: true }, { label: t('label.average'), num: true }],
@@ -223,12 +223,12 @@ function playerDoc(report, ctx, t) {
   );
 
   const noteLines = [];
-  if (!g.lines.length) noteLines.push(t('msg.noLine'));
+  if (!g.length) noteLines.push(t('msg.noLine'));
   if (g.missing_lines) noteLines.push(t('msg.missingGames', { n: g.missing_lines }));
   if (!att.recorded) noteLines.push(t('msg.missingSessions', { n: 1 }));
-  if (!report.evaluations.count) noteLines.push(t('label.evaluations') + ': ' + t('label.noData'));
-  if (report.evaluations.criteria_without_scores.length) {
-    noteLines.push(`${t('label.evaluations')}: ${report.evaluations.criteria_without_scores.map((c) => t('crit.' + c)).join('، ')} — ${t('msg.notAvailable')}`);
+  if (!report.evaluation_summary.count) noteLines.push(t('label.evaluations') + ': ' + t('label.noData'));
+  if (report.evaluation_summary.criteria_without_scores.length) {
+    noteLines.push(`${t('label.evaluations')}: ${report.evaluation_summary.criteria_without_scores.map((c) => t('crit.' + c)).join('، ')} — ${t('msg.notAvailable')}`);
   }
 
   return `${ident}${summary}
@@ -258,7 +258,7 @@ function teamDoc(report, ctx, t) {
 
   const resultsTable = table(
     [{ label: t('col.date') }, { label: t('col.opponent') }, { label: t('col.score'), num: true }, { label: t('col.result') }],
-    m.results.map((r) => [
+    report.games.map((r) => [
       plain(String(r.date).slice(0, 10)),
       esc(r.opponent),
       `<bdi dir="ltr">${esc(r.our_score)} - ${esc(r.their_score)}</bdi>`,
@@ -282,7 +282,7 @@ function teamDoc(report, ctx, t) {
       num(p.reb_avg, t),
       num(p.ast_avg, t),
       num(p.fg_pct, t),
-      num(p.attendance_rate_pct, t),
+      num(p.attendance_pct, t),
     ]),
     { className: 'players' },
   );
@@ -308,7 +308,7 @@ function teamDoc(report, ctx, t) {
     <h2>${esc(t('label.attendanceRate'))}</h2>
     ${table(
       [{ label: t('label.sessions'), num: true }, { label: t('col.recorded'), num: true }, { label: t('col.present'), num: true }, { label: t('col.absent'), num: true }, { label: t('col.late'), num: true }, { label: t('col.excused'), num: true }, { label: t('col.rate'), num: true }],
-      [[num(report.attendance.sessions, t), num(report.attendance.recorded, t), num(report.attendance.present, t), num(report.attendance.absent, t), num(report.attendance.late, t), num(report.attendance.excused, t), num(report.attendance.rate_pct, t)]],
+      [[num(report.attendance.sessions, t), num(report.attendance.recorded, t), num(report.attendance.present, t), num(report.attendance.absent, t), num(report.attendance.late, t), num(report.attendance.excused, t), num(report.attendance.pct, t)]],
       { className: 'attendance' },
     )}
     ${notes(noteLines, t)}`;
@@ -321,7 +321,7 @@ function attendanceDoc(report, ctx, t) {
     [t('col.absent'), num(report.totals.absent, t)],
     [t('col.late'), num(report.totals.late, t)],
     [t('col.excused'), num(report.totals.excused, t)],
-    [t('label.attendanceRate'), num(report.totals.rate_pct, t)],
+    [t('label.attendanceRate'), num(report.totals.pct, t)],
   ]);
 
   const sessionTable = table(
@@ -329,7 +329,7 @@ function attendanceDoc(report, ctx, t) {
     report.sessions.map((s) => [
       plain(String(s.date).slice(0, 10)),
       esc(s.title || t('col.session')),
-      num(s.present, t), num(s.absent, t), num(s.late, t), num(s.excused, t), num(s.recorded, t), num(s.rate_pct, t),
+      num(s.present, t), num(s.absent, t), num(s.late, t), num(s.excused, t), num(s.recorded, t), num(s.pct, t),
     ]),
     { className: 'sessions' },
   );
@@ -337,7 +337,7 @@ function attendanceDoc(report, ctx, t) {
   const playerTable = table(
     [{ label: t('col.name') }, { label: t('col.jersey'), num: true }, { label: t('col.present'), num: true }, { label: t('col.absent'), num: true }, { label: t('col.late'), num: true }, { label: t('col.excused'), num: true }, { label: t('col.recorded'), num: true }, { label: t('col.rate'), num: true }],
     report.players.map((p) => [
-      esc(p.name), num(p.jersey, t), num(p.present, t), num(p.absent, t), num(p.late, t), num(p.excused, t), num(p.recorded, t), num(p.rate_pct, t),
+      esc(p.name), num(p.jersey, t), num(p.present, t), num(p.absent, t), num(p.late, t), num(p.excused, t), num(p.recorded, t), num(p.pct, t),
     ]),
     { className: 'players' },
   );
@@ -360,15 +360,15 @@ export function renderReportHtml(report, { lang = 'ar', academyName = '', t } = 
   let body = '';
   if (report.report === 'player') {
     title = t('label.playerReport');
-    subtitle = `${report.player.name}${report.player.team_name ? ' — ' + report.player.team_name : ''}`;
+    subtitle = `${report.subject.name}${report.subject.team_name ? ' — ' + report.subject.team_name : ''}`;
     body = playerDoc(report, { academyName }, t);
   } else if (report.report === 'team') {
     title = t('label.teamReport');
-    subtitle = report.team.name + (report.team.age_group ? ' — ' + report.team.age_group : '');
+    subtitle = report.subject.name + (report.subject.age_group ? ' — ' + report.subject.age_group : '');
     body = teamDoc(report, { academyName }, t);
   } else if (report.report === 'attendance') {
     title = t('label.attendanceReport');
-    subtitle = report.team ? report.team.name : (academyName || '');
+    subtitle = report.team ? report.subject.name : (academyName || '');
     body = attendanceDoc(report, { academyName }, t);
   } else {
     throw new Error('unknown report type: ' + report.report);

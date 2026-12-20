@@ -73,7 +73,7 @@ export async function makeAcademy(token, uid, name, plan = 'free') {
   const aid = ac.data[0].id;
   const m = await rest('members', token, { method: 'POST', body: { academy_id: aid, user_id: uid, role: 'owner' } });
   if (m.status >= 400) throw new Error('member: ' + JSON.stringify(m.data));
-  return aid;
+  return { id: aid, plan: ac.data[0].plan };
 }
 
 export async function api(base, path, { method = 'GET', token, body } = {}) {

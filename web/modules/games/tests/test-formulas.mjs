@@ -108,14 +108,14 @@ rec('team report: a player with no line has null averages, not zeros', teamRepor
 rec('team report: missing lines are counted', teamReport.players[1].missing_games === 2);
 rec('team report: players without lines are named', teamReport.missing.players_without_lines.includes('كريم'));
 rec('team report: a session with no attendance is missing, not zero attendance', teamReport.missing.sessions_without_attendance === 1);
-rec('team report: match results carry opponent, score and W/L/D', teamReport.matches.results[1].result === 'D' && teamReport.matches.results[2].result === 'W', teamReport.matches.results.map((r) => [r.date, r.result]));
-rec('team report: a scheduled match has no result', teamReport.matches.results[0].result === null);
+rec('team report: match results carry opponent, score and W/L/D', teamReport.games[1].result === 'D' && teamReport.games[2].result === 'W', teamReport.games.map((r) => [r.date, r.result]));
+rec('team report: a scheduled match has no result', teamReport.games[0].result === null);
 
 const playerReport = buildPlayerReport({ player: players[0], team, games, lines, attendance, evaluations: [] });
-rec('player report: totals 15 points, 3 rebounds', playerReport.games.totals.pts === 15 && playerReport.games.totals.reb === 3);
-rec('player report: one game without a line is counted', playerReport.games.missing_lines === 1);
-rec('player report: no evaluations means null averages', playerReport.evaluations.averages.shooting === null && playerReport.evaluations.count === 0);
-rec('player report: date range filters games', buildPlayerReport({ player: players[0], team, games, lines, attendance, from: '2026-12-15' }).games.played === 0);
+rec('player report: totals 15 points, 3 rebounds', playerReport.totals.pts === 15 && playerReport.totals.reb === 3);
+rec('player report: one game without a line is counted', playerReport.missing.games_without_line === 1);
+rec('player report: no evaluations means null averages', playerReport.evaluation_summary.averages.shooting === null && playerReport.evaluation_summary.count === 0);
+rec('player report: date range filters games', buildPlayerReport({ player: players[0], team, games, lines, attendance, from: '2026-12-15' }).averages.played === 0);
 
 const attReport = buildAttendanceReport({ team, players, sessions, attendance });
 rec('attendance report: player rate 100 / 0', attReport.players[0].rate_pct === 100 && attReport.players[1].rate_pct === 0);

@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { makeT } from '../core/i18n.mjs';
 import { renderReportHtml } from '../core/report-html.mjs';
+import { buildPlayerReport, buildTeamReport, buildAttendanceReport } from '../core/reports.mjs';
 import { rec, summary } from './lib.mjs';
 
 const IN = '/tmp/games-reports';
@@ -52,6 +53,51 @@ function squash(s) {
     .replace(/\s+/g, '');
 }
 
+
+/** A deterministic fake fixture, used when the live test has not written one
+ *  (or wrote one in an older shape). The rendering must be provable without a
+ *  database: the PDF path only needs a report object. */
+function synthetic(kind) {
+  const team = { id: 't1', name: 'Games U14', age_group: '2012' };
+  const players = [
+    { id: 'p1', team_id: 't1', name: 'أحمد سيد', jersey: 7, position: 'PG', active: true },
+    { id: 'p2', team_id: 't1', name: 'كريم فتحي', jersey: 9, position: 'C', active: true },
+    { id: 'p4', team_id: 't1', name: 'يوسف عمر', jersey: 11, position: 'SG', active: true },
+  ];
+  const games = [
+    { id: 'g1', team_id: 't1', date: '2026-12-10', opponent: 'الزمالك', our_score: 27, their_score: 24, status: 'final' },
+    { id: 'g2', team_id: 't1', date: '2026-12-17', opponent: 'الأهلي', our_score: 28, their_score: 30, status: 'final' },
+    { id: 'g3', team_id: 't1', date: '2026-12-20', opponent: 'سبورتنج', our_score: 0, their_score: 0, status: 'scheduled' },
+  ];
+  const lines = [
+    { game_id: 'g1', player_id: 'p1', minutes: 28, fgm: 5, fga: 11, three_pm: 2, three_pa: 5, ftm: 3, fta: 4, off_reb: 1, def_reb: 4, assists: 3, steals: 2, blocks: 0, turnovers: 2, fouls: 1 },
+    { game_id: 'g1', player_id: 'p2', minutes: 30, fgm: 6, fga: 8, three_pm: 0, three_pa: 0, ftm: 0, fta: 0, off_reb: 4, def_reb: 6, assists: 1, steals: 0, blocks: 3, turnovers: 1, fouls: 3 },
+    { game_id: 'g2', player_id: 'p1', minutes: 32, fgm: 6, fga: 14, three_pm: 3, three_pa: 7, ftm: 4, fta: 5, off_reb: 2, def_reb: 3, assists: 2, steals: 1, blocks: 0, turnovers: 4, fouls: 2 },
+    { game_id: 'g2', player_id: 'p2', minutes: 25, fgm: 4, fga: 7, three_pm: 0, three_pa: 1, ftm: 1, fta: 2, off_reb: 3, def_reb: 4, assists: 0, steals: 1, blocks: 1, turnovers: 1, fouls: 4 },
+  ];
+  const sessions = [
+    { id: 's1', team_id: 't1', date: '2026-12-05', title: 'حصة الأحد', kind: 'training' },
+    { id: 's2', team_id: 't1', date: '2026-12-12', title: 'حصة الجمعة', kind: 'training' },
+    { id: 's3', team_id: 't1', date: '2026-12-19', title: 'حصة بدون تسجيل', kind: 'training' },
+  ];
+  const attendance = [
+    { session_id: 's1', player_id: 'p1', status: 'present', session_date: '2026-12-05' },
+    { session_id: 's1', player_id: 'p2', status: 'absent', session_date: '2026-12-05' },
+    { session_id: 's1', player_id: 'p4', status: 'present', session_date: '2026-12-05' },
+    { session_id: 's2', player_id: 'p1', status: 'late', session_date: '2026-12-12' },
+    { session_id: 's2', player_id: 'p2', status: 'present', session_date: '2026-12-12' },
+  ];
+  const evaluations = [
+    { player_id: 'p1', date: '2026-12-01', shooting: 4, dribbling: 3, passing: 4, defense: 3, rebounding: 2, fitness: 4, decision_making: 3, discipline: 5, behaviour: null, note: '' },
+    { player_id: 'p1', date: '2026-12-15', shooting: 5, dribbling: 4, passing: null, defense: 3, rebounding: 2, fitness: 4, decision_making: 3, discipline: 5, behaviour: null, note: '' },
+  ];
+  const generatedAt = '2026-12-20T14:00:00.000Z';
+  if (kind === 'player') return buildPlayerReport({ player: players[0], team, games, lines, attendance, evaluations, sessions, generatedAt });
+  if (kind === 'player-no-lines') return buildPlayerReport({ player: players[2], team, games, lines, attendance, evaluations: [], sessions, generatedAt });
+  if (kind === 'team') return buildTeamReport({ team, players, games, lines, attendance, sessions, evaluations, generatedAt });
+  return buildAttendanceReport({ team, players, sessions, attendance, generatedAt });
+}
+
 const CASES = [
   { file: 'player-P1.json', name: 'player', must: ['تقرير اللاعب', 'أحمد سيد', 'نسبة التصويب', '34', '44', '17'] },
   { file: 'team-T1.json', name: 'team', must: ['تقرير الفريق', 'Games U14', 'الزمالك', 'الأهلي', 'غير متاح', 'يوسف عمر'] },
@@ -62,11 +108,13 @@ const CASES = [
 const made = [];
 for (const c of CASES) {
   const path = `${IN}/${c.file}`;
-  if (!existsSync(path)) {
-    rec(`pdf: fixture ${c.file} exists (run the live test first)`, false);
-    continue;
+  let report = null;
+  if (existsSync(path)) {
+    const candidate = JSON.parse(readFileSync(path, 'utf8'));
+    // only use a live fixture that is already in the published shape
+    if (candidate && candidate.subject && Array.isArray(candidate.games)) report = candidate;
   }
-  const report = JSON.parse(readFileSync(path, 'utf8'));
+  if (!report) report = synthetic(c.name);
   const academyName = (report.academy && report.academy.name) || 'أكاديمية تجريبية';
   const html = renderReportHtml(report, { lang: 'ar', academyName, t });
   const htmlPath = `${OUT}/${c.name}.html`;

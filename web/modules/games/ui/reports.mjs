@@ -145,7 +145,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
   wrap.append(body);
 
   if (report.report === 'player') {
-    const p = report.player;
+    const p = report.subject;
     body.append(h('h2', {}, `${t('label.playerReport')} — ${p.name}`));
     body.append(h('div', { class: 'identity' },
       h('span', {}, `${t('label.jersey')}: `, h('bdi', { dir: 'ltr' }, String(p.jersey ?? '—'))),
@@ -153,11 +153,11 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
       h('span', {}, `${t('label.team')}: `, p.team_name || '—'),
     ));
     body.append(metrics([
-      [t('col.gamesPlayed'), report.games.played],
-      [t('col.ptsAvg'), report.games.averages.pts],
-      [t('col.rebAvg'), report.games.averages.reb],
-      [t('col.fgPct'), report.games.totals ? report.games.totals.fg_pct : null],
-      [t('label.attendanceRate'), report.attendance.rate_pct],
+      [t('col.gamesPlayed'), report.averages.played],
+      [t('col.ptsAvg'), report.averages.pts],
+      [t('col.rebAvg'), report.averages.reb],
+      [t('col.fgPct'), report.totals ? report.totals.fg_pct : null],
+      [t('label.attendanceRate'), report.attendance.pct],
     ]));
 
     const COLS = [
@@ -172,10 +172,10 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
       )),
     );
     const tb = h('tbody');
-    if (!report.games.lines.length) {
+    if (!report.games.length) {
       tb.append(h('tr', {}, h('td', { colspan: 15, class: 'muted' }, t('msg.noLine'))));
     }
-    for (const l of report.games.lines) {
+    for (const l of report.games) {
       tb.append(h('tr', {},
         textCell(String(l.date).slice(0, 10), { class: 'date' }),
         textCell(l.opponent),
@@ -186,8 +186,8 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
       ));
     }
     table.append(tb);
-    if (report.games.lines.length) {
-      const tot = report.games.totals;
+    if (report.games.length) {
+      const tot = report.totals;
       table.append(h('tfoot', {}, h('tr', {},
         h('td', { colspan: 3 }, t('msg.totalRow')),
         numCell(tot.minutes, t), numCell(tot.pts, t), numCell(tot.reb, t), numCell(tot.fg_pct, t),
@@ -208,7 +208,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
       h('tbody', {}, h('tr', {},
         numCell(report.attendance.present, t), numCell(report.attendance.absent, t),
         numCell(report.attendance.late, t), numCell(report.attendance.excused, t),
-        numCell(report.attendance.recorded, t), numCell(report.attendance.rate_pct, t),
+        numCell(report.attendance.recorded, t), numCell(report.attendance.pct, t),
       )),
     )));
 
@@ -217,21 +217,21 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
       h('thead', {}, h('tr', {}, h('th', {}, t('col.criterion')), h('th', { class: 'num' }, t('label.latest')), h('th', { class: 'num' }, t('label.average')))),
     );
     const eb = h('tbody');
-    for (const c of Object.keys(report.evaluations.averages)) {
+    for (const c of Object.keys(report.evaluation_summary.averages)) {
       eb.append(h('tr', {},
         textCell(t('crit.' + c)),
-        numCell(report.evaluations.latest ? report.evaluations.latest[c] : null, t),
-        numCell(report.evaluations.averages[c], t),
+        numCell(report.evaluation_summary.latest ? report.evaluation_summary.latest[c] : null, t),
+        numCell(report.evaluation_summary.averages[c], t),
       ));
     }
     et.append(eb);
     body.append(h('div', { class: 'table-wrap' }, et));
 
     const notes = [];
-    if (report.games.missing_lines) notes.push(t('msg.missingGames', { n: report.games.missing_lines }));
+    if (report.missing.games_without_line) notes.push(t('msg.missingGames', { n: report.missing.games_without_line }));
     if (!report.attendance.recorded) notes.push(t('msg.missingSessions', { n: 1 }));
-    if (report.evaluations.criteria_without_scores.length) {
-      notes.push(`${t('label.evaluations')}: ${report.evaluations.criteria_without_scores.map((c) => t('crit.' + c)).join('، ')} — ${t('msg.notAvailable')}`);
+    if (report.evaluation_summary.criteria_without_scores.length) {
+      notes.push(`${t('label.evaluations')}: ${report.evaluation_summary.criteria_without_scores.map((c) => t('crit.' + c)).join('، ')} — ${t('msg.notAvailable')}`);
     }
     const n = missingNotes(notes, t);
     if (n) body.append(n);
@@ -239,7 +239,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
 
   if (report.report === 'team') {
     const m = report.matches;
-    body.append(h('h2', {}, `${t('label.teamReport')} — ${report.team.name}`));
+    body.append(h('h2', {}, `${t('label.teamReport')} — ${report.subject.name}`));
     body.append(metrics([
       [t('col.gamesPlayed'), m.played],
       [t('label.wins'), m.wins],
@@ -247,7 +247,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
       [t('label.losses'), m.losses],
       [t('label.pointsFor'), m.points_for],
       [t('label.pointsAgainst'), m.points_against],
-      [t('label.attendanceRate'), report.attendance.rate_pct],
+      [t('label.attendanceRate'), report.attendance.pct],
     ]));
 
     body.append(h('h3', {}, t('label.games')));
@@ -258,7 +258,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
       )),
     );
     const rb = h('tbody');
-    for (const r of m.results) {
+    for (const r of report.games) {
       rb.append(h('tr', {},
         textCell(String(r.date).slice(0, 10), { class: 'date' }),
         textCell(r.opponent),
@@ -288,7 +288,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
         numCell(p.reb_avg, t),
         numCell(p.ast_avg, t),
         numCell(p.fg_pct, t),
-        numCell(p.attendance_rate_pct, t),
+        numCell(p.attendance_pct, t),
       ));
     }
     pt.append(pb);
@@ -303,14 +303,14 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
   }
 
   if (report.report === 'attendance') {
-    body.append(h('h2', {}, t('label.attendanceReport') + (report.team ? ' — ' + report.team.name : '')));
+    body.append(h('h2', {}, t('label.attendanceReport') + (report.team ? ' — ' + report.subject.name : '')));
     body.append(metrics([
       [t('label.sessions'), report.totals.sessions],
       [t('col.present'), report.totals.present],
       [t('col.absent'), report.totals.absent],
       [t('col.late'), report.totals.late],
       [t('col.excused'), report.totals.excused],
-      [t('label.attendanceRate'), report.totals.rate_pct],
+      [t('label.attendanceRate'), report.totals.pct],
     ]));
 
     body.append(h('h3', {}, t('label.sessions')));
@@ -326,7 +326,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
         textCell(String(s.date).slice(0, 10), { class: 'date' }),
         textCell(s.title || '—'),
         numCell(s.present, t), numCell(s.absent, t), numCell(s.late, t),
-        numCell(s.excused, t), numCell(s.recorded, t), numCell(s.rate_pct, t),
+        numCell(s.excused, t), numCell(s.recorded, t), numCell(s.pct, t),
       ));
     }
     st.append(sb);
@@ -344,7 +344,7 @@ export async function renderReports(shell, { kind = 'player', id = null, query }
       pb.append(h('tr', {},
         textCell(p.name, { class: 'name' }), numCell(p.jersey, t),
         numCell(p.present, t), numCell(p.absent, t), numCell(p.late, t),
-        numCell(p.excused, t), numCell(p.recorded, t), numCell(p.rate_pct, t),
+        numCell(p.excused, t), numCell(p.recorded, t), numCell(p.pct, t),
       ));
     }
     pt.append(pb);

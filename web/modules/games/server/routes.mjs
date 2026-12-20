@@ -120,6 +120,35 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     return { status: 200, body: r.data };
   }
 
+  /** Upcoming fixtures for the dashboard: scheduled matches from today on, in
+   *  the same row shape as /api/matches plus the team name. */
+  async function upcomingMatches(url, token) {
+    const limitRaw = Number(url.searchParams.get('limit'));
+    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 50) : 5;
+    const today = now().toISOString().slice(0, 10);
+    const teamId = url.searchParams.get('team_id');
+    let path = `/rest/v1/games?select=*&status=eq.scheduled&date=gte.${today}&order=date.asc&limit=${limit}`;
+    if (teamId) path += `&team_id=eq.${encodeURIComponent(teamId)}`;
+    const r = await get(path, token);
+    if (r.status >= 400) return mapDbError(r);
+    const rows = r.data || [];
+    const tr = await get('/rest/v1/teams?select=id,name', token);
+    const names = new Map((tr.status < 400 ? tr.data || [] : []).map((t) => [t.id, t.name]));
+    return {
+      status: 200,
+      body: rows.map((m) => ({
+        id: m.id,
+        team_id: m.team_id,
+        team_name: names.get(m.team_id) || null,
+        date: m.date,
+        opponent: m.opponent,
+        our_score: m.our_score,
+        their_score: m.their_score,
+        status: m.status,
+      })),
+    };
+  }
+
   async function createMatch(url, token) {
     const m = await membership(token);
     if (!m) return err(403, 'forbidden', 'no academy membership');
@@ -294,8 +323,15 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     const er = await get(`/rest/v1/evaluations?select=*&player_id=eq.${encodeURIComponent(id)}`, token);
     if (er.status >= 400) return mapDbError(er);
 
+    let playerSessions = [];
+    if (player.team_id) {
+      const ps = await get(`/rest/v1/sessions?select=id,team_id,date&team_id=eq.${player.team_id}`, token);
+      if (ps.status >= 400) return mapDbError(ps);
+      playerSessions = ps.data || [];
+    }
+
     const report = buildPlayerReport({
-      player, team, games, lines, attendance, evaluations: er.data || [], from, to,
+      player, team, games, lines, attendance, evaluations: er.data || [], sessions: playerSessions, from, to,
       generatedAt: now().toISOString(),
     });
     report.academy = { name: await academyName(token) };
@@ -322,10 +358,12 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     if (lr.status >= 400) return mapDbError(lr);
     const ar = await attendanceForSessions(sessions.map((s) => s.id), token);
     if (ar.status >= 400) return mapDbError(ar);
+    const er = await get(`/rest/v1/evaluations?select=*&team_id=eq.${encodeURIComponent(id)}`, token);
+    if (er.status >= 400) return mapDbError(er);
 
     const report = buildTeamReport({
-      team, players: pr.data || [], games, lines: lr.data, sessions, attendance: ar.data, from, to,
-      generatedAt: now().toISOString(),
+      team, players: pr.data || [], games, lines: lr.data, sessions, attendance: ar.data,
+      evaluations: er.data || [], from, to, generatedAt: now().toISOString(),
     });
     report.academy = { name: await academyName(token) };
     return { status: 200, body: report };
@@ -395,6 +433,7 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     if (res === 'matches') {
       if (method === 'GET' && !id) return listMatches(url, token);
       if (method === 'POST' && !id) return createMatch(url, token);
+      if (method === 'GET' && id === 'upcoming') return upcomingMatches(url, token);
       if (id && !UUID.test(id)) return err(404, 'not_found', 'match not found');
       if (method === 'POST' && id && action === 'finalize') return finalizeMatch(id, token);
       if (method === 'PATCH' && id && !action) return patchMatch(id, url, token);

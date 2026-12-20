@@ -1,12 +1,16 @@
 // Report builders. Pure functions: rows in, report object out.
-// The same builders run in the API routes, in the browser and in the tests,
-// so a number on the screen and the same number in the CSV or the PDF cannot
-// drift apart.
+// The same builders run in the API routes, in the browser and in the tests, so
+// a number on the screen and the same number in the CSV or the PDF cannot drift.
+//
+// The top-level shape follows docs/API-CONTRACTS.md section 10 exactly
+// (subject, period, attendance, evaluations, games, derived). Everything the
+// contract does not name is an added field, never a renamed one: totals,
+// averages, matches, players, missing, evaluation_summary.
 //
 // Missing data is reported as missing, never as zero:
-//   - a player with no box score line did not play (games.missing_lines)
-//   - a session with no attendance rows was never recorded (missing.sessions_without_attendance)
-//   - an evaluation criterion nobody scored stays null (evaluations.averages)
+//   - a final match with no box score line means the player did not play
+//   - a session with no attendance rows was never recorded (attendance.not_recorded)
+//   - a percentage with a zero denominator is null, never 0
 
 import {
   describeLine, sumLines, averages, attendanceSummary, evaluationSummary,
@@ -25,81 +29,120 @@ function byDateDesc(a, b) {
   return String(b.date || '').localeCompare(String(a.date || ''));
 }
 
-export function buildPlayerReport({ player, team, games = [], lines = [], attendance = [], evaluations = [], from = null, to = null, generatedAt = null }) {
+function pctOf(attendance) {
+  return attendance.rate_pct;
+}
+
+export function buildPlayerReport({ player, team, games = [], lines = [], attendance = [], evaluations = [], sessions = [], from = null, to = null, generatedAt = null }) {
   const playerLines = lines.filter((l) => l.player_id === player.id);
   const lineByGame = new Map(playerLines.map((l) => [l.game_id, l]));
   const teamGames = games
-    .filter((g) => inRange(g.date, from, to))
+    .filter((g) => g.team_id === player.team_id && inRange(g.date, from, to))
     .slice()
     .sort(byDateDesc);
+
   // A line counts whenever it was recorded, even before the match is
-  // finalized, because the coach has entered real data. A cancelled match
-  // never counts.
+  // finalized, because the coach has entered real data. A cancelled match never
+  // counts.
   const playedGames = teamGames.filter((g) => g.status !== 'cancelled' && lineByGame.has(g.id));
-  // A final match with no line means the player did not play. A scheduled or
-  // cancelled match is not "missing" data: there is nothing to record yet.
   const missingLines = teamGames.filter((g) => g.status === 'final' && !lineByGame.has(g.id));
 
-  const described = playedGames.map((g) => ({
-    ...describeLine(lineByGame.get(g.id)),
-    game_id: g.id,
-    date: g.date,
-    opponent: g.opponent,
-    our_score: g.our_score,
-    their_score: g.their_score,
-    status: g.status,
-    result: g.status === 'final' ? matchResult(g.our_score, g.their_score) : null,
-  }));
+  const gameRows = playedGames.map((g) => {
+    const line = describeLine(lineByGame.get(g.id));
+    const stats = {
+      minutes: line.minutes, fgm: line.fgm, fga: line.fga,
+      three_pm: line.three_pm, three_pa: line.three_pa, ftm: line.ftm, fta: line.fta,
+      off_reb: line.off_reb, def_reb: line.def_reb, assists: line.assists,
+      steals: line.steals, blocks: line.blocks, turnovers: line.turnovers, fouls: line.fouls,
+    };
+    return {
+      game_id: g.id,
+      date: g.date,
+      opponent: g.opponent,
+      our_score: g.our_score,
+      their_score: g.their_score,
+      status: g.status,
+      result: g.status === 'final' ? matchResult(g.our_score, g.their_score) : null,
+      stats,
+      ...stats, // flattened copy of the same numbers, for the screens and the print table
+      pts: line.pts,
+      reb: line.reb,
+      fg_pct: line.fg_pct,
+      three_pct: line.three_pct,
+      ft_pct: line.ft_pct,
+    };
+  });
 
   const totals = sumLines(playedGames.map((g) => lineByGame.get(g.id)));
+  const hasLines = playedGames.length > 0;
+
   const attendanceRows = attendance.filter((a) => a.player_id === player.id);
   const attendanceReported = attendanceRows.filter((a) => inRange(a.session_date, from, to));
   const att = attendanceSummary(attendanceReported);
+  const teamSessions = sessions.filter((s) => s.team_id === player.team_id && inRange(s.date, from, to));
+  const recordedSessions = new Set(attendanceReported.map((a) => a.session_id)).size;
+  const notRecorded = Math.max(0, teamSessions.length - recordedSessions);
 
-  const evals = evaluations.filter((e) => e.player_id === player.id && inRange(e.date, from, to));
+  const evals = evaluations
+    .filter((e) => e.player_id === player.id && inRange(e.date, from, to))
+    .slice()
+    .sort(byDateDesc);
   const evalSummary = evaluationSummary(evals);
   const criteriaMissing = EVAL_CRITERIA.filter((c) => evalSummary.averages[c] === null);
 
   return {
     report: 'player',
     generated_at: generatedAt || new Date().toISOString(),
-    range: { from, to },
-    player: {
+    subject: {
       id: player.id,
       name: player.name,
+      team_id: player.team_id,
+      team_name: team ? team.name : null,
       jersey: player.jersey,
       position: player.position,
       birth_date: player.birth_date,
       active: player.active,
-      team_id: player.team_id,
-      team_name: team ? team.name : null,
     },
-    games: {
-      team_games: teamGames.length,
-      played: described.length,
-      lines: described,
-      totals: described.length ? totals : null,
-      averages: averages(totals),
-      missing_lines: missingLines.length,
+    period: { from, to },
+    attendance: {
+      present: att.present,
+      late: att.late,
+      absent: att.absent,
+      excused: att.excused,
+      not_recorded: notRecorded,
+      pct: pctOf(att),
+      recorded: att.recorded,
+      sessions: teamSessions.length,
     },
-    attendance: att,
-    evaluations: {
+    evaluations: evals,
+    evaluation_summary: {
       count: evalSummary.count,
       latest: evalSummary.latest,
       averages: evalSummary.averages,
       criteria_without_scores: criteriaMissing,
     },
+    games: gameRows,
+    derived: {
+      fg_pct: hasLines ? totals.fg_pct : null,
+      three_pct: hasLines ? totals.three_pct : null,
+      ft_pct: hasLines ? totals.ft_pct : null,
+      pts: hasLines ? totals.pts : null,
+      reb: hasLines ? totals.reb : null,
+    },
+    totals: hasLines ? totals : null,
+    averages: averages(totals),
+    team_games: teamGames.length,
     missing: {
       games_without_line: missingLines.length,
       evaluations_without_scores: criteriaMissing.length,
-      has_any_game_data: described.length > 0,
+      has_any_game_data: hasLines,
       has_any_attendance: att.recorded > 0,
       has_any_evaluation: evalSummary.count > 0,
     },
   };
 }
 
-export function buildTeamReport({ team, players = [], games = [], lines = [], attendance = [], sessions = [], from = null, to = null, generatedAt = null }) {
+export function buildTeamReport({ team, players = [], games = [], lines = [], attendance = [], sessions = [], evaluations = [], from = null, to = null, generatedAt = null }) {
   const teamGames = games.filter((g) => g.team_id === team.id && inRange(g.date, from, to)).slice().sort(byDateDesc);
   const finalGames = teamGames.filter((g) => g.status === 'final');
   const teamSessions = sessions.filter((s) => s.team_id === team.id && inRange(s.date, from, to));
@@ -111,7 +154,7 @@ export function buildTeamReport({ team, players = [], games = [], lines = [], at
   const sessionById = new Map(teamSessions.map((s) => [s.id, s]));
   const teamAttendance = attendance.filter((a) => playerIds.has(a.player_id) && sessionById.has(a.session_id));
 
-  const results = teamGames.map((g) => ({
+  const gameRows = teamGames.map((g) => ({
     game_id: g.id,
     date: g.date,
     opponent: g.opponent,
@@ -150,32 +193,79 @@ export function buildTeamReport({ team, players = [], games = [], lines = [], at
       reb_avg: avgs.reb,
       ast_avg: avgs.assists,
       fg_pct: pLines.length ? totals.fg_pct : null,
-      attendance_rate_pct: att.rate_pct,
+      attendance_pct: att.rate_pct,
       attendance_recorded: att.recorded,
       missing_games: finalGames.filter((g) => !gamesWithLine.has(g.id)).length,
     };
   });
 
   const totals = sumLines(teamLines);
+  const hasLines = teamLines.length > 0;
   const att = attendanceSummary(teamAttendance);
   const sessionsWithRecords = new Set(teamAttendance.map((a) => a.session_id)).size;
+  const notRecorded = Math.max(0, teamSessions.length * teamPlayers.length - teamAttendance.length);
+
+  const teamEvals = evaluations
+    .filter((e) => playerIds.has(e.player_id) && inRange(e.date, from, to))
+    .slice()
+    .sort(byDateDesc);
+  const evalSummary = evaluationSummary(teamEvals);
 
   return {
     report: 'team',
     generated_at: generatedAt || new Date().toISOString(),
-    range: { from, to },
-    team: { id: team.id, name: team.name, age_group: team.age_group },
-    matches: { ...record, results },
+    subject: { id: team.id, name: team.name, age_group: team.age_group },
+    period: { from, to },
+    attendance: {
+      present: att.present,
+      late: att.late,
+      absent: att.absent,
+      excused: att.excused,
+      not_recorded: notRecorded,
+      pct: pctOf(att),
+      recorded: att.recorded,
+      sessions: teamSessions.length,
+      sessions_with_records: sessionsWithRecords,
+    },
+    evaluations: teamEvals,
+    evaluation_summary: {
+      count: evalSummary.count,
+      averages: evalSummary.averages,
+      criteria_without_scores: EVAL_CRITERIA.filter((c) => evalSummary.averages[c] === null),
+    },
+    games: gameRows,
+    derived: {
+      fg_pct: hasLines ? totals.fg_pct : null,
+      three_pct: hasLines ? totals.three_pct : null,
+      ft_pct: hasLines ? totals.ft_pct : null,
+      pts: hasLines ? totals.pts : null,
+      reb: hasLines ? totals.reb : null,
+    },
     totals: {
       lines: totals.lines,
-      pts: totals.lines ? totals.pts : null,
-      reb: totals.lines ? totals.reb : null,
-      assists: totals.lines ? totals.assists : null,
-      fg_pct: totals.lines ? totals.fg_pct : null,
-      averages: averages(totals),
+      minutes: totals.minutes,
+      assists: totals.assists,
+      steals: totals.steals,
+      blocks: totals.blocks,
+      turnovers: totals.turnovers,
+      fouls: totals.fouls,
+      fgm: totals.fgm,
+      fga: totals.fga,
+      three_pm: totals.three_pm,
+      three_pa: totals.three_pa,
+      ftm: totals.ftm,
+      fta: totals.fta,
+      off_reb: totals.off_reb,
+      def_reb: totals.def_reb,
+      pts: hasLines ? totals.pts : null,
+      reb: hasLines ? totals.reb : null,
+      fg_pct: hasLines ? totals.fg_pct : null,
+      three_pct: hasLines ? totals.three_pct : null,
+      ft_pct: hasLines ? totals.ft_pct : null,
     },
+    averages: averages(totals),
+    matches: { ...record },
     players: rows,
-    attendance: { ...att, sessions: teamSessions.length, sessions_with_records: sessionsWithRecords },
     missing: {
       players_without_lines: rows.filter((r) => r.games_played === 0).map((r) => r.name),
       matches_without_box_score: finalGames.filter((g) => !teamLines.some((l) => l.game_id === g.id)).length,
@@ -208,6 +298,7 @@ export function buildAttendanceReport({ team = null, players = [], sessions = []
       late: sum.late,
       excused: sum.excused,
       rate_pct: sum.rate_pct,
+      pct: sum.rate_pct,
     };
   });
 
@@ -223,6 +314,7 @@ export function buildAttendanceReport({ team = null, players = [], sessions = []
       excused: sum.excused,
       recorded: sum.recorded,
       rate_pct: sum.rate_pct,
+      pct: sum.rate_pct,
     };
   });
 
@@ -230,11 +322,17 @@ export function buildAttendanceReport({ team = null, players = [], sessions = []
   return {
     report: 'attendance',
     generated_at: generatedAt || new Date().toISOString(),
-    range: { from, to },
+    subject: team ? { id: team.id, name: team.name, age_group: team.age_group } : null,
+    period: { from, to },
     team: team ? { id: team.id, name: team.name, age_group: team.age_group } : null,
     sessions: sessionRows,
     players: playerRows,
-    totals: { ...overall, sessions: teamSessions.length },
+    totals: {
+      ...overall,
+      pct: overall.rate_pct,
+      sessions: teamSessions.length,
+      not_recorded: Math.max(0, teamSessions.length * teamPlayers.length - rows.length),
+    },
     missing: {
       sessions_without_records: sessionRows.filter((s) => s.recorded === 0).length,
       players_without_rows: playerRows.filter((p) => p.recorded === 0).length,

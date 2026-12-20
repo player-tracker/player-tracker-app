@@ -205,3 +205,46 @@ The `games` table owns the fixture and the result. A `sessions` row with `kind='
 
 ### Coach attendance
 `coach_attendance` is an API resource: `{id, academy_id, coach_id, date, status}` with the same status values as player attendance. Owner writes; the coach reads their own.
+
+## 11. Games and reports (builder 2) — implemented
+
+Mounted through `api/routes/games.js` (the hook in `api/server.js`); the logic is
+`web/modules/games/server/routes.mjs`. The browser module is `web/modules/games/`.
+
+### `POST /api/matches/:id/finalize`
+No body. Checks the team total against the sum of the box score lines
+`PTS = 2*FGM + 3PM + FTM`.
+- `200 {match, box_total, already_final, pts_check:"ok"}` when they match (idempotent: a second call returns `already_final: true`).
+- `400 score_mismatch` with `details {our_score, box_total, difference, lines}` when they do not; the match stays as it was.
+- `409 match_cancelled` for a cancelled match, `404 not_found` when the match is not visible to the caller.
+
+### `matches` and `match_stats`
+Same generic resource behaviour as the rest, served by the module so that:
+- `status` accepts `scheduled`, `finished`, `cancelled`; `finished` is stored as the database value `final` (the check constraint in 0001 uses `final`). Any other value is `400 invalid_status`.
+- `match_stats` is validated before the insert: `400 invalid_stat_line` with `details [{field, code}]` for `fgm_gt_fga`, `three_pm_gt_fgm`, `three_pm_gt_three_pa`, `three_pa_gt_fga`, `ftm_gt_fta`, `negative_or_not_a_number`.
+- `DELETE` answers `403 forbidden` when a policy refuses it instead of the silent 204 PostgREST gives; `404` when the row is not visible at all.
+
+### `GET /api/matches/upcoming?limit=5&team_id=`
+Scheduled matches from today on, soonest first, in the match row shape plus the team name:
+`[{id, team_id, team_name, date, opponent, our_score, their_score, status}]`. This is the
+shape the dashboard can use for upcoming fixtures.
+
+### `GET /api/reports/player/:id`, `GET /api/reports/team/:id`
+Shapes exactly as section 10 (`subject`, `period`, `attendance{present,late,absent,excused,not_recorded,pct}`,
+`evaluations[]`, `games[]`, `derived{fg_pct,three_pct,ft_pct,pts,reb}`), with these **added** fields (nothing renamed):
+- `report` (`player` | `team`), `generated_at`, `academy {name}`
+- `evaluation_summary {count, latest, averages{9 criteria}, criteria_without_scores[]}` — `evaluations` stays the raw rows
+- `totals` (summed counts and percentages; `null` when the player has no line at all), `averages` (per game, `null` when nothing played)
+- team only: `matches {played,wins,losses,draws,points_for,points_against}`, `players[]` (per-player aggregates, `null` where the player never played), `attendance.sessions`
+- `missing {…}` counts what is absent rather than zero: `games_without_line`, `players_without_lines`, `matches_without_box_score`, `sessions_without_attendance`
+- `?from=YYYY-MM-DD&to=YYYY-MM-DD` filters games, attendance and evaluations by date.
+
+A player game row carries `stats{14 fields}` and the same numbers flattened next to it, plus
+`pts`, `reb`, `fg_pct`, `three_pct`, `ft_pct`. `fg_pct` is `null` when `FGA = 0`; a zero is `0`.
+
+### `GET /api/reports/attendance?team_id=&from=&to=`
+`{report:"attendance", subject, period, sessions[], players[], totals{present,late,absent,excused,recorded,pct,sessions,not_recorded}, missing{sessions_without_records,players_without_rows}}`.
+Attendance rate is `(present + late) / recorded rows`; a session with no rows is `not_recorded`, never absent.
+
+### `GET /api/audit?entity=&entity_id=&before=&limit=`
+Owner only: `403 forbidden` for every other role. `{rows[], limit}`, newest first, limit 50 (max 200).
