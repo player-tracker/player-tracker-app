@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#06182d">
+<title>Player Tracker · بلاير تراكر</title>
+<meta name="description" content="Player Tracker — basketball academy interface: design system, app shell and screens, Arabic and English.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%2306182d'/%3E%3Ccircle cx='24' cy='24' r='13' fill='%23ff7900'/%3E%3Cpath d='M24 11v26M11 24h26' stroke='%2306182d' stroke-width='2.2'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/tokens.css">
+<link rel="stylesheet" href="assets/css/base.css">
+<link rel="stylesheet" href="assets/css/components.css">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+<a class="pt-skip" href="#main">تخطَّ إلى المحتوى</a>
+<div id="app">
+  <noscript>
+    <div style="padding:24px;font-family:system-ui,sans-serif">
+      <h1>Player Tracker</h1>
+      <p>This interface needs JavaScript to render its screens.</p>
+    </div>
+  </noscript>
+</div>
+
+<!-- data layer: the only file that knows where data comes from -->
+<script src="assets/js/i18n.js"></script>
+<script src="assets/js/api.js"></script>
+<script src="assets/js/ui.js"></script>
+<!-- screens -->
+<script src="assets/js/screens/dashboard.js"></script>
+<script src="assets/js/screens/teams.js"></script>
+<script src="assets/js/screens/players.js"></script>
+<script src="assets/js/screens/player.js"></script>
+<script src="assets/js/screens/attendance.js"></script>
+<script src="assets/js/screens/evaluations.js"></script>
+<script src="assets/js/screens/training.js"></script>
+<script src="assets/js/screens/matches.js"></script>
+<script src="assets/js/screens/match.js"></script>
+<script src="assets/js/screens/invoices.js"></script>
+<script src="assets/js/screens/reports.js"></script>
+<script src="assets/js/screens/settings.js"></script>
+<script src="assets/js/screens/parent.js"></script>
+<script src="assets/js/screens/design.js"></script>
+<!-- shell + router -->
+<script src="assets/js/app.js"></script>
+<script>PT.boot();</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+/* ==========================================================================
+   Player Tracker — design tokens
+   Brand colours are the live app's own values (navy #06182d, orange #ff7900).
+   Everything else is a scale built around them. Logical properties only.
+   ========================================================================== */
+
+@font-face{font-family:"Plex Arabic";src:url("../fonts/plex-arabic-400.woff2") format("woff2");font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../fonts/plex-arabic-500.woff2") format("woff2");font-weight:500;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../fonts/plex-arabic-600.woff2") format("woff2");font-weight:600;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../fonts/plex-arabic-700.woff2") format("woff2");font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../fonts/plex-latin-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../fonts/plex-latin-500.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../fonts/plex-latin-600.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../fonts/plex-latin-700.woff2") format("woff2");font-weight:700;font-display:swap}
+
+:root{
+  /* --- brand: navy ------------------------------------------------------ */
+  --pt-navy-950:#04101d;
+  --pt-navy-900:#06182d;   /* live app --bg (dark) */
+  --pt-navy-800:#0b2542;   /* live app --card (dark) */
+  --pt-navy-700:#153854;   /* live app --card2 (dark) */
+  --pt-navy-600:#24425e;   /* live app --line (dark) */
+  --pt-navy-500:#3b5b7a;
+  --pt-navy-400:#5b6b7f;   /* live app --muted (light) */
+  --pt-navy-300:#9fb2c6;   /* live app --muted (dark) */
+  --pt-navy-200:#dde5ee;   /* live app --line (light) */
+  --pt-navy-100:#eaf0f7;   /* live app --card2 (light) */
+  --pt-navy-50:#f5f7fa;    /* live app --bg (light) */
+
+  /* --- brand: orange ---------------------------------------------------- */
+  --pt-orange-700:#b85400;
+  --pt-orange-600:#d96600;
+  --pt-orange-500:#ff7900; /* live app --acc */
+  --pt-orange-300:#ffb066;
+  --pt-orange-100:#ffe9d6;
+  --pt-orange-50:#fff4ea;
+
+  /* --- semantic --------------------------------------------------------- */
+  --pt-green-500:#34d399;  /* live app --ok */
+  --pt-green-700:#0b7a55;
+  --pt-green-100:#dcfaee;
+  --pt-amber-500:#fbbf24;  /* live app --warn */
+  --pt-amber-700:#8a5b00;
+  --pt-amber-100:#fdf1d4;
+  --pt-red-500:#f87171;    /* live app --bad */
+  --pt-red-700:#b42318;
+  --pt-red-100:#fee4e2;
+  --pt-blue-500:#3b82f6;
+  --pt-blue-700:#1d4ed8;
+  --pt-blue-100:#dbeafe;
+
+  /* --- type ------------------------------------------------------------- */
+  --pt-font:"Plex Arabic","IBM Plex Sans Arabic",system-ui,"Segoe UI",Tahoma,Arial,sans-serif;
+  --pt-fs-2xs:11px;
+  --pt-fs-xs:12px;
+  --pt-fs-sm:13px;
+  --pt-fs-md:14px;
+  --pt-fs-base:16px;
+  --pt-fs-lg:18px;
+  --pt-fs-xl:22px;
+  --pt-fs-2xl:28px;
+  --pt-fs-3xl:36px;
+  --pt-fs-4xl:44px;
+  --pt-lh-tight:1.15;
+  --pt-lh-snug:1.35;
+  --pt-lh-normal:1.6;
+  --pt-fw-regular:400;
+  --pt-fw-medium:500;
+  --pt-fw-semibold:600;
+  --pt-fw-bold:700;
+
+  /* --- space (4px base) -------------------------------------------------- */
+  --pt-s1:4px;  --pt-s2:8px;  --pt-s3:12px; --pt-s4:16px;
+  --pt-s5:20px; --pt-s6:24px; --pt-s8:32px; --pt-s10:40px;
+  --pt-s12:48px; --pt-s16:64px;
+
+  /* --- radius ----------------------------------------------------------- */
+  --pt-r-sm:8px;
+  --pt-r-md:10px;
+  --pt-r-lg:14px;
+  --pt-r-xl:20px;
+  --pt-r-pill:999px;
+
+  /* --- elevation -------------------------------------------------------- */
+  --pt-shadow-sm:0 1px 2px rgba(4,16,29,.06);
+  --pt-shadow-md:0 6px 20px rgba(4,16,29,.08);
+  --pt-shadow-lg:0 18px 48px rgba(4,16,29,.18);
+
+  /* --- layout ----------------------------------------------------------- */
+  --pt-header-h:56px;
+  --pt-sidebar-w:236px;
+  --pt-bottomnav-h:60px;
+  --pt-maxw:1180px;
+
+  /* --- motion ----------------------------------------------------------- */
+  --pt-dur:160ms;
+  --pt-ease:cubic-bezier(.2,.7,.3,1);
+}
+
+/* ---------------------------- light (default) --------------------------- */
+:root,[data-theme="light"]{
+  --pt-bg:var(--pt-navy-50);
+  --pt-bg-alt:var(--pt-navy-100);
+  --pt-surface:#ffffff;
+  --pt-surface-2:var(--pt-navy-100);
+  --pt-surface-3:#ffffff;
+  --pt-ink:var(--pt-navy-900);
+  --pt-ink-2:var(--pt-navy-700);
+  --pt-muted:var(--pt-navy-400);
+  --pt-line:var(--pt-navy-200);
+  --pt-line-strong:#c8d5e2;
+  --pt-field:#ffffff;
+  --pt-field-border:#cbd8e4;
+  --pt-brand:var(--pt-orange-500);
+  --pt-brand-ink:#ffffff;
+  --pt-brand-tint:var(--pt-orange-50);
+  --pt-brand-tint-border:var(--pt-orange-100);
+  --pt-header-bg:#ffffff;
+  --pt-header-ink:var(--pt-navy-900);
+  --pt-sidebar-bg:#ffffff;
+  --pt-focus:rgba(255,121,0,.45);
+  --pt-chart-grid:var(--pt-navy-200);
+  --pt-overlay:rgba(6,24,45,.42);
+}
+
+/* ------------------------------- dark ---------------------------------- */
+[data-theme="dark"]{
+  --pt-bg:var(--pt-navy-900);
+  --pt-bg-alt:var(--pt-navy-950);
+  --pt-surface:var(--pt-navy-800);
+  --pt-surface-2:var(--pt-navy-700);
+  --pt-surface-3:var(--pt-navy-700);
+  --pt-ink:var(--pt-navy-50);
+  --pt-ink-2:var(--pt-navy-200);
+  --pt-muted:var(--pt-navy-300);
+  --pt-line:var(--pt-navy-600);
+  --pt-line-strong:#2f5273;
+  --pt-field:#071c33;
+  --pt-field-border:#2a4a68;
+  --pt-brand:var(--pt-orange-500);
+  --pt-brand-ink:#ffffff;
+  --pt-brand-tint:rgba(255,121,0,.12);
+  --pt-brand-tint-border:rgba(255,121,0,.32);
+  --pt-header-bg:var(--pt-navy-800);
+  --pt-header-ink:var(--pt-navy-50);
+  --pt-sidebar-bg:var(--pt-navy-800);
+  --pt-focus:rgba(255,121,0,.55);
+  --pt-chart-grid:var(--pt-navy-600);
+  --pt-overlay:rgba(2,8,16,.62);
+}
+
+/* status tints follow the theme so badges stay legible in both */
+:root,[data-theme="light"]{
+  --pt-ok-bg:var(--pt-green-100);   --pt-ok-ink:var(--pt-green-700);
+  --pt-warn-bg:var(--pt-amber-100); --pt-warn-ink:var(--pt-amber-700);
+  --pt-bad-bg:var(--pt-red-100);    --pt-bad-ink:var(--pt-red-700);
+  --pt-info-bg:var(--pt-blue-100);  --pt-info-ink:var(--pt-blue-700);
+  --pt-neutral-bg:var(--pt-navy-100);--pt-neutral-ink:var(--pt-navy-700);
+}
+[data-theme="dark"]{
+  --pt-ok-bg:rgba(52,211,153,.14);   --pt-ok-ink:#6ee7b7;
+  --pt-warn-bg:rgba(251,191,36,.16); --pt-warn-ink:#fcd34d;
+  --pt-bad-bg:rgba(248,113,113,.16); --pt-bad-ink:#fca5a5;
+  --pt-info-bg:rgba(59,130,246,.18); --pt-info-ink:#93c5fd;
+  --pt-neutral-bg:rgba(159,178,198,.14);--pt-neutral-ink:var(--pt-navy-200);
+}

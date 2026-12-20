@@ -275,6 +275,16 @@ async function attendanceBulk(req, res, token) {
   send(res, 200, { saved: r.data.length, records: r.data });
 }
 
+async function exportAcademy(req, res, token) {
+  const b = await readBody(req);
+  const aid = (b && b.academy_id) || (await academyOf(token));
+  if (!aid) return fail(res, 403, 'forbidden', 'no academy membership');
+  const r = await supa('/rest/v1/rpc/export_academy', { method: 'POST', token, body: { aid } });
+  if (r.status >= 400) return dbError(res, r);
+  res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': `attachment; filename="player-tracker-export-${new Date().toISOString().slice(0,10)}.json"` });
+  res.end(JSON.stringify(r.data));
+}
+
 async function invite(req, res, token) {
   const b = await readBody(req);
   if (!b || !b.email || !b.role) return fail(res, 400, 'invalid_request', 'email and role are required');
@@ -311,6 +321,7 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === '/api/dashboard' && req.method === 'GET') return dashboard(req, res, token);
     if (url.pathname === '/api/attendance/bulk' && req.method === 'POST') return attendanceBulk(req, res, token);
+    if (url.pathname === '/api/export' && req.method === 'POST') return exportAcademy(req, res, token);
     if (url.pathname === '/api/invite' && req.method === 'POST') return invite(req, res, token);
     if (url.pathname === '/api/invite/accept' && req.method === 'POST') return inviteAccept(req, res, token);
     if (await matchRoute(req, res, req.method, url.pathname, token)) return;

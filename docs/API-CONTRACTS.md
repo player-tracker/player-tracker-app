@@ -63,3 +63,27 @@ Same shape for every resource: `GET /api/<resource>` (optional PostgREST-style q
 2. New endpoints are added here first, in the same commit as the code.
 3. Never put a secret in this repository. The API uses the publishable key plus the user's JWT only.
 4. Every endpoint you add needs a test in `tests/` that fails without it.
+
+## 9. For the UI: exact fields the screens will receive
+
+Every row is the database row, so the names below are exact. Money is always piasters. A missing measurement is `null`, never 0.
+
+- team: `{id, academy_id, name, age_group, legacy_id, created_at}`
+- player: `{id, academy_id, team_id, name, birth_date, position, jersey, guardian_name, guardian_phone, active, legacy_id, created_at}`. `position` is one of PG/SG/SF/PF/C or `غير محدد`. There is one `name` field, not nameAR/nameEN: the UI should render `name` in both languages until we agree on bilingual names (open question 1 below).
+- session (API resource `trainings`): `{id, academy_id, team_id, court_id, coach_id, date, start_at, end_at, title, kind, legacy_id, created_at}`. `start_at`/`end_at` are `HH:MM:SS` strings; `date` is `YYYY-MM-DD`.
+- session part (`session_parts`): `{id, academy_id, session_id, name, minutes, position}`
+- attendance: `{id, academy_id, session_id, player_id, status, note, created_at}`, `status` is present/absent/late/excused
+- evaluation: `{id, academy_id, player_id, team_id, coach_id, date, shooting, dribbling, passing, defense, rebounding, fitness, decision_making, discipline, behaviour, note, created_at}`, each score 1-5 or null
+- match (API resource `matches`): `{id, academy_id, team_id, date, opponent, our_score, their_score, status, created_at}`
+- box score line (`match_stats`): `{id, academy_id, game_id, player_id, minutes, fgm, fga, three_pm, three_pa, ftm, fta, off_reb, def_reb, assists, steals, blocks, turnovers, fouls}`. Note the names: the UI's `tpm/tpa/oreb/dreb/ast/stl/blk/to/pf` map to `three_pm/three_pa/off_reb/def_reb/assists/steals/blocks/turnovers/fouls`.
+- invoice: `{id, academy_id, player_id, month, amount_piasters, created_at}`; balance row: `{id, academy_id, player_id, month, amount_piasters, paid_piasters, balance_piasters}`
+- payment: `{id, academy_id, invoice_id, date, amount_piasters, method, reference, created_at}`
+- dashboard: `{teams, active_players, sessions_this_month, upcoming_sessions[], attendance_pct, evaluation_avg, invoices, overdue_invoices, role}`
+- errors: `{error: "<code>", message: "<text>"}` with HTTP 400/401/403/404/409. The UI should switch on `error`, not on the message text.
+
+### Open questions the UI's assumptions raise
+
+1. Bilingual names: the database stores one `name` per team/player. If the product needs Arabic and English names side by side, that is a schema change (two columns) and I need the decision.
+2. Attendance screen: it expects one session with a player list, which matches `sessions` + `attendance`. Good, no change.
+3. The UI shows branches (`branchesAR/EN`) and courts; `courts` exists, branches do not. Either we add a `branches` table or the UI drops branches.
+4. Coaches screen reads `coaches` with a role and teams; in the database a coach is a `members` row plus `team_coaches` rows, so the API needs a `/api/coaches` endpoint (I will add it).
