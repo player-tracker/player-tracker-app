@@ -27,7 +27,9 @@ export const playersScreen = {
 
   mount(root, ctx) {
     const view = createView(root, ctx, { titleKey: 'players.title', iconName: 'player' });
-    const state = { teamId: ctx.params?.teamId || null, search: '', activeOnly: false, teams: [], players: [] };
+    const state = { teamId: ctx.params?.teamId || null, search: '', activeOnly: false, teams: [], players: [] ,
+        heightStatus: {},
+        heightFilter: 'all'};
 
     async function load() {
       const teams = (await ctx.api.teams.list({ select: 'id,name', order: 'name.asc' })) || [];
@@ -38,6 +40,13 @@ export const playersScreen = {
         ? (await ctx.api.players.byTeam(state.teamId)) || []
         : (await ctx.api.players.list({ select: '*', order: 'name.asc' })) || [];
       state.players = players;
+      // the federation height check, one call for the whole academy; a failure must not break the list
+      try {
+        const rows = (await ctx.api.players.heightStatus()) || [];
+        state.heightStatus = Object.fromEntries(rows.map((r) => [r.player_id, r]));
+      } catch (err) {
+        state.heightStatus = {};
+      }
       return { teams, players };
     }
 
@@ -45,6 +54,13 @@ export const playersScreen = {
       const term = state.search.trim().toLowerCase();
       return state.players.filter((player) => {
         if (state.activeOnly && player.active === false) return false;
+        if (state.heightFilter && state.heightFilter !== 'all') {
+          const st = (state.heightStatus || {})[player.id];
+          const status = st ? st.status : 'unknown';
+          if (state.heightFilter === 'noMeasure' && status !== 'unknown') return false;
+          if (state.heightFilter === 'meets' && status !== 'meets') return false;
+          if (state.heightFilter === 'below' && status !== 'below') return false;
+        }
         if (!term) return true;
         return String(player.name || '').toLowerCase().includes(term) || String(player.jersey ?? '') === term;
       });
@@ -114,6 +130,37 @@ export const playersScreen = {
         h('span', { text: t('players.activeOnly') }),
       );
 
+      // the question a coach asks before a measurement day: who is below the minimum, and how many
+      const countBy = (want) =>
+        state.players.filter((p) => {
+          const st = (state.heightStatus || {})[p.id];
+          return (st ? st.status : 'unknown') === want;
+        }).length;
+      const belowCount = countBy('below');
+      const chip = (id, label) =>
+        h(
+          'button',
+          {
+            type: 'button',
+            class: `ptc-chip${state.heightFilter === id ? ' is-active' : ''}`,
+            attrs: { role: 'tab', 'aria-selected': state.heightFilter === id ? 'true' : 'false' },
+            onClick: () => {
+              state.heightFilter = id;
+              paint();
+            },
+          },
+          label,
+        );
+      const heightChips = h(
+        'div',
+        { class: 'ptc-chips', attrs: { role: 'tablist', 'aria-label': t('players.minHeight') } },
+        chip('all', t('players.filterAll')),
+        chip('meets', t('players.filterMeets')),
+        chip('below', `${t('players.filterBelow')} (${belowCount})`),
+        chip('noMeasure', t('players.filterNoMeasure')),
+      );
+      const heightCaption = h('p', { class: 'ptc-muted', text: t('players.heightCaption') });
+
       const listHost = h('div', { class: 'ptc-list-host' });
       const summary = h('p', { class: 'ptc-muted' });
 
@@ -169,6 +216,15 @@ export const playersScreen = {
                           ].filter(Boolean).join(' · '),
                         })
                       : null,
+                    (() => {
+                      const std = (state.heightStatus || {})[player.id];
+                      if (!std || std.status === 'unknown' || std.delta_cm == null) return null;
+                      const above = Number(std.delta_cm) >= 0;
+                      return h('span', {
+                        class: `ptc-hint ${above ? 'is-ok' : 'is-warn'}`,
+                        text: `${t2(above ? 'players.aboveMin' : 'players.belowMin')}${Math.abs(Number(std.delta_cm))} ${t2('players.cm')}`,
+                      });
+                    })(),
                     player.guardian_phone
                       ? h('a', { class: 'ptc-link', href: `tel:${player.guardian_phone}`, text: player.guardian_phone })
                       : null,
@@ -190,6 +246,8 @@ export const playersScreen = {
         view.header([button(t('players.add'), { onClick: () => openForm(null), iconName: 'plus' })]),
         teamChips,
         h('div', { class: 'ptc-toolbar' }, search, activeToggle, summary),
+        heightChips,
+        heightCaption,
         card(listHost),
       );
       renderList();
@@ -205,6 +263,7 @@ export const playersScreen = {
         position: player?.position && player.position !== 'غير محدد' ? player.position : '',
         guardian_name: player?.guardian_name || '',
         guardian_phone: player?.guardian_phone || '',
+        gender: player?.gender || '',
         height_cm: player?.height_cm ?? '',
         weight_kg: player?.weight_kg ?? '',
         active: player ? player.active !== false : true,
@@ -244,8 +303,21 @@ export const playersScreen = {
               }),
             }),
             field({
+              label: t('players.gender'),
+              input: select({
+                value: draft.gender,
+                options: [
+                  { value: '', label: t('gender.none') },
+                  { value: 'male', label: t('gender.male') },
+                  { value: 'female', label: t('gender.female') },
+                ],
+                onChange: (v) => (draft.gender = v),
+              }),
+            }),
+            field({
               label: t('players.height'),
               input: textInput({ type: 'number', min: 50, max: 250, value: draft.height_cm, onInput: (v) => (draft.height_cm = v) }),
+              hint: t('players.barefoot'),   // trainers add 2cm and change the answer
             }),
             field({
               label: t('players.weight'),
@@ -283,6 +355,7 @@ export const playersScreen = {
             guardian_name: draft.guardian_name.trim(),
             guardian_phone: draft.guardian_phone.trim(),
             // null means not measured, never 0: a child is not zero centimetres tall
+            gender: draft.gender || null,
             height_cm: draft.height_cm === '' ? null : Number(draft.height_cm),
             weight_kg: draft.weight_kg === '' ? null : Number(draft.weight_kg),
             active: !!draft.active,

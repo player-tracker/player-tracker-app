@@ -558,6 +558,14 @@ async function dashboard(req, res, token) {
   });
 }
 
+// The federation height check, computed in the database from the birth date, the gender, the height
+// and the effective standard - never from a stored age group.
+async function heightStatus(req, res, token) {
+  const r = await supa('/rest/v1/rpc/player_height_status', { method: 'POST', token, body: {} });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 200, r.data);
+}
+
 // ---------- parent links ----------
 // A parent link keys on the parent's user id, which an owner cannot see. The owner knows the
 // email, so the link is made by email through public.link_guardian() - which checks that the
@@ -673,6 +681,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/attendance/bulk' && req.method === 'POST') return attendanceBulk(req, res, token);
     if (url.pathname === '/api/export' && req.method === 'POST') return exportAcademy(req, res, token);
     if (url.pathname === '/api/trial' && req.method === 'POST') return startTrial(req, res, token);
+    if (url.pathname === '/api/players/height-status' && req.method === 'GET') return heightStatus(req, res, token);
     if (url.pathname === '/api/player_guardians' && req.method === 'GET') return guardiansList(req, res, token);
     if (url.pathname === '/api/player_guardians/link' && req.method === 'POST') return guardianLink(req, res, token);
     if (url.pathname === '/api/player_guardians/unlink' && req.method === 'POST') return guardianUnlink(req, res, token);
