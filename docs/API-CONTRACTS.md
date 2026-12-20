@@ -265,3 +265,28 @@ Attendance rate is `(present + late) / recorded rows`; a session with no rows is
 
 ### `GET /api/audit?entity=&entity_id=&before=&limit=`
 Owner only: `403 forbidden` for every other role. `{rows[], limit}`, newest first, limit 50 (max 200).
+
+## 11. Errors the API actually returns (complete list)
+
+| HTTP | error code | when |
+|---|---|---|
+| 400 | `plan_limit_teams` / `plan_limit_players` / `plan_limit_users` | free plan limits reached |
+| 400 | `pro_required` | a free academy touched a Pro entity: courts, game_stats, invoices, payments, billing |
+| 400 | `payment_exceeds_invoice` | the payment would push the invoice past its total |
+| 400 | `invoice_academy_mismatch` | the payment's academy is not the invoice's |
+| 400 | `session_conflict` | court, coach or team already booked in that time slot |
+| 400 | `player_not_on_game_team` | a box score line for a player outside the game's team |
+| 400 | `trial_already_used`, `not_on_free_plan` | the one-time trial has already been used |
+| 400 | `invite_not_found`, `invite_expired`, `invite_already_used`, `invite_email_mismatch`, `invite_already_pending` | invite flow |
+| 401 | `unauthorized`, `invalid_credentials` | no token, or wrong password |
+| 403 | `forbidden`, `not_authorized` | the caller has no right to that row or action |
+| 404 | `not_found` | nothing to read, update or delete that the caller can see |
+| 409 | `email_taken`, `conflict` | duplicate email on register |
+
+A DELETE that RLS hides returns 404, never 204: the API asks for the deleted rows back and reports 404 when nothing came back.
+
+## 12. Reaching Pro without an admin (tests and real academies)
+
+`POST /api/trial` with the owner's token, empty body. It calls the database function `start_trial()`, which moves a free academy to Pro for 14 days, once, no card. The same function is reachable directly as `POST /rest/v1/rpc/start_trial` with the publishable key and the user's bearer token, which is the path the billing agent uses. There is no GET trial resource.
+
+A platform admin exists for plan changes outside the trial: credentials live in the vault under `Player Tracker dev platform admin` and are never written to the repo, a bundle or a chat message. `admin_set_plan(academy_id, plan, status)` requires that admin.

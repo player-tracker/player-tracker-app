@@ -134,7 +134,13 @@ async function register(req, res) {
   if (!b || !b.email || !b.password || !b.academy) return fail(res, 400, 'invalid_request', 'academy, email and password are required');
   if (String(b.password).length < 12) return fail(res, 400, 'weak_password', 'password must be at least 12 characters');
   const su = await supa('/auth/v1/signup', { method: 'POST', body: { email: b.email, password: b.password } });
-  if (su.status >= 400) return dbError(res, su);
+  if (su.status >= 400) {
+    const msg = (su.data && (su.data.msg || su.data.message || su.data.error_description)) || '';
+    if (su.status === 422 || /already registered|already exists/i.test(msg)) {
+      return fail(res, 409, 'email_taken', msg || 'this email already has an account');
+    }
+    return dbError(res, su);
+  }
   const token = su.data.access_token;
   if (!token) return fail(res, 400, 'email_confirmation_required', 'confirm the email before signing in');
   const ac = await supa('/rest/v1/rpc/bootstrap_academy', { method: 'POST', token, body: { p_name: b.academy } });
@@ -229,8 +235,13 @@ async function item(req, res, token, resource, id, url) {
     return send(res, 200, r.data[0]);
   }
   if (req.method === 'DELETE') {
-    const r = await supa(`/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', token });
+    // ask for the deleted rows back: if the caller cannot see the row, RLS deletes nothing
+    // and the honest answer is 404, never 204.
+    const r = await supa(`/rest/v1/${table}?id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE', token, headers: { Prefer: 'return=representation' },
+    });
     if (r.status >= 400) return dbError(res, r);
+    if (!Array.isArray(r.data) || r.data.length === 0) return fail(res, 404, 'not_found', 'not found');
     return send(res, 204, null);
   }
   fail(res, 405, 'method_not_allowed', req.method);
@@ -346,6 +357,12 @@ async function exportAcademy(req, res, token) {
   res.end(JSON.stringify(r.data));
 }
 
+async function startTrial(req, res, token) {
+  const r = await supa('/rest/v1/rpc/start_trial', { method: 'POST', token, body: {} });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 200, r.data);
+}
+
 async function invite(req, res, token) {
   const b = await readBody(req);
   if (!b || !b.email || !b.role) return fail(res, 400, 'invalid_request', 'email and role are required');
@@ -388,6 +405,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/dashboard' && req.method === 'GET') return dashboard(req, res, token);
     if (url.pathname === '/api/attendance/bulk' && req.method === 'POST') return attendanceBulk(req, res, token);
     if (url.pathname === '/api/export' && req.method === 'POST') return exportAcademy(req, res, token);
+    if (url.pathname === '/api/trial' && req.method === 'POST') return startTrial(req, res, token);
     if (url.pathname === '/api/invite' && req.method === 'POST') return invite(req, res, token);
     if (url.pathname === '/api/invite/accept' && req.method === 'POST') return inviteAccept(req, res, token);
     if (await matchRoute(req, res, req.method, url.pathname, token)) return;
