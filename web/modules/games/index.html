@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Player Tracker — المباريات والتقارير</title>
+<link rel="stylesheet" href="./ui/styles/games.css">
+</head>
+<body class="pt-demo">
+<section id="login" class="demo-login" hidden>
+  <h1>Player Tracker</h1>
+  <p class="demo-note">المباريات والتقارير — نسخة تجريبية ببيانات وهمية.</p>
+  <form id="login-form">
+    <input name="email" type="email" placeholder="البريد الإلكتروني" required autocomplete="username">
+    <input name="password" type="password" placeholder="كلمة المرور" required minlength="12" autocomplete="current-password">
+    <button type="submit">دخول</button>
+  </form>
+  <p id="login-msg" class="demo-note"></p>
+</section>
+<div id="app"></div>
+<script type="module">
+import { mount, makeApiClient } from './ui/app.mjs';
+
+const app = document.getElementById('app');
+const login = document.getElementById('login');
+const loginMsg = document.getElementById('login-msg');
+
+function token() { return sessionStorage.getItem('pt_token'); }
+
+const api = makeApiClient({ getToken: token });
+
+// dev convenience: ?token=<jwt> signs the demo in, then the URL is cleaned up
+const params = new URLSearchParams(location.search);
+if (params.get('token')) {
+  sessionStorage.setItem('pt_token', params.get('token'));
+  params.delete('token');
+  const q = params.toString();
+  history.replaceState(null, '', location.pathname + (q ? '?' + q : '') + location.hash);
+}
+
+async function boot() {
+  if (!token()) { login.hidden = false; return; }
+  try {
+    const me = await api.request('/api/me');
+    if (!me || !me.academy) { sessionStorage.removeItem('pt_token'); login.hidden = false; return; }
+    login.hidden = true;
+    mount(app, {
+      api,
+      lang: 'ar',
+      role: me.role,
+      academyName: me.academy.name,
+      route: new URLSearchParams(location.search).get('view') || 'matches',
+    });
+  } catch (e) {
+    sessionStorage.removeItem('pt_token');
+    login.hidden = false;
+    loginMsg.textContent = e.message || String(e);
+  }
+}
+
+document.getElementById('login-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(ev.target);
+  loginMsg.textContent = '…';
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: fd.get('email'), password: fd.get('password') }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || data.error || res.statusText);
+    sessionStorage.setItem('pt_token', data.token);
+    await boot();
+  } catch (e) {
+    loginMsg.textContent = e.message;
+  }
+});
+
+boot();
+</script>
+</body>
+</html>
