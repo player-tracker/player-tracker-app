@@ -405,8 +405,9 @@ the PDF and CSV are the numbers the JSON carries. Nothing is recalculated in the
 - `Content-Disposition: attachment; filename="player-report-<id>.pdf"; filename*=UTF-8''<percent-encoded Arabic name>.pdf`
   (ASCII fallback first, UTF-8 `filename*` second; a name with Arabic characters stays readable).
 - A4, Arabic-first, right-to-left, embedded Noto Sans Arabic + Latin font so text is shaped and never boxes.
-- Server-side rendering needs `pdfkit` (it brings `fontkit` for Arabic shaping). When the module
-  cannot load it, the endpoint answers `501 {"error":"pdf_unavailable"}` instead of failing.
+- Server-side rendering uses `pdfkit` (pinned in `package.json`; it brings `fontkit` for Arabic
+  shaping). If the module cannot be loaded the endpoint answers `501 {"error":"pdf_unavailable"}`
+  instead of failing, so a broken install says what is wrong.
 
 ### CSV
 - `Content-Type: text/csv; charset=utf-8`

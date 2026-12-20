@@ -1,8 +1,9 @@
 // Server-side PDF for the three reports.
 //
-// This module is optional on purpose: it needs pdfkit (which brings fontkit for
-// Arabic shaping). routes.mjs loads it lazily and answers 501 pdf_unavailable
-// when it is not installed, so the service runs with no dependency at all.
+// pdfkit (which brings fontkit for Arabic shaping) is a declared dependency in
+// package.json, pinned to an exact version. routes.mjs still loads this module
+// lazily and answers 501 pdf_unavailable if it cannot be loaded, so a broken
+// install reports the problem instead of crashing on boot.
 //
 // Layout rules that matter for Arabic:
 //  - the text is drawn token by token from right to left, because pdfkit lays
@@ -114,6 +115,14 @@ function fmt(v, t) {
   return String(v);
 }
 
+/** Attendance rate together with the counts it came from, so a reader can
+ *  check the arithmetic instead of trusting the percentage. */
+function rateText(att, t) {
+  if (!att || att.pct === null || att.pct === undefined) return t('msg.notAvailable');
+  const hit = (att.present || 0) + (att.late || 0);
+  return `${att.pct}% (${hit} ${t('msg.ofRecords')} ${att.recorded})`;
+}
+
 function pickFont(list) {
   return list.find((f) => f && existsSync(f)) || null;
 }
@@ -190,6 +199,14 @@ class Layout {
     this.y += 42;
   }
 
+  /** One line that says how the attendance percentage is built. */
+  basis() {
+    const line = this.t('msg.rateBasis');
+    this.ensure(14);
+    rtl(this.doc, line, this.right, this.y, 7.5, { color: MUTED });
+    this.y += 14;
+  }
+
   section(title) {
     this.ensure(30);
     this.doc.rect(this.right - 3, this.y + 2, 3, 11).fill('#f2711c');
@@ -197,7 +214,7 @@ class Layout {
     this.y += 17;
   }
 
-  table(cols, rows, { empty = null } = {}) {
+  table(cols, rows, { empty = null, totals = null } = {}) {
     const d = this.doc;
     const total = cols.reduce((s, c) => s + c.width, 0);
     const scale = (this.right - this.left) / total;
@@ -238,6 +255,26 @@ class Layout {
       });
       this.y += 14;
     });
+
+    if (totals) {
+      this.ensure(18);
+      const merge = totals.merge || 0;
+      d.rect(this.left, this.y - 2, this.right - this.left, 15).fill('#eef2f9');
+      let tx = this.right;
+      if (merge) {
+        rtl(d, totals.label, this.right - 4, this.y, 7.5, { color: NAVY });
+        tx -= widths.slice(0, merge).reduce((a, b) => a + b, 0);
+      }
+      cols.slice(merge).forEach((c, k) => {
+        const idx2 = k + merge;
+        tx -= widths[idx2];
+        const v = totals.row ? totals.row[c.key] : undefined;
+        if (v !== undefined && v !== null) {
+          ctr(d, fmt(v, this.t), tx, widths[idx2], this.y, 7.5, { color: NAVY });
+        }
+      });
+      this.y += 17;
+    }
     this.y += 6;
   }
 
@@ -272,8 +309,9 @@ function playerDoc(L, report) {
     [t('label.attendanceRate'), fmt(report.attendance.pct, t)],
   ]);
 
+  L.basis();
   L.section(t('label.games'));
-  L.table([
+  const gameCols = [
     { key: 'date', label: t('col.date'), width: 58 },
     { key: 'opponent', label: t('col.opponent'), width: 92 },
     { key: 'result', label: t('col.result'), width: 40, align: 'center' },
@@ -290,7 +328,8 @@ function playerDoc(L, report) {
     { key: 'blocks', label: 'BLK', width: 26, align: 'center' },
     { key: 'turnovers', label: 'TO', width: 24, align: 'center' },
     { key: 'fouls', label: 'PF', width: 24, align: 'center' },
-  ], report.games.map((g) => ({
+  ];
+  L.table(gameCols, report.games.map((g) => ({
     date: String(g.date).slice(0, 10),
     opponent: g.opponent,
     result: g.result || t('status.' + g.status),
@@ -298,23 +337,10 @@ function playerDoc(L, report) {
     pts: g.pts,
     reb: g.reb,
     fg_pct: g.fg_pct,
-  })), { empty: t('msg.noLine') });
-
-  if (report.totals) {
-    const tot = report.totals;
-    L.table([
-      { key: 'label', label: t('msg.totalRow'), width: 150 },
-      { key: 'minutes', label: 'MIN', width: 30, align: 'center' },
-      { key: 'pts', label: 'PTS', width: 30, align: 'center' },
-      { key: 'reb', label: 'REB', width: 30, align: 'center' },
-      { key: 'fgm', label: 'FGM', width: 28, align: 'center' },
-      { key: 'fga', label: 'FGA', width: 28, align: 'center' },
-      { key: 'fg_pct', label: 'FG%', width: 34, align: 'center' },
-      { key: 'assists', label: 'AST', width: 28, align: 'center' },
-      { key: 'turnovers', label: 'TO', width: 24, align: 'center' },
-      { key: 'fouls', label: 'PF', width: 24, align: 'center' },
-    ], [{ label: '', minutes: tot.minutes, pts: tot.pts, reb: tot.reb, fgm: tot.fgm, fga: tot.fga, fg_pct: tot.fg_pct, assists: tot.assists, turnovers: tot.turnovers, fouls: tot.fouls }]);
-  }
+  })), {
+    empty: t('msg.noLine'),
+    totals: report.totals ? { label: t('msg.totalRow'), merge: 3, row: report.totals } : null,
+  });
 
   L.section(t('label.attendanceRate'));
   L.table([
@@ -322,11 +348,12 @@ function playerDoc(L, report) {
     { key: 'absent', label: t('col.absent'), width: 60, align: 'center' },
     { key: 'late', label: t('col.late'), width: 60, align: 'center' },
     { key: 'excused', label: t('col.excused'), width: 60, align: 'center' },
-    { key: 'not_recorded', label: t('label.noData'), width: 70, align: 'center' },
-    { key: 'pct', label: t('col.rate'), width: 60, align: 'center' },
+    { key: 'not_recorded', label: t('col.notRecorded'), width: 70, align: 'center' },
+    { key: 'pct', label: t('col.rate'), width: 150, align: 'center' },
   ], [{
     present: report.attendance.present, absent: report.attendance.absent, late: report.attendance.late,
-    excused: report.attendance.excused, not_recorded: report.attendance.not_recorded, pct: report.attendance.pct,
+    excused: report.attendance.excused, not_recorded: report.attendance.not_recorded,
+    pct: rateText(report.attendance, t),
   }]);
 
   L.section(t('label.evaluations'));
@@ -363,13 +390,14 @@ function teamDoc(L, report) {
     [t('label.pointsAgainst'), fmt(report.matches.points_against, t)],
   ]);
 
+  L.basis();
   L.section(t('label.games'));
   L.table([
     { key: 'date', label: t('col.date'), width: 58 },
     { key: 'opponent', label: t('col.opponent'), width: 110 },
     { key: 'score', label: t('col.score'), width: 54, align: 'center' },
     { key: 'quarters', label: t('col.periods'), width: 190 },
-    { key: 'result', label: t('col.result'), width: 44, align: 'center' },
+    { key: 'result', label: t('label.status'), width: 44, align: 'center' },
   ], report.games.map((g) => ({
     date: String(g.date).slice(0, 10),
     opponent: g.opponent,
@@ -394,16 +422,17 @@ function teamDoc(L, report) {
   L.section(t('label.attendanceRate'));
   L.table([
     { key: 'sessions', label: t('label.sessions'), width: 60, align: 'center' },
-    { key: 'recorded', label: t('col.recorded'), width: 60, align: 'center' },
+    { key: 'recorded', label: t('col.recorded'), width: 80, align: 'center' },
     { key: 'present', label: t('col.present'), width: 55, align: 'center' },
     { key: 'absent', label: t('col.absent'), width: 55, align: 'center' },
     { key: 'late', label: t('col.late'), width: 55, align: 'center' },
     { key: 'excused', label: t('col.excused'), width: 55, align: 'center' },
-    { key: 'pct', label: t('col.rate'), width: 55, align: 'center' },
+    { key: 'pct', label: t('col.rate'), width: 150, align: 'center' },
   ], [{
     sessions: report.attendance.sessions, recorded: report.attendance.recorded,
     present: report.attendance.present, absent: report.attendance.absent,
-    late: report.attendance.late, excused: report.attendance.excused, pct: report.attendance.pct,
+    late: report.attendance.late, excused: report.attendance.excused,
+    pct: rateText(report.attendance, t),
   }]);
 
   const notes = [];
@@ -426,6 +455,7 @@ function attendanceDoc(L, report) {
     [t('label.attendanceRate'), fmt(report.totals.pct, t)],
   ]);
 
+  L.basis();
   L.section(t('label.sessions'));
   L.table([
     { key: 'date', label: t('col.date'), width: 60 },
@@ -434,9 +464,9 @@ function attendanceDoc(L, report) {
     { key: 'absent', label: t('col.absent'), width: 50, align: 'center' },
     { key: 'late', label: t('col.late'), width: 50, align: 'center' },
     { key: 'excused', label: t('col.excused'), width: 50, align: 'center' },
-    { key: 'recorded', label: t('col.recorded'), width: 50, align: 'center' },
-    { key: 'pct', label: t('col.rate'), width: 50, align: 'center' },
-  ], report.sessions.map((s) => ({ ...s, date: String(s.date).slice(0, 10) })));
+    { key: 'recorded', label: t('col.recorded'), width: 80, align: 'center' },
+    { key: 'pct', label: t('col.rate'), width: 120, align: 'center' },
+  ], report.sessions.map((s) => ({ ...s, date: String(s.date).slice(0, 10), pct: rateText(s, t) })));
 
   L.section(t('label.player'));
   L.table([
@@ -446,9 +476,9 @@ function attendanceDoc(L, report) {
     { key: 'absent', label: t('col.absent'), width: 52, align: 'center' },
     { key: 'late', label: t('col.late'), width: 52, align: 'center' },
     { key: 'excused', label: t('col.excused'), width: 52, align: 'center' },
-    { key: 'recorded', label: t('col.recorded'), width: 52, align: 'center' },
-    { key: 'pct', label: t('col.rate'), width: 52, align: 'center' },
-  ], report.players);
+    { key: 'recorded', label: t('col.recorded'), width: 80, align: 'center' },
+    { key: 'pct', label: t('col.rate'), width: 120, align: 'center' },
+  ], report.players.map((p) => ({ ...p, pct: rateText(p, t) })));
 
   const notes = [];
   if (report.missing.sessions_without_records) notes.push(t('msg.missingSessions', { n: report.missing.sessions_without_records }));
