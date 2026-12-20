@@ -356,6 +356,19 @@ is refused.
   this API is refused too.
 - A session with no start or end time has no duration to compare against and is left alone.
 
+### Response headers every client can rely on
+
+| header | API responses | static files |
+|---|---|---|
+| `Content-Security-Policy` | yes (see below) | yes |
+| `X-Content-Type-Options: nosniff` | yes | yes |
+| `Cache-Control` | `no-store` | `no-cache` |
+
+`no-store` on API responses is deliberate: they carry children's names, guardian phone numbers and
+payment records, and neither a shared cache nor a browser may keep a copy. `no-cache` on the app's own
+files means revalidate, not "store forever". **Caching is per-endpoint and deliberate, never a default:**
+a future endpoint that may be cached says so here, with its reason.
+
 ### Content-Security-Policy
 
 Every response carries one, and it is true for this app: `default-src 'self'`, `script-src 'self'`,

@@ -13,7 +13,10 @@ services:
     plan: free
     region: frankfurt
     branch: main
-    buildCommand: npm install --omit=dev
+    # npm ci installs exactly the committed lockfile, then a require() fails the BUILD if a runtime
+    # dependency is missing: better a failed deploy than a service that quietly answers 501 for every
+    # PDF while everything else looks healthy.
+    buildCommand: npm ci --omit=dev && node -e "require('pdfkit')" 
     startCommand: node api/server.js
     healthCheckPath: /api/health
     autoDeploy: true

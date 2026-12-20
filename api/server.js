@@ -78,6 +78,11 @@ const CORS = {
   'access-control-allow-headers': 'authorization,content-type,apikey,prefer',
   'access-control-max-age': '86400',
   'content-security-policy': CSP,
+  // a browser must not sniff a JSON error body as HTML: that is how a reflected payload becomes a page
+  'x-content-type-options': 'nosniff',
+  // these responses carry children's names, guardian phones and payment records; nothing shared may
+  // keep a copy. Any future caching is per-endpoint and deliberate, never a default.
+  'cache-control': 'no-store',
 };
 
 function send(res, status, body, headers = {}) {
