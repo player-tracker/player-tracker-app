@@ -14,8 +14,8 @@ import threading
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from api_harness import (  # noqa: E402
-    ADMIN_EMAIL, Api, create, pending, rec, register_academy, rest, rpc, schema_has,
-    signin, signup, summary,
+    PLATFORM_ADMIN_EMAIL, Api, create, pending, rec, register_academy, rest, rpc,
+    schema_has, signup, summary,
 )
 
 # Paymob's documented concatenation order for the Transaction Processed (POST)
@@ -79,6 +79,14 @@ def event(amount_piasters, checkout_id, txn_id, success=True, pending_=False):
             "source_data": {"pan": "2346", "type": "card", "sub_type": "MasterCard"},
         },
     }
+
+
+def secret_configured(api):
+    """The signing secret is platform-admin only. Until one is set the webhook
+    answers 503, and its end-to-end checks cannot run."""
+    probe = event(1000, "00000000-0000-4000-8000-000000000000", 1)
+    st, _ = api.call("POST", "/api/billing/webhook?provider=paymob&hmac=deadbeef", body=probe)
+    return st != 503
 
 
 def payment_count(api, token, invoice_id):
@@ -188,92 +196,92 @@ def main():
             pending("webhook idempotency (duplicate, parallel, bad signature, amount mismatch)",
                     "0006_billing_and_parent_portal.sql is not applied to the development project yet")
         else:
-            admin = signin(ADMIN_EMAIL)
-            st, body = rpc("billing_set_secret", {"p_provider": "paymob", "p_secret": HMAC_SECRET}, token=admin)
-            rec("platform admin can set the provider signing secret", st in (200, 204), (st, body))
-
             st, body = rpc("billing_set_secret", {"p_provider": "paymob", "p_secret": HMAC_SECRET}, token=owner["token"])
             rec("an academy owner cannot set the signing secret", st >= 400, (st, body))
 
-            checkout_id = first["checkout_id"]
-            ev = event(10000, checkout_id, 9001)
-            st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev)}", body=ev)
-            rec("a signed payment event is applied", st == 200 and body.get("status") == "applied", (st, body))
-            rec("the webhook created exactly one payment", payment_count(api, owner["token"], inv2["id"]) == 1)
-            b = balance(api, owner["token"], inv2["id"])
-            rec("the invoice is settled by the provider payment", b and b["balance_piasters"] == 0, b)
+            if not secret_configured(api):
+                pending("the webhook end to end: signed event, replay, two parallel deliveries, bad signature, amount mismatch",
+                        f"no signing secret is configured; {PLATFORM_ADMIN_EMAIL} must run billing_set_secret('paymob', <secret>) once")
+            else:
+                checkout_id = first["checkout_id"]
+                ev = event(10000, checkout_id, 9001)
+                st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev)}", body=ev)
+                rec("a signed payment event is applied", st == 200 and body.get("status") == "applied", (st, body))
+                rec("the webhook created exactly one payment", payment_count(api, owner["token"], inv2["id"]) == 1)
+                b = balance(api, owner["token"], inv2["id"])
+                rec("the invoice is settled by the provider payment", b and b["balance_piasters"] == 0, b)
 
-            st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev)}", body=ev)
-            rec("a replayed event is a duplicate, not an error",
-                st == 200 and body.get("status") == "duplicate" and body.get("duplicate") is True, (st, body))
-            rec("a replayed event records no second payment", payment_count(api, owner["token"], inv2["id"]) == 1)
+                st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev)}", body=ev)
+                rec("a replayed event is a duplicate, not an error",
+                    st == 200 and body.get("status") == "duplicate" and body.get("duplicate") is True, (st, body))
+                rec("a replayed event records no second payment", payment_count(api, owner["token"], inv2["id"]) == 1)
 
-            # two deliveries of the same new event at the same moment
-            inv3 = create(owner["token"], "invoices",
-                          {"academy_id": aid, "player_id": player["id"], "month": "2027-02", "amount_piasters": 7000})
-            st, co3 = api.call("POST", "/api/billing/checkout", token=owner["token"], body={"invoice_id": inv3["id"]})
-            ev3 = event(7000, co3["checkout_id"], 9002)
-            path = f"/api/billing/webhook?provider=paymob&hmac={sign(ev3)}"
-            out = {}
+                # two deliveries of the same new event at the same moment
+                inv3 = create(owner["token"], "invoices",
+                              {"academy_id": aid, "player_id": player["id"], "month": "2027-02", "amount_piasters": 7000})
+                st, co3 = api.call("POST", "/api/billing/checkout", token=owner["token"], body={"invoice_id": inv3["id"]})
+                ev3 = event(7000, co3["checkout_id"], 9002)
+                path = f"/api/billing/webhook?provider=paymob&hmac={sign(ev3)}"
+                out = {}
 
-            def deliver(tag):
-                out[tag] = api.call("POST", path, body=ev3)
+                def deliver(tag):
+                    out[tag] = api.call("POST", path, body=ev3)
 
-            threads = [threading.Thread(target=deliver, args=(f"t{i}",)) for i in range(2)]
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join()
-            statuses = sorted(str(o[1].get("status")) for o in out.values() if isinstance(o[1], dict))
-            rec("two simultaneous deliveries both get a 200", all(o[0] == 200 for o in out.values()), out)
-            rec("two simultaneous deliveries produce exactly one applied and one duplicate",
-                statuses == ["applied", "duplicate"], statuses)
-            rec("two simultaneous deliveries record exactly one payment",
-                payment_count(api, owner["token"], inv3["id"]) == 1)
+                threads = [threading.Thread(target=deliver, args=(f"t{i}",)) for i in range(2)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join()
+                statuses = sorted(str(o[1].get("status")) for o in out.values() if isinstance(o[1], dict))
+                rec("two simultaneous deliveries both get a 200", all(o[0] == 200 for o in out.values()), out)
+                rec("two simultaneous deliveries produce exactly one applied and one duplicate",
+                    statuses == ["applied", "duplicate"], statuses)
+                rec("two simultaneous deliveries record exactly one payment",
+                    payment_count(api, owner["token"], inv3["id"]) == 1)
 
-            # a bad signature must not record anything
-            inv4 = create(owner["token"], "invoices",
-                          {"academy_id": aid, "player_id": player["id"], "month": "2027-03", "amount_piasters": 5000})
-            st, co4 = api.call("POST", "/api/billing/checkout", token=owner["token"], body={"invoice_id": inv4["id"]})
-            ev4 = event(5000, co4["checkout_id"], 9003)
-            st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev4, 'wrong-secret')}", body=ev4)
-            rec("a wrong signature is refused with 401", st == 401 and body.get("error") == "invalid_signature", (st, body))
-            rec("a forged event records no payment", payment_count(api, owner["token"], inv4["id"]) == 0)
+                # a bad signature must not record anything
+                inv4 = create(owner["token"], "invoices",
+                              {"academy_id": aid, "player_id": player["id"], "month": "2027-03", "amount_piasters": 5000})
+                st, co4 = api.call("POST", "/api/billing/checkout", token=owner["token"], body={"invoice_id": inv4["id"]})
+                ev4 = event(5000, co4["checkout_id"], 9003)
+                st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev4, 'wrong-secret')}", body=ev4)
+                rec("a wrong signature is refused with 401", st == 401 and body.get("error") == "invalid_signature", (st, body))
+                rec("a forged event records no payment", payment_count(api, owner["token"], inv4["id"]) == 0)
 
-            st, body = api.call("POST", "/api/billing/webhook?provider=paymob", body=ev4)
-            rec("a delivery with no signature is refused", st == 401, (st, body))
+                st, body = api.call("POST", "/api/billing/webhook?provider=paymob", body=ev4)
+                rec("a delivery with no signature is refused", st == 401, (st, body))
 
-            # amount that does not match the checkout
-            ev5 = event(9999, co4["checkout_id"], 9004)
-            st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev5)}", body=ev5)
-            rec("an amount that does not match the checkout is refused as amount_mismatch",
-                st == 200 and body.get("status") == "amount_mismatch", (st, body))
-            rec("a mismatched amount records no payment", payment_count(api, owner["token"], inv4["id"]) == 0)
+                # amount that does not match the checkout
+                ev5 = event(9999, co4["checkout_id"], 9004)
+                st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev5)}", body=ev5)
+                rec("an amount that does not match the checkout is refused as amount_mismatch",
+                    st == 200 and body.get("status") == "amount_mismatch", (st, body))
+                rec("a mismatched amount records no payment", payment_count(api, owner["token"], inv4["id"]) == 0)
 
-            # an event for a checkout that does not exist
-            ev6 = event(5000, "00000000-0000-4000-8000-000000000000", 9005)
-            st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev6)}", body=ev6)
-            rec("an event for an unknown checkout is recorded as unmatched, not applied",
-                st == 200 and body.get("status") == "unmatched", (st, body))
+                # an event for a checkout that does not exist
+                ev6 = event(5000, "00000000-0000-4000-8000-000000000000", 9005)
+                st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev6)}", body=ev6)
+                rec("an event for an unknown checkout is recorded as unmatched, not applied",
+                    st == 200 and body.get("status") == "unmatched", (st, body))
 
-            # a failed payment event never creates a payment
-            inv5 = create(owner["token"], "invoices",
-                          {"academy_id": aid, "player_id": player["id"], "month": "2027-04", "amount_piasters": 4000})
-            st, co5 = api.call("POST", "/api/billing/checkout", token=owner["token"], body={"invoice_id": inv5["id"]})
-            ev7 = event(4000, co5["checkout_id"], 9006, success=False)
-            st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev7)}", body=ev7)
-            rec("a failed payment event is recorded but creates no payment",
-                st == 200 and body.get("status") == "ignored" and payment_count(api, owner["token"], inv5["id"]) == 0, (st, body))
+                # a failed payment event never creates a payment
+                inv5 = create(owner["token"], "invoices",
+                              {"academy_id": aid, "player_id": player["id"], "month": "2027-04", "amount_piasters": 4000})
+                st, co5 = api.call("POST", "/api/billing/checkout", token=owner["token"], body={"invoice_id": inv5["id"]})
+                ev7 = event(4000, co5["checkout_id"], 9006, success=False)
+                st, body = api.call("POST", f"/api/billing/webhook?provider=paymob&hmac={sign(ev7)}", body=ev7)
+                rec("a failed payment event is recorded but creates no payment",
+                    st == 200 and body.get("status") == "ignored" and payment_count(api, owner["token"], inv5["id"]) == 0, (st, body))
 
-            st, body = api.call("POST", "/api/billing/webhook?provider=stripe&hmac=x", body=ev7)
-            rec("an unknown provider is refused", st == 400, (st, body))
+                st, body = api.call("POST", "/api/billing/webhook?provider=stripe&hmac=x", body=ev7)
+                rec("an unknown provider is refused", st == 400, (st, body))
 
-            # an owner can read the event log for their academy, and it is theirs only
-            st, body = api.call("GET", "/api/billing/events?select=id,status,type&limit=50", token=owner["token"])
-            rec("the academy owner can read their own billing event log", st == 200 and isinstance(body, list) and len(body) > 0, st)
-            other = register_academy(api, "bill-other", "Other Billing Academy")
-            st, body = api.call("GET", "/api/billing/events?select=id&limit=50", token=other["token"])
-            rec("another academy sees none of those events", st == 200 and body == [], (st, body))
+                # an owner can read the event log for their academy, and it is theirs only
+                st, body = api.call("GET", "/api/billing/events?select=id,status,type&limit=50", token=owner["token"])
+                rec("the academy owner can read their own billing event log", st == 200 and isinstance(body, list) and len(body) > 0, st)
+                other = register_academy(api, "bill-other", "Other Billing Academy")
+                st, body = api.call("GET", "/api/billing/events?select=id&limit=50", token=other["token"])
+                rec("another academy sees none of those events", st == 200 and body == [], (st, body))
 
     return summary()
 

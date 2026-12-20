@@ -1,4 +1,4 @@
--- 0006: billing (provider-neutral events + checkout intents) and the parent portal read scope.
+-- 0010 (was 0006): billing (provider-neutral events + checkout intents) and the parent portal read scope.
 -- Money stays integer piasters everywhere. No float, no currency string, no provider call from the browser.
 
 -- =====================================================================

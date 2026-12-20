@@ -1,0 +1,13 @@
+{
+  "name": "player-tracker-app",
+  "private": true,
+  "description": "Player Tracker basketball academy SaaS: API, web modules and tests",
+  "scripts": {
+    "test": "node --test tests/",
+    "test:web": "node --test tests/test_web_render.test.mjs tests/test_money_and_hmac.test.mjs",
+    "test:api": "python3 tests/test_isolation.py && python3 tests/test_billing.py && python3 tests/test_parent_portal.py"
+  },
+  "devDependencies": {
+    "jsdom": "^27.0.0"
+  }
+}
