@@ -274,3 +274,28 @@ body {
   padding: 0 10px;
   letter-spacing: 0.01em;
 }
+
+/* --------------------------------------------------------------------------
+   Integrator fixes (shell level), second pass.
+
+   1. The screen content ran to the viewport edge while the header had 16px of
+      padding, so the first KPI card's accent bar was clipped and the page read
+      as broken rather than dense. The content column now matches the header and
+      cannot scroll sideways.
+   2. "الخطة: مجانية" floated at the far edge of the header row, far from the
+      page title, because the title stretched. It now sits beside the title as a
+      badge, which is where a plan label belongs.
+   -------------------------------------------------------------------------- */
+.ptx-screen {
+  padding-inline: 16px;
+  overflow-x: clip;
+}
+.ptc-head {
+  align-items: center;
+}
+.ptc-head-text {
+  flex: 0 1 auto;
+}
+.ptc-head-actions {
+  flex: 0 0 auto;
+}
