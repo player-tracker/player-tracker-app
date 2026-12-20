@@ -314,11 +314,33 @@ documented code cannot reach a client as a generic `error`.
 | 405 | `method_not_allowed` | the route exists but not for that method |
 | 409 | `email_taken`, `conflict` | duplicate email on register, or a write that conflicts with existing state |
 | 413 | `payload_too_large` | the request body is over 1 MB (see "Request size" below) |
+| 422 | `parts_exceed_session` | a session's parts add up to more than the session lasts |
 | 500 | `server_error` | an unexpected failure; the message carries the detail |
 | 501 | `live_payments_disabled` | a live payment was attempted while the money path is still fake |
 | 503 | `billing_not_configured` | no payment provider is configured for this deployment |
 
 A DELETE that RLS hides returns 404, never 204: the API asks for the deleted rows back and reports 404 when nothing came back.
+
+### Session parts add up
+
+`session_parts.minutes` has a ceiling: the sum of a session's parts may not exceed the session's
+duration. Less than the full duration is normal - a plan does not have to fill its session - but more
+is refused.
+
+- `422 parts_exceed_session`, with `details: {session_minutes, requested_minutes}` so the client can
+  say how much is left instead of only that it failed.
+- It holds from both sides: adding or lengthening a part, and shrinking a session below the parts it
+  already has. Both are triggers in `0013_session_parts_total.sql`, so a write that never goes through
+  this API is refused too.
+- A session with no start or end time has no duration to compare against and is left alone.
+
+### Content-Security-Policy
+
+Every response carries one, and it is true for this app: `default-src 'self'`, `script-src 'self'`,
+`style-src 'self' 'unsafe-inline'` (module screens set style attributes), `img-src 'self' data:`,
+`font-src 'self' data:`, `connect-src 'self'`, `object-src 'none'`, `base-uri 'self'`,
+`form-action 'self'`, `frame-ancestors 'none'`. The app and the API share one origin, which is why
+`connect-src 'self'` is enough; a deployment that splits them has to add the API origin here.
 
 ### Request size
 

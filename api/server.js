@@ -56,11 +56,28 @@ const TABLES = {
   audit: 'audit_log',
 };
 
+// A CSP that is true for this app: everything is served from one origin, the browser talks to that
+// origin and nothing else, and there are no inline scripts. Inline styles are allowed because module
+// screens set style attributes. frame-ancestors none: nothing may embed it.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "font-src 'self' data:",
+  "connect-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
 const CORS = {
   'access-control-allow-origin': process.env.PT_WEB_ORIGIN || '*',
   'access-control-allow-methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
   'access-control-allow-headers': 'authorization,content-type,apikey,prefer',
   'access-control-max-age': '86400',
+  'content-security-policy': CSP,
 };
 
 function send(res, status, body, headers = {}) {
@@ -122,6 +139,7 @@ const ERROR_STATUS = {
   invite_not_found: 400, invite_expired: 400, invite_already_used: 400,
   invite_email_mismatch: 400, invite_already_pending: 400,
   invalid_request: 400, invalid_role: 400, weak_secret: 400, weak_password: 400,
+  parts_exceed_session: 422,
   unknown_provider: 400, email_confirmation_required: 400, invoice_settled: 400,
   // 401 / 403 / 404
   unauthorized: 401, invalid_credentials: 401, invalid_signature: 401,
@@ -143,7 +161,16 @@ const ERROR_CODES = Object.keys(ERROR_STATUS).sort((a, b) => b.length - a.length
 
 function dbError(res, r) {
   const msg = typeof r.data === 'object' && r.data ? (r.data.message || '') : String(r.data || '');
-  for (const code of ERROR_CODES) if (msg.includes(code)) return fail(res, ERROR_STATUS[code], code, msg);
+  for (const code of ERROR_CODES) {
+    if (!msg.includes(code)) continue;
+    // the parts rule carries its numbers: "parts_exceed_session: session=60 requested=70"
+    if (code === 'parts_exceed_session') {
+      const session = Number((msg.match(/session=([0-9.]+)/) || [])[1]);
+      const requested = Number((msg.match(/requested=([0-9.]+)/) || [])[1]);
+      return fail(res, 422, code, msg, { session_minutes: session || null, requested_minutes: requested || null });
+    }
+    return fail(res, ERROR_STATUS[code], code, msg);
+  }
   if (r.status === 401) return fail(res, 401, 'unauthorized', 'sign in required');
   if (r.status === 403 || msg.includes('row-level security') || msg.includes('permission denied'))
     return fail(res, 403, 'forbidden', 'not allowed for this user');
