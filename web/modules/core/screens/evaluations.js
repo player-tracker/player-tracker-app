@@ -199,12 +199,12 @@ export const evaluationsScreen = {
               note: state.note,
             });
             await ctx.api.evaluations.create(body);
-            toast(t('evaluations.saved'));
             state.scores = emptyScores();
             state.behaviour = null;
             state.note = '';
             state.date = todayIso();
             controller.refresh();
+            toast(t('evaluations.saved'));
           } catch (err) {
             view.showError(err, view.errorText(err));
           }

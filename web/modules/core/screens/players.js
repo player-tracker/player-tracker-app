@@ -271,8 +271,8 @@ export const playersScreen = {
           } catch (err) {
             throw new Error(err.code === 'plan_limit_players' ? t('error.plan_limit_players') : view.errorText(err));
           }
-          toast(t('common.saved'));
           controller.refresh();
+          toast(t('common.saved'));
         },
       });
     }
@@ -288,8 +288,8 @@ export const playersScreen = {
       if (!ok) return;
       try {
         await ctx.api.players.remove(player.id);
-        toast(t('common.deleted'));
         controller.refresh();
+        toast(t('common.deleted'));
       } catch (err) {
         view.showError(err);
       }

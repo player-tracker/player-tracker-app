@@ -131,6 +131,16 @@ async function main() {
   };
 
   const text = () => evaluate("document.querySelector('.ptc-main') ? document.querySelector('.ptc-main').innerText : ''");
+  // The floating toast host sits on the body, outside .ptc-main, so it needs its own read.
+  const bodyText = () => evaluate('document.body.innerText');
+  const waitBody = async (needle, timeout = 5000) => {
+    const started = Date.now();
+    while (Date.now() - started < timeout) {
+      if ((await bodyText()).includes(needle)) return true;
+      await sleep(200);
+    }
+    return false;
+  };
   const waitFor = async (needle, timeout = 9000) => {
     const started = Date.now();
     while (Date.now() - started < timeout) {
@@ -188,6 +198,7 @@ async function main() {
   await shot('02-team-dialog');
   await clickText('حفظ');
   check('team created and shown', await waitFor('فريق البراعم'));
+  check('the team save is confirmed after the list re-renders, not before', await waitBody('تم الحفظ'));
 
   await goto('players');
   await waitFor('لاعب');
