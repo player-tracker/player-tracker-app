@@ -155,21 +155,38 @@ Every row is the database row, so the names below are exact. Money is always pia
 
 ## 10. Shapes the builders are waiting on (final unless someone objects)
 
-### GET /api/dashboard (final)
+### GET /api/dashboard (final, complete)
 ```json
 {
   "teams": 3,
   "active_players": 41,
   "sessions_this_month": 12,
-  "upcoming_sessions": [{"id": "...", "date": "2026-12-21", "start_at": "18:00:00", "title": "Skills"}],
+  "upcoming_sessions": [{"id":"...","date":"2026-12-21","start_at":"18:00:00","title":"Skills","team":"U12","kind":"training"}],
   "attendance_pct": 87.5,
   "evaluation_avg": 3.42,
+  "evaluated_players_this_month": 21,
+  "pending_approvals": 2,
+  "upcoming_matches": {"count": 2, "rows": [{"id":"...","team":"U12","opponent":"فريق س","date":"2026-12-24","status":"scheduled","court":null}]},
+  "attendance_trend": [{"week":"2026-10-26","pct":84.2}, {"week":"2026-11-02","pct":null}],
+  "money": {"billed_piasters": 350000, "collected_piasters": 210000, "outstanding_piasters": 140000},
   "invoices": 40,
   "overdue_invoices": 6,
+  "subscription": {"plan":"pro","price_piasters":39900,"launch_price_piasters":27900,"renews_on":"2027-01-03"},
   "role": "owner"
 }
 ```
-`attendance_pct` and `evaluation_avg` are `null` when there is no denominator. `overdue_invoices` is `null` for roles that cannot see money (coach). Everything is computed by the server; the client must not recompute totals from lists.
+Rules: `attendance_pct`, `evaluation_avg` and a week's `pct` are `null` when there is no denominator, never 0. `money` is `null` for a coach (no money visibility) and `overdue_invoices` is `null` for a coach too. `billed_piasters` is invoices issued in the current month, `collected_piasters` is payments received in the current month, `outstanding_piasters` is the sum of every open balance. `attendance_trend` is the last 8 Monday-based weeks, oldest first. `upcoming_matches.court` is `null` until a court is attached to the fixture. Everything is computed by the server; the client must not recompute totals from lists.
+
+`pending_approvals` counts players with `active = false`. The schema has no separate "pending" status yet; if the product needs pending/inactive/active as three states, that is a schema change and a decision, not a client-side label.
+
+### invoice_balances: exact shape
+```
+{id, academy_id, player_id, month, amount_piasters, paid_piasters, balance_piasters}
+```
+`id` IS the invoice id; there is no separate `invoice_id` column. `paid_piasters` and `balance_piasters` are computed by the database from the payments ledger. The browser must read them, never recompute.
+
+### branches
+There is no `branches` table and none is planned in this phase. Branch, court and coach names are free text where they appear. Do not build a branches card; if he wants branches later it becomes its own table with its own migration.
 
 ### GET /api/parent/children (builder 3)
 ```json

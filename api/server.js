@@ -236,35 +236,84 @@ async function item(req, res, token, resource, id, url) {
 async function dashboard(req, res, token) {
   const aid = await academyOf(token);
   if (!aid) return fail(res, 403, 'forbidden', 'no academy membership');
-  const month = new Date().toISOString().slice(0, 7);
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const month = now.toISOString().slice(0, 7);
+  const today = now.toISOString().slice(0, 10);
   const q = async (path) => { const r = await supa(path, { token }); return r.status < 400 ? r.data : []; };
-  const [teams, players, sessions, upcoming, att, evals, invoices, balances] = await Promise.all([
-    q(`/rest/v1/teams?select=id&academy_id=eq.${aid}`),
-    q(`/rest/v1/players?select=id&academy_id=eq.${aid}&active=eq.true`),
-    q(`/rest/v1/sessions?select=id&academy_id=eq.${aid}&date=gte.${month}-01`),
-    q(`/rest/v1/sessions?select=id,date,start_at,title&academy_id=eq.${aid}&date=gte.${today}&order=date.asc&limit=10`),
-    q(`/rest/v1/attendance?select=status&academy_id=eq.${aid}`),
-    q(`/rest/v1/evaluations?select=shooting,dribbling,passing,defense,fitness&academy_id=eq.${aid}`),
-    q(`/rest/v1/invoices?select=id&academy_id=eq.${aid}`),
+
+  const [academy, plans, teams, players, sessions, att, evals, invoices, payments, balances, games, recentSessions] = await Promise.all([
+    q(`/rest/v1/academies?select=id,plan,status,data_region,trial_ends_at&id=eq.${aid}`),
+    q('/rest/v1/plans?select=code,price_piasters,launch_price_piasters'),
+    q(`/rest/v1/teams?select=id,name&academy_id=eq.${aid}`),
+    q(`/rest/v1/players?select=id,team_id,active&academy_id=eq.${aid}`),
+    q(`/rest/v1/sessions?select=id,date,start_at,title,team_id,kind&academy_id=eq.${aid}&date=gte.${month}-01`),
+    q(`/rest/v1/attendance?select=session_id,status&academy_id=eq.${aid}`),
+    q(`/rest/v1/evaluations?select=player_id,date,shooting,dribbling,passing,defense,rebounding,fitness,decision_making,discipline&academy_id=eq.${aid}&date=gte.${month}-01`),
+    q(`/rest/v1/invoices?select=id,amount_piasters,month&academy_id=eq.${aid}`),
+    q(`/rest/v1/payments?select=amount_piasters,date&academy_id=eq.${aid}`),
     q(`/rest/v1/invoice_balances?select=balance_piasters&academy_id=eq.${aid}`),
+    q(`/rest/v1/games?select=id,team_id,date,opponent,status&academy_id=eq.${aid}&date=gte.${today}&order=date.asc&limit=5`),
+    q(`/rest/v1/sessions?select=id,date&academy_id=eq.${aid}&date=gte.${new Date(Date.now() - 56 * 864e5).toISOString().slice(0, 10)}`),
   ]);
-  const present = att.filter((a) => a.status === 'present' || a.status === 'late').length;
-  const total = att.filter((a) => ['present', 'absent', 'late', 'excused'].includes(a.status)).length;
+
+  const a = academy[0] || {};
+  const plan = plans.find((p) => p.code === a.plan) || {};
+  const teamName = Object.fromEntries(teams.map((t) => [t.id, t.name]));
+
+  const sessionDate = Object.fromEntries(recentSessions.map((s) => [s.id, s.date]));
+  const weekPct = new Map();
+  for (const r of att) {
+    const d = sessionDate[r.session_id];
+    if (!d) continue;
+    const day = new Date(d + 'T00:00:00Z');
+    const dow = (day.getUTCDay() + 6) % 7;                    // Monday-based week
+    const monday = new Date(day.getTime() - dow * 864e5);
+    const key = monday.toISOString().slice(0, 10);
+    const w = weekPct.get(key) || { p: 0, t: 0 };
+    if (r.status === 'present' || r.status === 'late') w.p += 1;
+    if (['present', 'absent', 'late', 'excused'].includes(r.status)) w.t += 1;
+    weekPct.set(key, w);
+  }
+  const trend = [...weekPct.entries()]
+    .sort((x, y) => (x[0] < y[0] ? -1 : 1))
+    .slice(-8)
+    .map(([week, w]) => ({ week, pct: w.t ? Math.round((1000 * w.p) / w.t) / 10 : null }));
+
+  const billed = invoices.filter((i) => i.month === month).reduce((s2, i) => s2 + Number(i.amount_piasters || 0), 0);
+  const collected = payments.filter((p2) => (p2.date || '').slice(0, 7) === month).reduce((s2, p2) => s2 + Number(p2.amount_piasters || 0), 0);
+  const outstanding = balances.reduce((s2, b) => s2 + Number(b.balance_piasters || 0), 0);
+
+  const monthAtt = att.filter((r) => sessionDate[r.session_id] && sessionDate[r.session_id].slice(0, 7) === month);
+  const present = monthAtt.filter((r) => r.status === 'present' || r.status === 'late').length;
+  const total = monthAtt.filter((r) => ['present', 'absent', 'late', 'excused'].includes(r.status)).length;
+  const scoreKeys = ['shooting', 'dribbling', 'passing', 'defense', 'rebounding', 'fitness', 'decision_making', 'discipline'];
   const scores = [];
-  for (const e of evals) for (const k of ['shooting', 'dribbling', 'passing', 'defense', 'fitness']) if (e[k] != null) scores.push(e[k]);
-  const overdue = (balances || []).filter((b) => (b.balance_piasters || 0) > 0).length;
+  for (const e of evals) for (const k of scoreKeys) if (e[k] != null) scores.push(e[k]);
+  const evalAvg = scores.length ? Math.round((100 * scores.reduce((x, y) => x + y, 0)) / scores.length) / 100 : null;
   const me = await supa('/rest/v1/members?select=role&limit=1', { token });
   const role = me.status < 400 && me.data.length ? me.data[0].role : null;
+  const moneyVisible = role === 'owner' || role === 'accountant';
+  const activePlayers = players.filter((p2) => p2.active);
+
   send(res, 200, {
     teams: teams.length,
-    active_players: players.length,
+    active_players: activePlayers.length,
     sessions_this_month: sessions.length,
-    upcoming_sessions: upcoming,
+    upcoming_sessions: sessions.filter((s2) => s2.date >= today).slice(0, 10)
+      .map((s2) => ({ id: s2.id, date: s2.date, start_at: s2.start_at, title: s2.title, team: teamName[s2.team_id] || null, kind: s2.kind })),
     attendance_pct: total ? Math.round((1000 * present) / total) / 10 : null,
-    evaluation_avg: scores.length ? Math.round((100 * scores.reduce((a, b) => a + b, 0)) / scores.length) / 100 : null,
+    evaluation_avg: evalAvg,
+    evaluated_players_this_month: new Set(evals.map((e) => e.player_id)).size,
+    pending_approvals: players.filter((p2) => !p2.active).length,
+    upcoming_matches: {
+      count: games.length,
+      rows: games.map((g) => ({ id: g.id, team: teamName[g.team_id] || null, opponent: g.opponent, date: g.date, status: g.status, court: null })),
+    },
+    attendance_trend: trend,
+    money: moneyVisible ? { billed_piasters: billed, collected_piasters: collected, outstanding_piasters: outstanding } : null,
     invoices: invoices.length,
-    overdue_invoices: role === 'owner' || role === 'accountant' ? overdue : null,
+    overdue_invoices: moneyVisible ? balances.filter((b) => Number(b.balance_piasters) > 0).length : null,
+    subscription: { plan: a.plan || 'free', price_piasters: plan.price_piasters ?? 0, launch_price_piasters: plan.launch_price_piasters ?? null, renews_on: a.trial_ends_at || null },
     role,
   });
 }
