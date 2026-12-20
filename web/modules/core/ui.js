@@ -183,7 +183,25 @@ export function notice({ text, kind = 'info', onClose }) {
   );
 }
 
-export function toast(text, kind = 'ok') {
+/**
+ * A short confirmation.
+ * Order of preference: the shell's toast host (so the product has one voice), then
+ * inline next to the control that was pressed, then the module's floating host.
+ */
+export function toast(text, kind = 'ok', { anchor = null } = {}) {
+  const shellHost = document.getElementById('pt-toasts') || document.getElementById('ptc-toasts') || window.PT?.toasts;
+  if (shellHost) {
+    const node = h('div', { class: `pt-toast pt-toast--${kind === 'bad' ? 'bad' : 'ok'}`, attrs: { role: 'status' } }, h('span', { text }));
+    shellHost.append(node);
+    setTimeout(() => node.remove(), 3800);
+    return;
+  }
+  if (anchor && anchor.parentNode) {
+    const node = h('span', { class: `ptc-toast-inline ptc-toast-inline-${kind}`, text, attrs: { role: 'status' } });
+    anchor.insertAdjacentElement('afterend', node);
+    setTimeout(() => node.remove(), 3800);
+    return;
+  }
   const host = document.getElementById('ptc-toasts') || (() => {
     const el = h('div', { class: 'ptc-toasts', id: 'ptc-toasts' });
     document.body.append(el);

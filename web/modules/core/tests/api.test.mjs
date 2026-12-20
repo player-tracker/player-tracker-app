@@ -405,6 +405,7 @@ const DASH = {
   sessions_this_month: 12,
   upcoming_sessions: [{ id: 's1', date: '2026-12-21', start_at: '18:00:00', title: 'Skills', team: 'U12', kind: 'training' }],
   attendance_pct: 87.5,
+  attendance_records: 48,
   evaluation_avg: 3.42,
   evaluated_players_this_month: 21,
   pending_approvals: 2,
@@ -431,6 +432,9 @@ test('the dashboard is passed through, and null measurements stay null', async (
   assert.equal(empty.money, null, 'money is null for a coach, not zeros');
   assert.deepEqual(empty.upcoming_sessions, []);
   assert.deepEqual(empty.attendance_trend.map((w) => w.pct), [84.2, null], 'a week with no records stays null');
+
+  const bare = await loadDashboard({ dashboard: async () => ({ ...DASH, attendance_records: undefined }) });
+  assert.equal(bare.attendance_records, 0, 'an old server that does not send the count sends nothing, not NaN');
 });
 
 test('a dashboard answer that is not the documented shape is rejected, and refusals propagate', async () => {

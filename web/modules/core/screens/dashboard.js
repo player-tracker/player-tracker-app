@@ -59,19 +59,26 @@ export const dashboardScreen = {
         statCard({
           label: t('dashboard.statAttendance'),
           value: data.attendance_pct === null ? '—' : num(`${data.attendance_pct}%`),
-          hint: data.attendance_pct === null ? t('dashboard.noRecords') : null,
+          // 100% off a single record is true and misleading. The server sends the
+          // denominator, so the number carries how thin its evidence is.
+          hint:
+            data.attendance_pct === null
+              ? t('dashboard.noRecords')
+              : data.attendance_records > 0
+                ? t('dashboard.fromRecords', { n: String(data.attendance_records) })
+                : null,
           tone: data.attendance_pct === null ? 'muted' : data.attendance_pct >= 80 ? 'ok' : 'warn',
         }),
         statCard({
           label: t('dashboard.statEvaluation'),
-          value: data.evaluation_avg === null ? '—' : num(`${data.evaluation_avg}/5`),
+          value: data.evaluation_avg === null ? h('span', { class: 'ptc-stat-value-text', text: t('dashboard.noEvaluations') }) : num(`${data.evaluation_avg}/5`),
           hint: `${data.evaluated_players_this_month}/${data.active_players} ${t('dashboard.evaluated')}`,
           tone: 'navy',
         }),
         data.pending_approvals
           ? statCard({ label: t('dashboard.pending'), value: num(data.pending_approvals), tone: 'warn' })
           : null,
-        data.overdue_invoices === null
+        data.overdue_invoices === null || (!data.overdue_invoices && !data.invoices)
           ? null
           : statCard({
               label: t('dashboard.statOverdue'),
@@ -81,8 +88,11 @@ export const dashboardScreen = {
             }),
       );
 
+      const moneyIsSilent =
+        !data.money ||
+        (!data.money.billed_piasters && !data.money.collected_piasters && !data.money.outstanding_piasters && !data.invoices);
       const money =
-        data.money === null
+        data.money === null || moneyIsSilent
           ? null
           : card(
               h('h2', { class: 'ptc-h2', text: t('dashboard.money') }),
@@ -156,7 +166,10 @@ export const dashboardScreen = {
                       { class: 'ptc-row-meta' },
                       h('span', { text: fmtDate(match.date, view.locale, { weekday: 'short', day: 'numeric', month: 'short' }) }),
                       match.court ? h('span', { text: match.court }) : null,
-                      pill(t(`match.status.${match.status || 'scheduled'}`), match.status === 'final' ? 'ok' : 'info'),
+                      // Every row here is upcoming by construction (the query filters
+                      // date >= today and status = scheduled), so a status pill would
+                      // only ever repeat the card's own title. It said 'منتهية' once.
+                      pill(t('dashboard.matchUpcoming'), 'info'),
                     ),
                   ),
                 ),
