@@ -87,7 +87,13 @@
         if (router) router.destroy();
         const container = $('app');
         container.replaceChildren();
-        router = createCoreRouter({ container, api, me, locale: document.documentElement.lang || 'ar' });
+        router = createCoreRouter({
+          container,
+          api,
+          me,
+          locale: document.documentElement.lang || 'ar',
+          chrome: params.get('chrome') !== '0',
+        });
       }
 
       function mock() {

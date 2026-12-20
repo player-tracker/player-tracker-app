@@ -1211,7 +1211,7 @@ body {
   align-items: center;
   gap: var(--pt-s3, 12px);
   flex-wrap: wrap;
-  background: linear-gradient(135deg, var(--pt-navy-800, #0b2542), var(--pt-navy-900, #06182d) 60%, #0a2b4a);
+  background: linear-gradient(135deg, var(--pt-navy-800, #0b2542), var(--pt-navy-900, #06182d));
   color: #f5f7fa;
   border-radius: var(--ptc-radius);
   padding: var(--pt-s4, 16px);
