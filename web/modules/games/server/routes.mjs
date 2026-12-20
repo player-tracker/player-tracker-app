@@ -1,0 +1,432 @@
+// Games and reports router.
+//
+// This file is mounted into the API service; it is not a service of its own.
+// It never decides permissions: every read and write is made with the caller's
+// JWT, so row level security answers it. The router only computes the parts the
+// database does not: the box score math, the score check on finalize, the
+// report documents and the CSV/PDF source data.
+//
+// Mount (owner of the API service):
+//   const { createGamesRouter } = await import('./web/modules/games/server/routes.mjs');
+//   const gamesRoute = createGamesRouter({ supa });
+//   // before the generic resource handlers:
+//   const handled = await gamesRoute({ method: req.method, url, token });
+//   if (handled) return send(res, handled.status, handled.body);
+
+import { validateLine } from '../core/formulas.mjs';
+import { buildPlayerReport, buildTeamReport, buildAttendanceReport } from '../core/reports.mjs';
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const UUID = /^[0-9a-fA-F-]{36}$/;
+
+const STAT_COLUMNS = [
+  'minutes', 'fgm', 'fga', 'three_pm', 'three_pa', 'ftm', 'fta',
+  'off_reb', 'def_reb', 'assists', 'steals', 'blocks', 'turnovers', 'fouls',
+];
+
+/** The database stores 'final'; the product wording is "finished". Accept both
+ *  at the API and store the database value. */
+export function normalizeMatchStatus(status) {
+  if (status === undefined || status === null || status === '') return undefined;
+  if (status === 'finished') return 'final';
+  if (status === 'final' || status === 'scheduled' || status === 'cancelled') return status;
+  return null; // caller turns this into a 400
+}
+
+function err(status, error, message, details) {
+  return { status, body: { error, message, ...(details ? { details } : {}) } };
+}
+
+function mapDbError(r, fallback = 'error') {
+  const data = r && r.data;
+  const msg = typeof data === 'object' && data ? (data.message || data.error_description || '') : String(data || '');
+  const known = [
+    'plan_limit_teams', 'plan_limit_players', 'plan_limit_users', 'payment_exceeds_invoice',
+    'invoice_academy_mismatch', 'session_conflict', 'not_authorized',
+  ];
+  for (const k of known) if (msg.includes(k)) return err(400, k, msg);
+  if (r.status === 401) return err(401, 'unauthorized', 'sign in required');
+  if (r.status === 403 || /row-level security|permission denied/i.test(msg)) return err(403, 'forbidden', 'not allowed for this user');
+  if (r.status === 404) return err(404, 'not_found', 'not found');
+  if (r.status === 409 || /duplicate key|already exists/i.test(msg)) return err(409, 'conflict', msg);
+  if (/violates check constraint/i.test(msg)) return err(400, 'invalid_stat_line', msg);
+  return err(r.status >= 400 ? r.status : 500, fallback, msg || 'request failed');
+}
+
+function cleanDates(search) {
+  const from = search.get('from');
+  const to = search.get('to');
+  return {
+    from: from && DATE.test(from) ? from : null,
+    to: to && DATE.test(to) ? to : null,
+  };
+}
+
+function chunk(arr, size) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
+export function createGamesRouter({ supa, now = () => new Date() }) {
+  async function get(path, token) {
+    return supa(path, { token });
+  }
+
+  async function write(path, token, method, body, prefer = 'return=representation') {
+    return supa(path, { method, token, body, headers: { Prefer: prefer } });
+  }
+
+  async function membership(token) {
+    const r = await get('/rest/v1/members?select=academy_id,role&limit=1', token);
+    if (r.status >= 400 || !Array.isArray(r.data) || !r.data.length) return null;
+    return r.data[0];
+  }
+
+  async function academyName(token) {
+    const r = await get('/rest/v1/academies?select=name&limit=1', token);
+    if (r.status >= 400 || !Array.isArray(r.data) || !r.data.length) return null;
+    return r.data[0].name;
+  }
+
+  async function statsForGames(gameIds, token) {
+    if (!gameIds.length) return { status: 200, data: [] };
+    const out = [];
+    for (const ids of chunk(gameIds, 80)) {
+      const r = await get(`/rest/v1/game_stats?select=*&game_id=in.(${ids.join(',')})`, token);
+      if (r.status >= 400) return r;
+      out.push(...(r.data || []));
+    }
+    return { status: 200, data: out };
+  }
+
+  async function attendanceForSessions(sessionIds, token) {
+    if (!sessionIds.length) return { status: 200, data: [] };
+    const out = [];
+    for (const ids of chunk(sessionIds, 80)) {
+      const r = await get(`/rest/v1/attendance?select=session_id,player_id,status&session_id=in.(${ids.join(',')})`, token);
+      if (r.status >= 400) return r;
+      out.push(...(r.data || []));
+    }
+    return { status: 200, data: out };
+  }
+
+  // ---------- matches ----------
+
+  async function listMatches(url, token) {
+    const qs = url.search && url.search.length > 1 ? url.search : '?select=*&order=date.desc';
+    const r = await get(`/rest/v1/games${qs}`, token);
+    if (r.status >= 400) return mapDbError(r);
+    return { status: 200, body: r.data };
+  }
+
+  async function createMatch(url, token) {
+    const m = await membership(token);
+    if (!m) return err(403, 'forbidden', 'no academy membership');
+    const raw = url.body || {};
+    const status = normalizeMatchStatus(raw.status === undefined ? 'scheduled' : raw.status);
+    if (status === null) return err(400, 'invalid_status', 'status must be scheduled, finished or cancelled');
+    if (!raw.team_id) return err(400, 'invalid_request', 'team_id is required');
+    if (!raw.date || !DATE.test(String(raw.date))) return err(400, 'invalid_request', 'date must be YYYY-MM-DD');
+    if (!raw.opponent || !String(raw.opponent).trim()) return err(400, 'invalid_request', 'opponent is required');
+    const body = {
+      academy_id: m.academy_id,
+      team_id: raw.team_id,
+      date: raw.date,
+      opponent: String(raw.opponent).trim(),
+      our_score: Number.isFinite(Number(raw.our_score)) ? Number(raw.our_score) : 0,
+      their_score: Number.isFinite(Number(raw.their_score)) ? Number(raw.their_score) : 0,
+      status,
+    };
+    if (body.our_score < 0 || body.their_score < 0) return err(400, 'invalid_request', 'scores cannot be negative');
+    const r = await write('/rest/v1/games', token, 'POST', body);
+    if (r.status >= 400) return mapDbError(r);
+    return { status: 201, body: r.data[0] };
+  }
+
+  async function patchMatch(id, url, token) {
+    const raw = url.body || {};
+    const patch = {};
+    for (const k of ['team_id', 'date', 'opponent']) if (raw[k] !== undefined) patch[k] = raw[k];
+    for (const k of ['our_score', 'their_score']) if (raw[k] !== undefined) patch[k] = Number(raw[k]);
+    if (raw.status !== undefined) {
+      const status = normalizeMatchStatus(raw.status);
+      if (status === null) return err(400, 'invalid_status', 'status must be scheduled, finished or cancelled');
+      patch.status = status;
+    }
+    if (!Object.keys(patch).length) return err(400, 'invalid_request', 'nothing to update');
+    const r = await write(`/rest/v1/games?id=eq.${encodeURIComponent(id)}`, token, 'PATCH', patch);
+    if (r.status >= 400) return mapDbError(r);
+    if (!r.data || !r.data.length) return err(404, 'not_found', 'not found');
+    return { status: 200, body: r.data[0] };
+  }
+
+  async function deleteMatch(id, token) {
+    // PostgREST answers 204 even when a policy removed the row from the delete
+    // set, so ask for the deleted rows back: an empty answer is a refused
+    // delete, not a success.
+    const r = await write(`/rest/v1/games?id=eq.${encodeURIComponent(id)}`, token, 'DELETE');
+    if (r.status >= 400) return mapDbError(r);
+    if (!Array.isArray(r.data) || !r.data.length) {
+      const still = await get(`/rest/v1/games?select=id&id=eq.${encodeURIComponent(id)}`, token);
+      if (still.status < 400 && Array.isArray(still.data) && still.data.length) {
+        return err(403, 'forbidden', 'not allowed to delete this match');
+      }
+      return err(404, 'not_found', 'match not found');
+    }
+    return { status: 204, body: null };
+  }
+
+  async function finalizeMatch(id, token) {
+    const g = await get(`/rest/v1/games?select=*&id=eq.${encodeURIComponent(id)}`, token);
+    if (g.status >= 400) return mapDbError(g);
+    if (!g.data || !g.data.length) return err(404, 'not_found', 'match not found');
+    const match = g.data[0];
+    if (match.status === 'cancelled') return err(409, 'match_cancelled', 'a cancelled match cannot be finalized');
+
+    const s = await get(`/rest/v1/game_stats?select=*&game_id=eq.${encodeURIComponent(id)}`, token);
+    if (s.status >= 400) return mapDbError(s);
+    const lines = s.data || [];
+    const boxTotal = lines.reduce((sum, l) => sum + 2 * Number(l.fgm || 0) + Number(l.three_pm || 0) + Number(l.ftm || 0), 0);
+    const teamTotal = Number(match.our_score || 0);
+
+    if (boxTotal !== teamTotal) {
+      return err(400, 'score_mismatch',
+        `team total ${teamTotal} does not match the box score total ${boxTotal}`,
+        { our_score: teamTotal, box_total: boxTotal, difference: teamTotal - boxTotal, lines: lines.length });
+    }
+
+    if (match.status === 'final') {
+      return { status: 200, body: { match, box_total: boxTotal, already_final: true, pts_check: 'ok' } };
+    }
+
+    const r = await write(`/rest/v1/games?id=eq.${encodeURIComponent(id)}`, token, 'PATCH', { status: 'final' });
+    if (r.status >= 400) return mapDbError(r);
+    if (!r.data || !r.data.length) return err(404, 'not_found', 'match not found');
+    return { status: 200, body: { match: r.data[0], box_total: boxTotal, already_final: false, pts_check: 'ok' } };
+  }
+
+  // ---------- box score lines ----------
+
+  async function listLines(url, token) {
+    const qs = url.search && url.search.length > 1 ? url.search : '?select=*';
+    const r = await get(`/rest/v1/game_stats${qs}`, token);
+    if (r.status >= 400) return mapDbError(r);
+    return { status: 200, body: r.data };
+  }
+
+  async function createLine(url, token) {
+    const m = await membership(token);
+    if (!m) return err(403, 'forbidden', 'no academy membership');
+    const raw = url.body || {};
+    if (!raw.game_id) return err(400, 'invalid_request', 'game_id is required');
+    if (!raw.player_id) return err(400, 'invalid_request', 'player_id is required');
+    const errors = validateLine(raw);
+    if (errors.length) return err(400, 'invalid_stat_line', 'the box score line breaks a rule', errors);
+    const body = { academy_id: m.academy_id, game_id: raw.game_id, player_id: raw.player_id };
+    for (const f of STAT_COLUMNS) body[f] = Number.isFinite(Number(raw[f])) ? Number(raw[f]) : 0;
+    const r = await write('/rest/v1/game_stats', token, 'POST', body);
+    if (r.status >= 400) return mapDbError(r);
+    return { status: 201, body: r.data[0] };
+  }
+
+  async function patchLine(id, url, token) {
+    const raw = url.body || {};
+    const patch = {};
+    for (const f of STAT_COLUMNS) if (raw[f] !== undefined) patch[f] = Number(raw[f]);
+    if (!Object.keys(patch).length) return err(400, 'invalid_request', 'nothing to update');
+    const errors = validateLine(patch);
+    if (errors.length) return err(400, 'invalid_stat_line', 'the box score line breaks a rule', errors);
+    const r = await write(`/rest/v1/game_stats?id=eq.${encodeURIComponent(id)}`, token, 'PATCH', patch);
+    if (r.status >= 400) return mapDbError(r);
+    if (!r.data || !r.data.length) return err(404, 'not_found', 'not found');
+    return { status: 200, body: r.data[0] };
+  }
+
+  async function deleteLine(id, token) {
+    const r = await write(`/rest/v1/game_stats?id=eq.${encodeURIComponent(id)}`, token, 'DELETE');
+    if (r.status >= 400) return mapDbError(r);
+    if (!Array.isArray(r.data) || !r.data.length) {
+      const still = await get(`/rest/v1/game_stats?select=id&id=eq.${encodeURIComponent(id)}`, token);
+      if (still.status < 400 && Array.isArray(still.data) && still.data.length) {
+        return err(403, 'forbidden', 'not allowed to delete this line');
+      }
+      return err(404, 'not_found', 'line not found');
+    }
+    return { status: 204, body: null };
+  }
+
+  // ---------- reports ----------
+
+  async function playerReport(id, url, token) {
+    const { from, to } = cleanDates(url.searchParams);
+    const p = await get(`/rest/v1/players?select=*&id=eq.${encodeURIComponent(id)}`, token);
+    if (p.status >= 400) return mapDbError(p);
+    if (!p.data || !p.data.length) return err(404, 'not_found', 'player not found');
+    const player = p.data[0];
+
+    let team = null;
+    if (player.team_id) {
+      const tr = await get(`/rest/v1/teams?select=*&id=eq.${player.team_id}`, token);
+      if (tr.status >= 400) return mapDbError(tr);
+      team = (tr.data && tr.data[0]) || null;
+    }
+
+    let games = [];
+    if (player.team_id) {
+      const gr = await get(`/rest/v1/games?select=*&team_id=eq.${player.team_id}`, token);
+      if (gr.status >= 400) return mapDbError(gr);
+      games = gr.data || [];
+    }
+    const lr = await get(`/rest/v1/game_stats?select=*&player_id=eq.${encodeURIComponent(id)}`, token);
+    if (lr.status >= 400) return mapDbError(lr);
+    const lines = lr.data || [];
+
+    const ar = await get(`/rest/v1/attendance?select=session_id,player_id,status,sessions(date)&player_id=eq.${encodeURIComponent(id)}`, token);
+    if (ar.status >= 400) return mapDbError(ar);
+    const attendance = (ar.data || []).map((a) => ({
+      player_id: a.player_id,
+      session_id: a.session_id,
+      status: a.status,
+      session_date: a.sessions ? a.sessions.date : null,
+    }));
+
+    const er = await get(`/rest/v1/evaluations?select=*&player_id=eq.${encodeURIComponent(id)}`, token);
+    if (er.status >= 400) return mapDbError(er);
+
+    const report = buildPlayerReport({
+      player, team, games, lines, attendance, evaluations: er.data || [], from, to,
+      generatedAt: now().toISOString(),
+    });
+    report.academy = { name: await academyName(token) };
+    return { status: 200, body: report };
+  }
+
+  async function teamReport(id, url, token) {
+    const { from, to } = cleanDates(url.searchParams);
+    const tr = await get(`/rest/v1/teams?select=*&id=eq.${encodeURIComponent(id)}`, token);
+    if (tr.status >= 400) return mapDbError(tr);
+    if (!tr.data || !tr.data.length) return err(404, 'not_found', 'team not found');
+    const team = tr.data[0];
+
+    const pr = await get(`/rest/v1/players?select=*&team_id=eq.${encodeURIComponent(id)}`, token);
+    if (pr.status >= 400) return mapDbError(pr);
+    const gr = await get(`/rest/v1/games?select=*&team_id=eq.${encodeURIComponent(id)}`, token);
+    if (gr.status >= 400) return mapDbError(gr);
+    const sr = await get(`/rest/v1/sessions?select=*&team_id=eq.${encodeURIComponent(id)}`, token);
+    if (sr.status >= 400) return mapDbError(sr);
+
+    const games = gr.data || [];
+    const sessions = sr.data || [];
+    const lr = await statsForGames(games.map((g) => g.id), token);
+    if (lr.status >= 400) return mapDbError(lr);
+    const ar = await attendanceForSessions(sessions.map((s) => s.id), token);
+    if (ar.status >= 400) return mapDbError(ar);
+
+    const report = buildTeamReport({
+      team, players: pr.data || [], games, lines: lr.data, sessions, attendance: ar.data, from, to,
+      generatedAt: now().toISOString(),
+    });
+    report.academy = { name: await academyName(token) };
+    return { status: 200, body: report };
+  }
+
+  async function attendanceReport(url, token) {
+    const { from, to } = cleanDates(url.searchParams);
+    const teamId = url.searchParams.get('team_id');
+    let team = null;
+    if (teamId) {
+      const tr = await get(`/rest/v1/teams?select=*&id=eq.${encodeURIComponent(teamId)}`, token);
+      if (tr.status >= 400) return mapDbError(tr);
+      if (!tr.data || !tr.data.length) return err(404, 'not_found', 'team not found');
+      team = tr.data[0];
+    }
+    const pr = await get(`/rest/v1/players?select=*${teamId ? '&team_id=eq.' + encodeURIComponent(teamId) : ''}`, token);
+    if (pr.status >= 400) return mapDbError(pr);
+    const sr = await get(`/rest/v1/sessions?select=*${teamId ? '&team_id=eq.' + encodeURIComponent(teamId) : ''}`, token);
+    if (sr.status >= 400) return mapDbError(sr);
+    const sessions = sr.data || [];
+    const ar = await attendanceForSessions(sessions.map((s) => s.id), token);
+    if (ar.status >= 400) return mapDbError(ar);
+
+    const report = buildAttendanceReport({
+      team, players: pr.data || [], sessions, attendance: ar.data, from, to,
+      generatedAt: now().toISOString(),
+    });
+    report.academy = { name: await academyName(token) };
+    return { status: 200, body: report };
+  }
+
+  // ---------- audit ----------
+
+  async function audit(url, token) {
+    const m = await membership(token);
+    if (!m) return err(403, 'forbidden', 'no academy membership');
+    if (m.role !== 'owner') return err(403, 'forbidden', 'the audit log is for the academy owner');
+    const limitRaw = Number(url.searchParams.get('limit'));
+    const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 200) : 50;
+    let path = `/rest/v1/audit_log?select=*&order=created_at.desc&limit=${limit}`;
+    const entity = url.searchParams.get('entity');
+    if (entity) path += `&entity=eq.${encodeURIComponent(entity)}`;
+    const entityId = url.searchParams.get('entity_id');
+    if (entityId) path += `&entity_id=eq.${encodeURIComponent(entityId)}`;
+    const before = url.searchParams.get('before');
+    if (before) path += `&created_at=lt.${encodeURIComponent(before)}`;
+    const r = await get(path, token);
+    if (r.status >= 400) return mapDbError(r);
+    return { status: 200, body: { rows: r.data || [], limit } };
+  }
+
+  // ---------- dispatch ----------
+
+  return async function handle({ method, url, token }) {
+    const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
+    if (parts[0] !== 'api') return null;
+    const res = parts[1];
+    const id = parts[2];
+    const action = parts[3];
+
+    const hasBody = method === 'POST' || method === 'PATCH' || method === 'PUT';
+    if (hasBody && !url.body) {
+      // the caller reads the body once; the API service passes it in url.body
+      url.body = {};
+    }
+
+    if (res === 'matches') {
+      if (method === 'GET' && !id) return listMatches(url, token);
+      if (method === 'POST' && !id) return createMatch(url, token);
+      if (id && !UUID.test(id)) return err(404, 'not_found', 'match not found');
+      if (method === 'POST' && id && action === 'finalize') return finalizeMatch(id, token);
+      if (method === 'PATCH' && id && !action) return patchMatch(id, url, token);
+      if (method === 'DELETE' && id && !action) return deleteMatch(id, token);
+      if (method === 'GET' && id && !action) {
+        const r = await get(`/rest/v1/games?select=*&id=eq.${encodeURIComponent(id)}`, token);
+        if (r.status >= 400) return mapDbError(r);
+        if (!r.data || !r.data.length) return err(404, 'not_found', 'not found');
+        return { status: 200, body: r.data[0] };
+      }
+      return null;
+    }
+
+    if (res === 'match_stats') {
+      if (method === 'GET' && !id) return listLines(url, token);
+      if (method === 'POST' && !id) return createLine(url, token);
+      if (id && !UUID.test(id)) return err(404, 'not_found', 'line not found');
+      if (method === 'PATCH' && id && !action) return patchLine(id, url, token);
+      if (method === 'DELETE' && id && !action) return deleteLine(id, token);
+      return null;
+    }
+
+    if (res === 'reports') {
+      if (method !== 'GET') return err(405, 'method_not_allowed', method);
+      if (parts[2] === 'player' && parts[3] && UUID.test(parts[3])) return playerReport(parts[3], url, token);
+      if (parts[2] === 'team' && parts[3] && UUID.test(parts[3])) return teamReport(parts[3], url, token);
+      if (parts[2] === 'attendance') return attendanceReport(url, token);
+      return err(404, 'not_found', 'unknown report');
+    }
+
+    if (res === 'audit' && method === 'GET' && !id) return audit(url, token);
+
+    return null;
+  };
+}
