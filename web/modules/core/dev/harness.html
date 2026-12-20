@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Player Tracker · core module harness</title>
+    <link rel="stylesheet" href="../styles.css" />
+    <style>
+      .harness {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        align-items: center;
+        padding: 8px 12px;
+        background: #10233f;
+        color: #e6edf7;
+        font: 13px/1.4 system-ui, sans-serif;
+      }
+      .harness select,
+      .harness input,
+      .harness button {
+        font: inherit;
+        min-height: 32px;
+        border-radius: 8px;
+        border: 1px solid #2c4a72;
+        background: #0b1f3a;
+        color: #e6edf7;
+        padding: 0 8px;
+      }
+      .harness button {
+        cursor: pointer;
+      }
+      .harness .sep {
+        opacity: 0.5;
+      }
+      .harness label {
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .harness-note {
+        font-size: 12px;
+        opacity: 0.75;
+        padding: 0 12px 8px;
+        background: #10233f;
+        color: #e6edf7;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="harness" id="controls">
+      <strong>Dev harness</strong>
+      <span class="sep">|</span>
+      <label>بيانات <select id="mode"><option value="mock">تجريبية</option><option value="real">سيرفر حقيقي</option></select></label>
+      <label><input type="checkbox" id="fullserver" /> سيرفر كامل (dashboard + bulk + parts)</label>
+      <label>الدور <select id="role"><option value="owner">owner</option><option value="coach">coach</option><option value="parent">parent</option></select></label>
+      <span class="sep">|</span>
+      <input id="base" placeholder="http://127.0.0.1:8000" value="http://127.0.0.1:8000" size="26" />
+      <input id="email" placeholder="email" size="18" />
+      <input id="pass" placeholder="password" type="password" size="14" />
+      <button id="connect">اتصال</button>
+    </div>
+    <p class="harness-note" id="status">البيانات تجريبية بالكامل ومحفوظة في الذاكرة فقط. مفيش أي بيانات أطفال حقيقية.</p>
+    <div id="app"></div>
+
+    <script type="module">
+      import { createCoreRouter, createApi } from '../index.js';
+      import { createMockApi } from './mock-api.js';
+
+      const $ = (id) => document.getElementById(id);
+      let router = null;
+
+      // Query parameters make the harness scriptable for screenshots:
+      // ?mode=mock|real&full=1&role=owner|coach|parent&locale=ar|en
+      const params = new URLSearchParams(location.search);
+      if (params.get('full') === '1') $('fullserver').checked = true;
+      if (params.get('role')) $('role').value = params.get('role');
+      if (params.get('mode')) $('mode').value = params.get('mode');
+      if (params.get('bare') === '1') {
+        $('controls').style.display = 'none';
+        $('status').style.display = 'none';
+      }
+      if (params.get('locale')) {
+        document.documentElement.lang = params.get('locale');
+        document.documentElement.dir = params.get('locale') === 'en' ? 'ltr' : 'rtl';
+      }
+
+      function boot({ api, me }) {
+        if (router) router.destroy();
+        const container = $('app');
+        container.replaceChildren();
+        router = createCoreRouter({ container, api, me, locale: document.documentElement.lang || 'ar' });
+      }
+
+      function mock() {
+        const empty = params.get('empty') === '1';
+        const api = createMockApi({
+          fullServer: $('fullserver').checked,
+          role: $('role').value,
+          ...(empty ? { data: { teams: [], courts: [], players: [], sessions: [], parts: [], attendance: [], evaluations: [] } } : {}),
+        });
+        boot({ api, me: { user_id: 'user-1', email: 'coach@example.test', role: $('role').value, display_name: 'كابتن عاطف', academy: { name: 'أكاديمية تجريبية' }, plan: 'free' } });
+        $('status').textContent = `بيانات تجريبية · role=${$('role').value} · fullServer=${$('fullserver').checked}`;
+      }
+
+      async function real() {
+        const base = $('base').value.replace(/\/$/, '');
+        const api = createApi({ baseUrl: base, getToken: () => localStorage.getItem('pt-token') });
+        try {
+          if (!$('email').value) throw new Error('email + password مطلوبين');
+          const res = await api.request('POST', '/api/login', { body: { email: $('email').value, password: $('pass').value } });
+          localStorage.setItem('pt-token', res.token);
+          const me = await api.me();
+          boot({ api, me });
+          $('status').textContent = `متصل بـ ${base} · ${me.email} · role=${me.role}`;
+        } catch (err) {
+          $('status').textContent = `فشل الاتصال: ${err.code || ''} ${err.message || err}`;
+        }
+      }
+
+      function start() {
+        if ($('mode').value === 'real') real();
+        else mock();
+      }
+
+      $('connect').addEventListener('click', start);
+      $('mode').addEventListener('change', start);
+      $('fullserver').addEventListener('change', start);
+      $('role').addEventListener('change', start);
+
+      start();
+    </script>
+  </body>
+</html>

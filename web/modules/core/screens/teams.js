@@ -1,0 +1,140 @@
+// Teams: the unit everything else hangs on (players, sessions, evaluations).
+
+import { h, card, emptyState, button, iconButton, field, textInput, pill, confirmDialog, formDialog, toast } from '../ui.js';
+import { createView } from '../view.js';
+
+export const teamsScreen = {
+  id: 'teams',
+  icon: 'team',
+  titleKey: 'nav.teams',
+
+  mount(root, ctx) {
+    const view = createView(root, ctx, { titleKey: 'teams.title', subtitleKey: 'teams.subtitle', iconName: 'team' });
+
+    async function load() {
+      const [teams, players] = await Promise.all([
+        ctx.api.teams.list({ select: '*', order: 'name.asc' }),
+        ctx.api.players.list({ select: 'id,team_id,active' }),
+      ]);
+      const counts = new Map();
+      for (const player of players || []) {
+        counts.set(player.team_id, (counts.get(player.team_id) || 0) + 1);
+      }
+      return { teams: teams || [], counts };
+    }
+
+    function paint({ teams, counts }) {
+      const t = view.t.bind(view);
+      const head = view.header([
+        button(t('teams.add'), { onClick: () => openForm(null), iconName: 'plus' }),
+      ]);
+
+      if (!teams.length) {
+        view.paint(
+          head,
+          card(
+            emptyState({
+              title: t('teams.emptyTitle'),
+              body: t('teams.emptyBody'),
+              actionLabel: t('teams.add'),
+              onAction: () => openForm(null),
+              iconName: 'team',
+            }),
+          ),
+        );
+        return;
+      }
+
+      const grid = h(
+        'div',
+        { class: 'ptc-grid' },
+        teams.map((team) =>
+          card(
+            h(
+              'div',
+              { class: 'ptc-card-head' },
+              h(
+                'div',
+                { class: 'ptc-card-title' },
+                h('h2', { class: 'ptc-h2', text: team.name }),
+                team.age_group ? pill(team.age_group, 'navy') : null,
+              ),
+              h(
+                'div',
+                { class: 'ptc-card-actions' },
+                iconButton('edit', t('common.edit'), () => openForm(team)),
+                iconButton('trash', t('common.delete'), () => remove(team), 'danger'),
+              ),
+            ),
+            h('p', { class: 'ptc-muted', text: `${counts.get(team.id) || 0} ${t('teams.playerCount')}` }),
+          ),
+        ),
+      );
+      view.paint(head, grid);
+    }
+
+    function openForm(team) {
+      const t = view.t.bind(view);
+      const draft = { name: team?.name || '', age_group: team?.age_group || '' };
+      formDialog({
+        title: team ? t('teams.edit') : t('teams.add'),
+        submitLabel: t('common.save'),
+        cancelLabel: t('common.cancel'),
+        build: () =>
+          h(
+            'div',
+            { class: 'ptc-form-body' },
+            field({
+              label: t('teams.name'),
+              input: textInput({ value: draft.name, onInput: (v) => (draft.name = v) }),
+            }),
+            field({
+              label: t('teams.ageGroup'),
+              hint: t('teams.ageGroupHint'),
+              input: textInput({ value: draft.age_group, onInput: (v) => (draft.age_group = v) }),
+            }),
+          ),
+        onSubmit: async () => {
+          if (!draft.name.trim()) throw new Error(t('teams.nameRequired'));
+          try {
+            if (team) await ctx.api.teams.update(team.id, { name: draft.name.trim(), age_group: draft.age_group.trim() });
+            else await ctx.api.teams.create({ name: draft.name.trim(), age_group: draft.age_group.trim() });
+          } catch (err) {
+            throw new Error(err.code === 'plan_limit_teams' ? t('teams.planLimit') : view.errorText(err));
+          }
+          toast(t('common.saved'));
+          controller.refresh();
+        },
+      });
+    }
+
+    async function remove(team) {
+      const t = view.t.bind(view);
+      const ok = await confirmDialog({
+        title: t('teams.deleteTitle'),
+        body: t('teams.deleteBody'),
+        confirmLabel: t('common.delete'),
+        cancelLabel: t('common.cancel'),
+      });
+      if (!ok) return;
+      try {
+        await ctx.api.teams.remove(team.id);
+        toast(t('common.deleted'));
+        controller.refresh();
+      } catch (err) {
+        view.showError(err);
+      }
+    }
+
+    const controller = {
+      refresh: () => view.run(load, paint),
+      setLocale(locale) {
+        view.setLocale(locale);
+        controller.refresh();
+      },
+      destroy() {},
+    };
+    controller.refresh();
+    return controller;
+  },
+};
