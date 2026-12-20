@@ -257,7 +257,9 @@ body {
    -------------------------------------------------------------------------- */
 @media (min-width: 1024px) {
   .ptc-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    /* five cards when the money card is hidden, six when it is shown: the count follows the
+       width instead of a fixed column number, so no row is left with a hole */
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
     align-items: stretch;
   }
   .ptc-stats > * {

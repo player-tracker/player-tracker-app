@@ -133,24 +133,24 @@ function renderLogin(message, kind) {
   document.documentElement.dir = dirOf(state.locale);
   const email = el('input', { type: 'email', id: 'login-email', autocomplete: 'username', required: true, dir: 'ltr' });
   const password = el('input', { type: 'password', id: 'login-password', autocomplete: 'current-password', required: true });
-  const msg = el('p', { class: 'pt-login-msg', text: message || '' });
+  const msg = el('p', { class: 'ptx-login-msg', text: message || '' });
   if (kind) msg.dataset.kind = kind;
 
   const form = el(
     'form',
-    { class: 'pt-login-card' },
+    { class: 'ptx-login-card' },
     el(
       'div',
-      { class: 'pt-login-head' },
+      { class: 'ptx-login-head' },
       el('img', { src: 'assets/img/logo.png', alt: '' }),
-      el('div', {}, el('h1', { class: 'pt-login-title', text: t('appName') }), el('p', { class: 'pt-login-sub', text: t('signIn') })),
+      el('div', {}, el('h1', { class: 'ptx-login-title', text: t('appName') }), el('p', { class: 'ptx-login-sub', text: t('signIn') })),
     ),
     el('label', {}, el('span', { text: t('email') }), email),
     el('label', {}, el('span', { text: t('password') }), password),
     msg,
-    el('button', { class: 'pt-shell-btn pt-shell-btn-primary', type: 'submit', text: t('signInBtn') }),
+    el('button', { class: 'ptx-btn ptx-btn-primary', type: 'submit', text: t('signInBtn') }),
     el('button', {
-      class: 'pt-login-switch',
+      class: 'ptx-login-switch',
       type: 'button',
       text: t('language'),
       onClick: () => {
@@ -178,7 +178,7 @@ function renderLogin(message, kind) {
     }
   });
 
-  document.body.replaceChildren(el('div', { class: 'pt-login' }, form));
+  document.body.replaceChildren(el('div', { class: 'ptx-login' }, form));
   email.focus();
 }
 
@@ -197,9 +197,9 @@ function signOut() {
 // games module owns box scores and reports; this is the one screen the shell has to provide to
 // finish the day-to-day loop (a match result that then shows on the dashboard).
 function mountMatches(host) {
-  const wrap = el('div', { class: 'pt-matches' });
-  const msg = el('p', { class: 'pt-matches-msg', text: '' });
-  const listBox = el('div', { class: 'pt-matches-card' });
+  const wrap = el('div', { class: 'ptx-matches' });
+  const msg = el('p', { class: 'ptx-matches-msg', text: '' });
+  const listBox = el('div', { class: 'ptx-matches-card' });
   let teams = [];
 
   const teamSelect = el('select', { id: 'match-team' });
@@ -210,11 +210,11 @@ function mountMatches(host) {
 
   const form = el(
     'form',
-    { class: 'pt-matches-card' },
+    { class: 'ptx-matches-card' },
     el('h2', { text: t('newMatch') }),
     el(
       'div',
-      { class: 'pt-matches-grid' },
+      { class: 'ptx-matches-grid' },
       el('label', {}, el('span', { text: t('team') }), teamSelect),
       el('label', {}, el('span', { text: t('date') }), date),
       el('label', {}, el('span', { text: t('opponent') }), opponent),
@@ -222,7 +222,7 @@ function mountMatches(host) {
       el('label', {}, el('span', { text: t('theirScore') }), their),
     ),
     msg,
-    el('button', { class: 'pt-shell-btn pt-shell-btn-primary', type: 'submit', text: t('save') }),
+    el('button', { class: 'ptx-btn ptx-btn-primary', type: 'submit', text: t('save') }),
   );
 
   async function load() {
@@ -237,10 +237,10 @@ function mountMatches(host) {
       return el(
         'tr',
         {},
-        el('td', { class: 'pt-num', text: g.date }),
+        el('td', { class: 'ptx-num', text: g.date }),
         el('td', { text: team ? team.name : '-' }),
         el('td', { text: g.opponent }),
-        el('td', { class: 'pt-num', text: `${g.our_score} - ${g.their_score}` }),
+        el('td', { class: 'ptx-num', text: `${g.our_score} - ${g.their_score}` }),
         // never print the raw enum: a coach reads a word, not "final". A played match shows its
         // score and no status at all - whether it has been played is a fact about its time.
         el('td', { text: g.status === 'cancelled' ? t('cancelled') : g.status === 'scheduled' ? t('upcoming') : '' }),
@@ -255,7 +255,7 @@ function mountMatches(host) {
             el('thead', {}, el('tr', {}, ...[t('date'), t('team'), t('opponent'), t('ourScore'), 'status'].map((h) => el('th', { text: h })))),
             el('tbody', {}, ...rows),
           )
-        : el('p', { class: 'pt-matches-empty', text: t('noMatches') }),
+        : el('p', { class: 'ptx-matches-empty', text: t('noMatches') }),
     );
   }
 
@@ -314,14 +314,14 @@ function renderApp() {
   document.documentElement.lang = state.locale;
   document.documentElement.dir = dirOf(state.locale);
 
-  const host = el('main', { class: 'pt-shell-screen', id: 'pt-screen' });
-  const nav = el('nav', { class: 'pt-shell-nav', attrs: { role: 'tablist' } });
+  const host = el('main', { class: 'ptx-screen', id: 'pt-screen' });
+  const nav = el('nav', { class: 'ptx-nav', attrs: { role: 'tablist' } });
 
   function paintNav() {
     nav.replaceChildren(
       ...NAV().map((item) =>
         el('button', {
-          class: 'pt-shell-tab',
+          class: 'ptx-tab',
           type: 'button',
           text: item.title,
           attrs: { role: 'tab', 'aria-selected': item.id === state.active ? 'true' : 'false' },
@@ -333,15 +333,15 @@ function renderApp() {
 
   const header = el(
     'header',
-    { class: 'pt-shell-header' },
-    el('div', { class: 'pt-shell-brand' }, el('img', { src: 'assets/img/logo.png', alt: '' }), el('span', { text: t('appName') })),
+    { class: 'ptx-header' },
+    el('div', { class: 'ptx-brand' }, el('img', { src: 'assets/img/logo.png', alt: '' }), el('span', { text: t('appName') })),
     nav,
     el(
       'div',
-      { class: 'pt-shell-right' },
-      el('span', { class: 'pt-shell-who', text: state.me ? state.me.email : '', attrs: { dir: 'ltr' } }),
+      { class: 'ptx-right' },
+      el('span', { class: 'ptx-who', text: state.me ? state.me.email : '', attrs: { dir: 'ltr' } }),
       el('button', {
-        class: 'pt-shell-btn',
+        class: 'ptx-btn',
         type: 'button',
         text: t('language'),
         onClick: () => {
@@ -350,11 +350,11 @@ function renderApp() {
           renderApp();
         },
       }),
-      el('button', { class: 'pt-shell-btn', type: 'button', text: t('signOut'), onClick: () => signOut() }),
+      el('button', { class: 'ptx-btn', type: 'button', text: t('signOut'), onClick: () => signOut() }),
     ),
   );
 
-  document.body.replaceChildren(el('div', { class: 'pt-shell' }, header, host));
+  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host));
   paintNav();
 
   function go(id, nextParams) {
