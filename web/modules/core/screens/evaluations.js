@@ -248,6 +248,7 @@ export const evaluationsScreen = {
         card(
           h('div', { class: 'ptc-card-head' }, h('h2', { class: 'ptc-h2', text: t('evaluations.newFor') }), averageHost),
           h('h3', { class: 'ptc-h3', text: t('evaluations.criteria') }),
+          h('p', { class: 'ptc-hint', text: t('evaluations.weights') }),
           scoresHost,
           h('h3', { class: 'ptc-h3', text: t('evaluations.behaviour') }),
           h('p', { class: 'ptc-hint', text: t('evaluations.behaviourHint') }),

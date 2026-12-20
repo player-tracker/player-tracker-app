@@ -1,7 +1,7 @@
 // Attendance: per session, never per day. A player with no record is NOT absent;
 // the summary counts "not recorded" separately and the screen says so.
 
-import { h, card, emptyState, button, pill, toast, fmtDate, fmtTime, notice, todayIso } from '../ui.js';
+import { h, card, emptyState, button, pill, toast, fmtDate, fmtTime, todayIso } from '../ui.js';
 import { createView } from '../view.js';
 import { STATUSES, summarize, saveAttendance } from '../models/attendance.js';
 
@@ -21,11 +21,19 @@ export const attendanceScreen = {
       records: [],
       draft: {},
       saving: false,
-      lastSave: null,
     };
 
     async function load() {
       state.teams = (await ctx.api.teams.list({ select: 'id,name', order: 'name.asc' })) || [];
+      // A deep link can arrive with only a session id (from the dashboard).
+      if (state.sessionId && !state.teamId) {
+        try {
+          const session = await ctx.api.trainings.get(state.sessionId);
+          if (session && session.team_id) state.teamId = session.team_id;
+        } catch {
+          state.sessionId = null; // gone or not visible; fall back to the team picker
+        }
+      }
       if (!state.teamId && state.teams.length) state.teamId = state.teams[0].id;
       if (state.teamId && !state.teams.some((team) => team.id === state.teamId)) state.teamId = state.teams[0]?.id || null;
       if (!state.teamId) return state;
@@ -148,7 +156,7 @@ export const attendanceScreen = {
       function renderSummary() {
         const t2 = view.t.bind(view);
         const sum = summarize(state.roster, state.records);
-        // appended in reverse of the reading order so RTL starts with the total
+        // appended in reverse of the reading order so RTL starts with the rate
         summaryHost.replaceChildren(
           pill(`${t2('attendance.notRecorded')}: ${sum.unrecorded}`, 'neutral'),
           pill(`${t2('status.excused')}: ${sum.excused}`, 'info'),
@@ -156,6 +164,7 @@ export const attendanceScreen = {
           pill(`${t2('status.absent')}: ${sum.absent}`, 'bad'),
           pill(`${t2('status.present')}: ${sum.present}`, 'ok'),
           pill(`${t2('attendance.recorded')}: ${sum.recorded}/${sum.total}`, 'navy'),
+          pill(`${t2('attendance.rate')}: ${sum.pct === null ? '—' : `${sum.pct}%`}`, sum.pct === null ? 'neutral' : sum.pct >= 80 ? 'ok' : 'warn'),
         );
       }
 
@@ -238,12 +247,8 @@ export const attendanceScreen = {
               records: state.records,
               draft: state.draft,
             });
-            if (result.mode === 'none') {
-              toast(t('attendance.noChanges'), 'info');
-            } else {
-              toast(t('attendance.saved'));
-              if (result.mode === 'rows') state.lastSave = 'rows';
-            }
+            if (!result.saved && !result.cleared) toast(t('attendance.noChanges'), 'info');
+            else toast(t('attendance.saved'));
             await controller.refresh();
           } catch (err) {
             view.showError(err);
@@ -279,7 +284,6 @@ export const attendanceScreen = {
             : null,
           h('p', { class: 'ptc-hint', text: t('attendance.notAbsentNote') }),
         ),
-        state.lastSave === 'rows' ? notice({ text: t('attendance.savedRowByRow'), kind: 'warn' }) : null,
         card(
           h('div', { class: 'ptc-card-head' }, h('h2', { class: 'ptc-h2', text: t('attendance.roster') }), h('div', { class: 'ptc-card-actions' }, markAll)),
           summaryHost,

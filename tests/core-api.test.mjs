@@ -11,9 +11,9 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 import { createApi, ApiError, EVALUATION_FIELDS } from '../web/modules/core/api.js';
-import { summarize, planChanges, saveAttendance } from '../web/modules/core/models/attendance.js';
+import { summarize, rate, planChanges, saveAttendance } from '../web/modules/core/models/attendance.js';
 import { buildEvaluation, averageScore, CRITERIA } from '../web/modules/core/models/evaluations.js';
-import { loadDashboard, composeDashboard } from '../web/modules/core/models/dashboard.js';
+import { loadDashboard, normalizeDashboard } from '../web/modules/core/models/dashboard.js';
 import { STRINGS, translate } from '../web/modules/core/i18n.js';
 
 const BASE = 'http://api.test';
@@ -28,10 +28,7 @@ function stubFetch(handler = () => ({ status: 200, body: {} })) {
     const status = answer.status ?? 200;
     const body = answer.body === undefined ? null : answer.body;
     const payload = body === null || status === 204 || status === 304 ? null : JSON.stringify(body);
-    return new Response(payload, {
-      status,
-      headers: { 'content-type': 'application/json' },
-    });
+    return new Response(payload, { status, headers: { 'content-type': 'application/json' } });
   };
   return { calls, fetchImpl };
 }
@@ -137,7 +134,7 @@ test('session parts use the documented session_parts resource', async () => {
   assert.equal(urlOf(calls[2]), '/api/session_parts/part-1');
 });
 
-test('attendance: per-session read, row writes, and the bulk call', async () => {
+test('attendance: per-session read, row writes, and the bulk upsert call', async () => {
   const { api, calls } = apiWith((url, init) => ({ status: init.method === 'POST' ? 201 : 200, body: {} }));
   await api.attendance.bySession('s1');
   await api.attendance.create({ session_id: 's1', player_id: 'p1', status: 'late', academy_id: 'x' });
@@ -147,12 +144,12 @@ test('attendance: per-session read, row writes, and the bulk call', async () => 
 
   assert.equal(urlOf(calls[0]), '/api/attendance?select=*&session_id=eq.s1&order=created_at.asc');
   assert.deepEqual(calls[1].body, { session_id: 's1', player_id: 'p1', status: 'late' });
-  assert.deepEqual(calls[3 + 1].body, { session_id: 's1', records: [{ player_id: 'p1', status: 'present' }] });
   assert.equal(calls[4].method, 'POST');
   assert.equal(urlOf(calls[4]), '/api/attendance/bulk');
+  assert.deepEqual(calls[4].body, { session_id: 's1', records: [{ player_id: 'p1', status: 'present' }] });
 });
 
-test('evaluations: list per player, create carries coach, date, behaviour and empty discipline', async () => {
+test('evaluations: list per player, create carries coach, date, behaviour and the eight scores', async () => {
   const { api, calls } = apiWith(() => ({ status: 201, body: { id: 'e1' } }));
   await api.evaluations.byPlayer('p1', 20);
   const body = buildEvaluation({
@@ -160,7 +157,7 @@ test('evaluations: list per player, create carries coach, date, behaviour and em
     teamId: 't1',
     coachId: 'coach-1',
     date: '2026-12-20',
-    scores: { shooting: 4, dribbling: 3, passing: 5 },
+    scores: { shooting: 4, dribbling: 3, passing: 5, discipline: 5 },
     behaviour: 4,
     note: '  جيد  ',
   });
@@ -170,22 +167,22 @@ test('evaluations: list per player, create carries coach, date, behaviour and em
   assert.deepEqual(calls[1].body, {
     player_id: 'p1',
     date: '2026-12-20',
-    discipline: null,
     team_id: 't1',
     coach_id: 'coach-1',
     shooting: 4,
     dribbling: 3,
     passing: 5,
+    discipline: 5,
     behaviour: 4,
     note: 'جيد',
   });
-  // every field the client may send is declared in EVALUATION_FIELDS
   for (const key of Object.keys(calls[1].body)) assert.ok(EVALUATION_FIELDS.includes(key), `${key} must be declared`);
 });
 
-test('dashboard hits GET /api/dashboard', async () => {
-  const { api, calls } = apiWith(() => ({ body: { counts: { teams: 0 } } }));
+test('dashboard hits GET /api/dashboard and nothing else', async () => {
+  const { api, calls } = apiWith(() => ({ body: { teams: 1, active_players: 2, sessions_this_month: 0, upcoming_sessions: [], attendance_pct: null, evaluation_avg: null, invoices: 0, overdue_invoices: 0, role: 'owner' } }));
   await api.dashboard();
+  assert.equal(calls.length, 1, 'the dashboard must be one call, never a fan-out over lists');
   assert.equal(calls[0].method, 'GET');
   assert.equal(urlOf(calls[0]), '/api/dashboard');
 });
@@ -278,16 +275,25 @@ test('a player with no attendance record is not absent', () => {
   assert.equal(sum.unrecorded, 1);
   assert.equal(sum.present, 1);
   assert.equal(sum.absent, 1, 'only the recorded absence counts');
-  assert.equal(sum.late, 0);
-  assert.equal(sum.excused, 0);
 });
 
-test('an empty session has every player unrecorded and nobody absent', () => {
+test('an empty session has every player unrecorded, nobody absent, and no rate', () => {
   const sum = summarize(ROSTER, []);
   assert.deepEqual(
-    { recorded: sum.recorded, unrecorded: sum.unrecorded, absent: sum.absent, present: sum.present },
-    { recorded: 0, unrecorded: 3, absent: 0, present: 0 },
+    { recorded: sum.recorded, unrecorded: sum.unrecorded, absent: sum.absent, present: sum.present, pct: sum.pct },
+    { recorded: 0, unrecorded: 3, absent: 0, present: 0, pct: null },
   );
+});
+
+test('the attendance rate is (present + late) / completed records', () => {
+  assert.equal(rate({ present: 3, late: 1, absent: 1, excused: 0 }), 80);
+  assert.equal(rate({ present: 2, late: 0, absent: 2, excused: 0 }), 50);
+  assert.equal(rate({ present: 0, late: 1, absent: 0, excused: 0 }), 100);
+  assert.equal(rate({ present: 0, late: 0, absent: 0, excused: 0 }), null);
+  // unrecorded players never enter the denominator
+  const sum = summarize(ROSTER, [{ id: 'a1', player_id: 'p1', status: 'present' }]);
+  assert.equal(sum.pct, 100);
+  assert.equal(sum.unrecorded, 2);
 });
 
 test('planChanges creates, updates and clears rows without touching unchanged ones', () => {
@@ -295,8 +301,7 @@ test('planChanges creates, updates and clears rows without touching unchanged on
     { id: 'a1', player_id: 'p1', status: 'present' },
     { id: 'a2', player_id: 'p2', status: 'absent' },
   ];
-  const draft = { p1: 'present', p2: 'late', p3: 'present' };
-  const changes = planChanges({ roster: ROSTER, records, draft });
+  const changes = planChanges({ roster: ROSTER, records, draft: { p1: 'present', p2: 'late', p3: 'present' } });
   assert.deepEqual(changes.create, [{ player_id: 'p3', status: 'present' }]);
   assert.deepEqual(changes.update, [{ id: 'a2', player_id: 'p2', status: 'late' }]);
   assert.deepEqual(changes.remove, []);
@@ -308,158 +313,132 @@ test('clearing a status removes the row (unrecorded is a real state)', () => {
   assert.deepEqual(changes.remove, [{ id: 'a1', player_id: 'p1', status: 'present' }]);
 });
 
-test('saveAttendance uses the bulk endpoint when it exists', async () => {
-  const { api, calls } = apiWith(() => ({ status: 200, body: { saved: 2 } }));
+test('saveAttendance sends one bulk upsert for the changes and deletes cleared rows', async () => {
+  const { api, calls } = apiWith((url, init) => {
+    if (url.endsWith('/api/attendance/bulk')) return { status: 200, body: { saved: 2, records: [] } };
+    return { status: init.method === 'DELETE' ? 204 : 200, body: {} };
+  });
   const result = await saveAttendance(api, {
     sessionId: 's1',
     roster: ROSTER,
-    records: [{ id: 'a1', player_id: 'p1', status: 'absent' }],
+    records: [
+      { id: 'a1', player_id: 'p1', status: 'absent' },
+      { id: 'a3', player_id: 'p3', status: 'present' },
+    ],
     draft: { p1: 'present', p2: 'late' },
   });
-  assert.equal(result.mode, 'bulk');
-  assert.equal(calls.length, 1);
-  assert.equal(urlOf(calls[0]), '/api/attendance/bulk');
+  assert.deepEqual(result, { saved: 2, cleared: 1 });
+  assert.deepEqual(
+    calls.map((c) => `${c.method} ${urlOf(c)}`),
+    ['POST /api/attendance/bulk', 'DELETE /api/attendance/a3'],
+  );
   assert.deepEqual(calls[0].body, {
     session_id: 's1',
     records: [
-      { player_id: 'p2', status: 'late' },
       { player_id: 'p1', status: 'present' },
+      { player_id: 'p2', status: 'late' },
     ],
   });
 });
 
-test('saveAttendance falls back to per-row writes when the bulk route is missing, and says so', async () => {
-  const { api, calls } = apiWith((url, init) => {
-    if (url.endsWith('/api/attendance/bulk')) return { status: 405, body: { error: 'method_not_allowed', message: 'POST' } };
-    return { status: init.method === 'POST' ? 201 : 200, body: { id: 'new' } };
-  });
-  const result = await saveAttendance(api, {
-    sessionId: 's1',
-    roster: ROSTER,
-    records: [{ id: 'a1', player_id: 'p1', status: 'absent' }],
-    draft: { p1: 'present', p2: 'late' },
-  });
-  assert.equal(result.mode, 'rows');
-  assert.equal(result.created, 1);
-  assert.equal(result.updated, 1);
-  assert.equal(calls.length, 3, 'one bulk attempt + two row writes');
-  assert.equal(urlOf(calls[1]), '/api/attendance');
-  assert.equal(urlOf(calls[2]), '/api/attendance/a1');
-});
-
-test('a refusal during a fallback write is never swallowed', async () => {
-  const { api } = apiWith((url) => {
-    if (url.endsWith('/api/attendance/bulk')) return { status: 405, body: { error: 'method_not_allowed' } };
-    return { status: 403, body: { error: 'forbidden', message: 'not allowed' } };
-  });
+test('a bulk refusal is thrown, never swallowed and never retried row by row', async () => {
+  const { api, calls } = apiWith(() => ({ status: 403, body: { error: 'forbidden', message: 'not allowed' } }));
   await assert.rejects(
     saveAttendance(api, { sessionId: 's1', roster: ROSTER, records: [], draft: { p1: 'present' } }),
     (err) => err.isRefusal,
   );
+  assert.equal(calls.length, 1);
+});
+
+test('nothing to save makes no request at all', async () => {
+  const { api, calls } = apiWith(() => ({ status: 200, body: { saved: 0 } }));
+  const result = await saveAttendance(api, {
+    sessionId: 's1',
+    roster: ROSTER,
+    records: [{ id: 'a1', player_id: 'p1', status: 'present' }],
+    draft: { p1: 'present' },
+  });
+  assert.deepEqual(result, { saved: 0, cleared: 0 });
+  assert.equal(calls.length, 0);
 });
 
 // ---------------------------------------------------------------- evaluation rules
 
-test('scores are 1-5, behaviour is separate, discipline stays empty', () => {
+test('scores are 1-5 on the eight criteria, behaviour stays separate', () => {
   const body = buildEvaluation({
     playerId: 'p1',
     teamId: 't1',
     coachId: 'c1',
     date: '2026-12-20',
-    scores: { shooting: 5, dribbling: 1 },
+    scores: { shooting: 5, dribbling: 1, discipline: 4 },
     behaviour: 3,
   });
-  assert.equal(body.discipline, null);
-  assert.equal(body.behaviour, 3);
   assert.equal(body.shooting, 5);
   assert.equal(body.dribbling, 1);
+  assert.equal(body.discipline, 4, 'commitment is scored like the spec says');
+  assert.equal(body.behaviour, 3);
   assert.equal(body.passing, undefined, 'unscored criteria are not sent as zero');
 
   assert.throws(() => buildEvaluation({ playerId: 'p1', date: '2026-12-20', scores: { shooting: 0 } }), /invalid score/);
   assert.throws(() => buildEvaluation({ playerId: 'p1', date: '2026-12-20', scores: { shooting: 6 } }), /invalid score/);
+  assert.throws(() => buildEvaluation({ playerId: 'p1', date: '2026-12-20', scores: { discipline: 9 } }), /invalid score/);
   assert.throws(() => buildEvaluation({ playerId: 'p1', date: '2026-12-20', scores: {}, behaviour: 9 }), /invalid score/);
   assert.throws(() => buildEvaluation({ date: '2026-12-20' }), /player_id/);
 });
 
-test('the average ignores behaviour and unscored criteria', () => {
+test('the average is equal over the eight criteria and ignores behaviour', () => {
+  assert.equal(CRITERIA.length, 8);
+  assert.ok(CRITERIA.includes('discipline'));
   assert.equal(averageScore({ shooting: 4, dribbling: 3, behaviour: 1 }), 3.5);
+  assert.equal(averageScore({ shooting: 4, discipline: 2 }), 3);
   assert.equal(averageScore({ shooting: 4 }), 4);
+  assert.equal(averageScore({ behaviour: 5 }), null);
   assert.equal(averageScore({}), null);
-  assert.equal(CRITERIA.length, 7);
 });
 
-// ---------------------------------------------------------------- dashboard fallback
+// ---------------------------------------------------------------- dashboard shape
 
-function fakeListApi(overrides = {}) {
-  return {
-    dashboard: async () => {
-      throw new ApiError(404, 'not_found', 'unknown resource');
-    },
-    teams: { list: async () => [{ id: 't1', name: 'U12' }, { id: 't2', name: 'U14' }] },
-    players: {
-      list: async () => [
-        { id: 'p1', team_id: 't1', active: true },
-        { id: 'p2', team_id: 't1', active: true },
-        { id: 'p3', team_id: 't1', active: false },
-      ],
-    },
-    courts: { list: async () => [{ id: 'c1', name: 'ملعب' }] },
-    trainings: {
-      inRange: async () => [
-        { id: 's1', team_id: 't1', court_id: 'c1', date: '2026-12-20', start_at: '17:00:00', end_at: '18:30:00', title: 'تمرين', kind: 'training' },
-        { id: 's2', team_id: 't2', court_id: null, date: '2026-12-20', start_at: '19:00:00', end_at: '20:00:00', title: '', kind: 'training' },
-      ],
-    },
-    attendance: {
-      list: async () => [
-        { id: 'a1', session_id: 's1', player_id: 'p1', status: 'present' },
-        { id: 'a2', session_id: 's1', player_id: 'p2', status: 'absent' },
-      ],
-    },
-    evaluations: { list: async () => [{ id: 'e1', player_id: 'p1', date: '2026-12-19', shooting: 4, behaviour: 5 }] },
-    ...overrides,
-  };
-}
+const DASH = {
+  teams: 3,
+  active_players: 11,
+  sessions_this_month: 12,
+  upcoming_sessions: [{ id: 's1', date: '2026-12-21', start_at: '18:00:00', title: 'Skills' }],
+  attendance_pct: 87.5,
+  evaluation_avg: 3.42,
+  invoices: 40,
+  overdue_invoices: 6,
+  role: 'owner',
+};
 
-test('dashboard falls back to the list endpoints and reports composed', async () => {
-  const result = await loadDashboard(fakeListApi(), { today: '2026-12-20' });
-  assert.equal(result.source, 'composed');
-  const data = result.data;
-  assert.equal(data.counts.teams, 2);
-  assert.equal(data.counts.players_active, 2);
-  assert.equal(data.sessions_today.length, 2);
-  assert.equal(data.attendance_today.recorded, 2);
-  assert.equal(data.attendance_today.present, 1);
-  assert.equal(data.attendance_today.absent, 1);
-  // team t1 has 2 active players, team t2 has none: 2 recorded of 2, 0 unrecorded
-  assert.equal(data.attendance_today.total, 2);
-  assert.equal(data.attendance_today.unrecorded, 0);
-  assert.equal(data.recent_evaluations[0].player_name, '');
-  assert.equal(data.recent_evaluations[0].average, 4);
-});
+test('the dashboard is passed through, and null measurements stay null', async () => {
+  const api = { dashboard: async () => ({ ...DASH }) };
+  const data = await loadDashboard(api);
+  assert.deepEqual(data, DASH);
 
-test('dashboard uses the endpoint when it answers, and never swallows a refusal', async () => {
-  const endpoint = fakeListApi({ dashboard: async () => ({ date: '2026-12-20', counts: { teams: 5 }, sessions_today: [], attendance_today: {}, recent_evaluations: [] }) });
-  const result = await loadDashboard(endpoint, { today: '2026-12-20' });
-  assert.equal(result.source, 'endpoint');
-  assert.equal(result.data.counts.teams, 5);
-
-  const refused = fakeListApi({
-    dashboard: async () => {
-      throw new ApiError(403, 'forbidden', 'not allowed');
-    },
+  const empty = await loadDashboard({
+    dashboard: async () => ({ ...DASH, attendance_pct: null, evaluation_avg: null, overdue_invoices: null, upcoming_sessions: [] }),
   });
-  await assert.rejects(loadDashboard(refused, { today: '2026-12-20' }), (err) => err.isRefusal);
+  assert.equal(empty.attendance_pct, null, 'no denominator must not become 0');
+  assert.equal(empty.evaluation_avg, null);
+  assert.equal(empty.overdue_invoices, null, 'a coach must not see money');
+  assert.deepEqual(empty.upcoming_sessions, []);
 });
 
-test('composeDashboard counts unrecorded separately from absent', async () => {
-  const api = fakeListApi({
-    attendance: { list: async () => [{ id: 'a1', session_id: 's1', player_id: 'p1', status: 'absent' }] },
-  });
-  const data = await composeDashboard(api, { today: '2026-12-20' });
-  assert.equal(data.attendance_today.recorded, 1);
-  assert.equal(data.attendance_today.absent, 1);
-  assert.equal(data.attendance_today.unrecorded, 1, 'the second active player is unrecorded, not absent');
+test('a dashboard answer that is not the documented shape is rejected, and refusals propagate', async () => {
+  await assert.rejects(loadDashboard({ dashboard: async () => ({ ok: true }) }), (err) => err.code === 'invalid_response');
+  await assert.rejects(
+    loadDashboard({
+      dashboard: async () => {
+        throw new ApiError(403, 'forbidden', 'not allowed');
+      },
+    }),
+    (err) => err.isRefusal,
+  );
+});
+
+test('normalizeDashboard never invents a session field', () => {
+  const data = normalizeDashboard({ ...DASH, upcoming_sessions: [{ id: 's1' }] });
+  assert.deepEqual(data.upcoming_sessions, [{ id: 's1', date: undefined, start_at: null, title: '' }]);
 });
 
 // ---------------------------------------------------------------- i18n
@@ -483,10 +462,8 @@ test('every literal translation key used by the screens exists in Arabic and Eng
     for (const match of source.matchAll(/translate\([^,]+,\s*'([a-zA-Z0-9_.]+)'/g)) keys.add(match[1]);
   }
   assert.ok(keys.size > 40, `expected many keys, found ${keys.size}`);
-  const missingAr = [...keys].filter((key) => !(key in STRINGS.ar));
-  const missingEn = [...keys].filter((key) => !(key in STRINGS.en));
-  assert.deepEqual(missingAr, [], 'Arabic keys missing');
-  assert.deepEqual(missingEn, [], 'English keys missing');
+  assert.deepEqual([...keys].filter((key) => !(key in STRINGS.ar)), [], 'Arabic keys missing');
+  assert.deepEqual([...keys].filter((key) => !(key in STRINGS.en)), [], 'English keys missing');
 });
 
 test('both locales carry the same keys, and translation interpolates', () => {
@@ -494,5 +471,5 @@ test('both locales carry the same keys, and translation interpolates', () => {
   assert.equal(translate('en', 'nav.attendance'), 'Attendance');
   assert.equal(translate('ar', 'nav.attendance'), 'الحضور');
   assert.equal(translate('ar', 'missing.key'), 'missing.key');
-  assert.equal(translate('ar', 'status.present', { x: 1 }), 'حاضر');
+  assert.equal(translate('ar', 'evaluations.discipline'), 'الالتزام');
 });

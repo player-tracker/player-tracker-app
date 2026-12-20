@@ -31,7 +31,7 @@ export const trainingsScreen = {
 
   mount(root, ctx) {
     const view = createView(root, ctx, { titleKey: 'trainings.title', iconName: 'whistle' });
-    const state = { anchor: todayIso(), teams: [], courts: [], sessions: [], partsUnavailable: false };
+    const state = { anchor: todayIso(), teams: [], courts: [], sessions: [] };
 
     async function load() {
       const from = state.anchor;
@@ -113,12 +113,7 @@ export const trainingsScreen = {
               partForm.reset();
               renderParts();
             } catch (err) {
-              if (err.isMissingEndpoint || err.status === 404) {
-                state.partsUnavailable = true;
-                view.showError(err, t('trainings.partsUnavailable'));
-              } else {
-                view.showError(err);
-              }
+              view.showError(err);
             }
           },
         },
@@ -202,7 +197,6 @@ export const trainingsScreen = {
         view.paint(
           head,
           nav,
-          state.partsUnavailable ? null : null,
           card(
             emptyState({
               title: t('trainings.emptyTitle'),
