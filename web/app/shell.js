@@ -33,6 +33,13 @@ const S = {
     email: 'البريد الإلكتروني',
     password: 'كلمة السر',
     signInBtn: 'دخول',
+    registerCta: 'أول مرة؟ اعمل أكاديمية',
+    registerTitle: 'أكاديمية جديدة',
+    academyName: 'اسم الأكاديمية',
+    registerBtn: 'اعمل الأكاديمية وادخل',
+    backToLogin: 'عندي حساب بالفعل',
+    passwordRule: 'كلمة السر ١٢ حرف على الأقل',
+    registerFailed: 'مقدرناش نعمل الحساب. جرّب تاني.',
     signOut: 'خروج',
     language: 'English',
     noAcademy: 'الحساب ده مش مربوط بأكاديمية. كلّم صاحب الأكاديمية يضيفك.',
@@ -59,6 +66,13 @@ const S = {
     email: 'Email',
     password: 'Password',
     signInBtn: 'Sign in',
+    registerCta: 'First time? Create an academy',
+    registerTitle: 'New academy',
+    academyName: 'Academy name',
+    registerBtn: 'Create the academy and sign in',
+    backToLogin: 'I already have an account',
+    passwordRule: 'At least 12 characters',
+    registerFailed: 'We could not create the account. Try again.',
     signOut: 'Sign out',
     language: 'العربية',
     noAcademy: 'This account is not attached to an academy yet. Ask the academy owner to add you.',
@@ -152,6 +166,12 @@ function renderLogin(message, kind) {
     el('button', {
       class: 'ptx-login-switch',
       type: 'button',
+      text: t('registerCta'),
+      onClick: () => renderRegister(),
+    }),
+    el('button', {
+      class: 'ptx-login-switch',
+      type: 'button',
       text: t('language'),
       onClick: () => {
         state.locale = state.locale === 'ar' ? 'en' : 'ar';
@@ -180,6 +200,64 @@ function renderLogin(message, kind) {
 
   document.body.replaceChildren(el('div', { class: 'ptx-login' }, form));
   email.focus();
+}
+
+// A coach who opens the app for the first time has no account and no URL to guess: this is the
+// only way in. POST /api/register creates the academy and returns a session, so the very next call
+// (boot -> /api/me) already sees the academy - the user never lands on a "create an academy" state.
+function renderRegister(message) {
+  document.documentElement.lang = state.locale;
+  document.documentElement.dir = dirOf(state.locale);
+  const academy = el('input', { type: 'text', id: 'register-academy', required: true });
+  const email = el('input', { type: 'email', id: 'register-email', autocomplete: 'username', required: true, dir: 'ltr' });
+  const password = el('input', { type: 'password', id: 'register-password', autocomplete: 'new-password', minlength: '12', required: true });
+  const msg = el('p', { class: 'ptx-login-msg', text: message || '' });
+
+  const form = el(
+    'form',
+    { class: 'ptx-login-card' },
+    el(
+      'div',
+      { class: 'ptx-login-head' },
+      el('img', { src: 'assets/img/logo.png', alt: '' }),
+      el('div', {}, el('h1', { class: 'ptx-login-title', text: t('registerTitle') }), el('p', { class: 'ptx-login-sub', text: t('appName') })),
+    ),
+    el('label', {}, el('span', { text: t('academyName') }), academy),
+    el('label', {}, el('span', { text: t('email') }), email),
+    el('label', {}, el('span', { text: t('password') }), password),
+    el('p', { class: 'ptx-login-sub', text: t('passwordRule') }),
+    msg,
+    el('button', { class: 'ptx-btn ptx-btn-primary', type: 'submit', text: t('registerBtn') }),
+    el('button', {
+      class: 'ptx-login-switch',
+      type: 'button',
+      text: t('backToLogin'),
+      onClick: () => renderLogin(),
+    }),
+  );
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    msg.textContent = '';
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    try {
+      const out = await call('/api/register', {
+        method: 'POST',
+        body: { academy: academy.value.trim(), email: email.value.trim(), password: password.value },
+      });
+      state.token = out.token;
+      sessionStorage.setItem(TOKEN_KEY, out.token);
+      await boot();               // boot reads /api/me, which already carries the new academy
+    } catch (err) {
+      msg.textContent = err.code === 'email_taken' ? t('wrongLogin') : (err.message || t('registerFailed'));
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  document.body.replaceChildren(el('div', { class: 'ptx-login' }, form));
+  academy.focus();
 }
 
 function signOut() {
