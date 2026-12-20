@@ -225,9 +225,9 @@ const en = {
   'status.scheduled': 'Scheduled',
   'status.final': 'Finished',
   'status.cancelled': 'Cancelled',
-  'result.W': 'W',
-  'result.L': 'L',
-  'result.D': 'D',
+  'result.W': 'Win',
+  'result.L': 'Loss',
+  'result.D': 'Draw',
 
   'btn.newMatch': 'New match',
   'btn.save': 'Save',

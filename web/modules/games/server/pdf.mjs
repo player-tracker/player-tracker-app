@@ -114,7 +114,13 @@ function rtl(doc, text, right, y, size, opts = {}) {
 
 /** Draw a line left aligned at `left` (dates, page numbers, Latin labels). */
 function ltr(doc, text, left, y, size, opts = {}) {
-  return drawItems(doc, itemsOf(text), left, y, size, { color: '#4a5878', ...opts, dir: 'ltr' });
+  const items = itemsOf(text);
+  // A left-aligned Arabic block still reads right to left: its first word sits
+  // at the right edge of the block, not the left.
+  if (AR_RE.test(String(text || ''))) {
+    return drawItems(doc, items, left + measure(doc, items, size), y, size, { color: '#4a5878', ...opts, dir: 'rtl' });
+  }
+  return drawItems(doc, items, left, y, size, { color: '#4a5878', ...opts, dir: 'ltr' });
 }
 
 /** Draw a line centred inside [x, x+width]. */
@@ -371,7 +377,8 @@ function playerDoc(L, report) {
   L.table(gameCols, report.games.map((g) => ({
     date: String(g.date).slice(0, 10),
     opponent: g.opponent,
-    result: g.result || t('status.' + g.status),
+    // a stored code is not a label: a coach reads the Arabic word, not W
+    result: g.result ? t('result.' + g.result) : t('status.' + g.status),
     ...g.stats,
     pts: g.pts,
     reb: g.reb,
@@ -442,7 +449,8 @@ function teamDoc(L, report) {
     opponent: g.opponent,
     score: `${g.our_score}-${g.their_score}`,
     quarters: periodLine(g.periods) || t('msg.notAvailable'),
-    result: g.result || t('status.' + g.status),
+    // a stored code is not a label: a coach reads the Arabic word, not W
+    result: g.result ? t('result.' + g.result) : t('status.' + g.status),
   })));
 
   L.section(t('label.player'));
