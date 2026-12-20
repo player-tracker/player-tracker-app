@@ -286,3 +286,18 @@
   color: var(--pt-muted);
   font-size: var(--pt-fs-sm);
 }
+
+.ptx-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.ptx-brand-academy {
+  font-size: var(--pt-fs-xs);
+  font-weight: var(--pt-fw-medium);
+  color: var(--pt-muted);
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -412,7 +412,19 @@ function renderApp() {
   const header = el(
     'header',
     { class: 'ptx-header' },
-    el('div', { class: 'ptx-brand' }, el('img', { src: 'assets/img/logo.png', alt: '' }), el('span', { text: t('appName') })),
+    el(
+      'div',
+      { class: 'ptx-brand' },
+      el('img', { src: 'assets/img/logo.png', alt: '' }),
+      el(
+        'div',
+        { class: 'ptx-brand-text' },
+        el('span', { text: t('appName') }),
+        // the academy this session belongs to, on every screen: after sign-up a coach must see the
+        // academy that already exists with his name on it, not only an empty state.
+        state.me && state.me.academy ? el('span', { class: 'ptx-brand-academy', text: state.me.academy.name }) : null,
+      ),
+    ),
     nav,
     el(
       'div',
