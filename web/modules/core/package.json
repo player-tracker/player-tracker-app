@@ -5,6 +5,6 @@
   "description": "Core module of the Player Tracker web app: dashboard, teams, players, courts, trainings, attendance, evaluations.",
   "main": "index.js",
   "scripts": {
-    "test": "node --test ../../../tests/core-api.test.mjs"
+    "test": "node --test tests/api.test.mjs"
   }
 }
