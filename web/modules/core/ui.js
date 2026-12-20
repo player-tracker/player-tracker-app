@@ -300,11 +300,14 @@ export function pill(text, tone = 'neutral') {
 }
 
 export function statCard({ label, value, hint, tone }) {
+  const valueNode = h('span', { class: 'ptc-stat-value' });
+  if (value instanceof Node) valueNode.append(value);
+  else valueNode.textContent = String(value);
   return h(
     'div',
     { class: `ptc-stat${tone ? ` ptc-stat-${tone}` : ''}` },
     h('span', { class: 'ptc-stat-label', text: label }),
-    h('span', { class: 'ptc-stat-value', text: value }),
+    valueNode,
     hint ? h('span', { class: 'ptc-stat-hint', text: hint }) : null,
   );
 }
