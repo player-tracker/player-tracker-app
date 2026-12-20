@@ -102,6 +102,8 @@ export function buildPlayerReport({ player, team, games = [], lines = [], attend
       jersey: player.jersey,
       position: player.position,
       birth_date: player.birth_date,
+      height_cm: player.height_cm ?? null,
+      weight_kg: player.weight_kg ?? null,
       active: player.active,
     },
     period: { from, to },

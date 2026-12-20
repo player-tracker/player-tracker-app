@@ -19,7 +19,8 @@ services:
     buildCommand: npm ci --omit=dev && node -e "require('pdfkit')" 
     startCommand: node api/server.js
     healthCheckPath: /api/health
-    autoDeploy: true
+    # A release that requires schema changes must pass the read-only live gate first.
+    autoDeploy: false
     envVars:
       - key: PT_WEB_DIR
         value: web

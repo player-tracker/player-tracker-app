@@ -681,6 +681,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/attendance/bulk' && req.method === 'POST') return attendanceBulk(req, res, token);
     if (url.pathname === '/api/export' && req.method === 'POST') return exportAcademy(req, res, token);
     if (url.pathname === '/api/trial' && req.method === 'POST') return startTrial(req, res, token);
+    if (url.pathname === '/api/player_measurements') {
+      if (req.method !== 'GET') return fail(res, 405, 'method_not_allowed', 'change measurements on the player record');
+      const r = await supa(`/rest/v1/player_measurements${url.search || '?select=*'}`, { token });
+      return r.status >= 400 ? dbError(res, r) : send(res, 200, r.data);
+    }
     if (url.pathname === '/api/players/height-status' && req.method === 'GET') return heightStatus(req, res, token);
     if (url.pathname === '/api/player_guardians' && req.method === 'GET') return guardiansList(req, res, token);
     if (url.pathname === '/api/player_guardians/link' && req.method === 'POST') return guardianLink(req, res, token);

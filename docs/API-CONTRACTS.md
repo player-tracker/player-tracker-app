@@ -461,8 +461,9 @@ A row is `{id, academy_id, game_id, period, label, our_score, their_score, creat
   when a write would make the periods stop adding up to a match that is already `final`,
   and on `POST /api/matches/:id/finalize` when the recorded periods do not add up.
   Quarters are optional: a match with no periods finalizes on the box score total alone.
-- Migration 0009 defines `check_period_total()` but creates no trigger, so the rule is
-  enforced by the API on every write; a trigger can be added later without changing this contract.
+- Migration 0012 checks recorded periods at transaction end, including single-period deletes,
+  period edits, changes to a final score, and finalization. Removing every period is allowed because
+  periods are optional; deleting a match cascades to any periods normally.
 
 `is_starter` is a boolean on every box score line (`match_stats`), default false. The module
 writes it with the line, and both reports carry it: the player report has `starts` and
@@ -486,6 +487,7 @@ the PDF and CSV are the numbers the JSON carries. Nothing is recalculated in the
 - `Content-Disposition: attachment; filename="player-report-<id>.pdf"; filename*=UTF-8''<percent-encoded Arabic name>.pdf`
   (ASCII fallback first, UTF-8 `filename*` second; a name with Arabic characters stays readable).
 - A4, Arabic-first, right-to-left, embedded Noto Sans Arabic + Latin font so text is shaped and never boxes.
+- Player PDFs show any saved height and weight. When a comparison is available, the PDF carries the server-computed minimum and difference as a planning estimate, not federation qualification.
 - Server-side rendering uses `pdfkit` (pinned in `package.json`; it brings `fontkit` for Arabic
   shaping). If the module cannot be loaded the endpoint answers `501 {"error":"pdf_unavailable"}`
   instead of failing, so a broken install says what is wrong.

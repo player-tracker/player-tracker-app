@@ -300,6 +300,25 @@ function playerDoc(L, report) {
   const p = report.subject;
   L.head(report.academy ? report.academy.name : '', t('label.playerReport'), `${p.name} — ${p.team_name || ''}`, periodTextOf(report, t));
 
+  const measurements = [];
+  if (p.height_cm != null) measurements.push(`${t('label.heightCm')} ${fmt(p.height_cm, t)} ${t('unit.cm')}`);
+  if (p.weight_kg != null) measurements.push(`${t('label.weightKg')} ${fmt(p.weight_kg, t)} ${t('unit.kg')}`);
+  const standard = report.height_standard;
+  if (standard?.delta_cm != null) {
+    const delta = Number(standard.delta_cm);
+    const deltaText = delta > 0 ? `+${delta}` : String(delta);
+    measurements.push(`${t('label.heightStandard')} ${fmt(standard.min_height_cm, t)} ${t('unit.cm')}`,
+      `${t('label.heightDelta')} ${deltaText} ${t('unit.cm')}`);
+  }
+  if (measurements.length) {
+    rtl(L.doc, measurements.join('  |  '), L.right, L.y, 10, { color: NAVY });
+    L.space(16);
+  }
+  if (standard?.delta_cm != null) {
+    rtl(L.doc, t('msg.heightPlanningOnly'), L.right, L.y, 8, { color: MUTED });
+    L.space(14);
+  }
+
   L.metrics([
     [t('col.gamesPlayed'), fmt(report.averages.played, t)],
     [t('col.ptsAvg'), fmt(report.averages.pts, t)],

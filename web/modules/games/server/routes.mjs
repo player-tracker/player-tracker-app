@@ -328,9 +328,8 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     return { rows: r.data || [] };
   }
 
-  /** Migration 0009 defines check_period_total() but creates no trigger on
-   *  game_periods, so the rule is enforced here for every write: the quarters
-   *  of a final match must add up to its score. */
+  /** Pre-check recorded quarters so period write refusals get useful totals.
+   *  Migration 0012 also verifies the final database state at commit. */
   async function periodSumBreaks(gameId, token, { add = null, ignoreId = null } = {}) {
     const g = await get(`/rest/v1/games?select=id,our_score,their_score,status&id=eq.${encodeURIComponent(gameId)}`, token);
     if (g.status >= 400) return { error: mapDbError(g) };
@@ -546,6 +545,13 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
       generatedAt: now().toISOString(),
     });
     report.academy = { name: await academyName(token) };
+    if (player.birth_date && player.gender && player.height_cm != null) {
+      const check = await supa(`/rest/v1/rpc/player_height_status?player_id=eq.${encodeURIComponent(id)}`, {
+        method: 'POST', token, body: {},
+      });
+      if (check.status >= 400) return mapDbError(check);
+      report.height_standard = check.data?.[0] ?? null;
+    }
     return respond(report, url, token, 'player');
   }
 
