@@ -2,7 +2,7 @@
 // Every number comes from the server; a missing measurement is shown as "—" with a
 // reason, never as 0. Nothing here recomputes totals from lists.
 
-import { h, card, emptyState, button, statCard, fmtDate, fmtTime, pill, moneyKpi, trendBars } from '../ui.js';
+import { h, card, emptyState, button, statCard, fmtDate, fmtTime, pill, moneyKpi, trendBars, egp } from '../ui.js';
 import { createView } from '../view.js';
 import { loadDashboard } from '../models/dashboard.js';
 
