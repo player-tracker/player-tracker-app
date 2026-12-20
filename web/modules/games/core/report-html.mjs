@@ -34,6 +34,11 @@ function legendItem(abbr, label) {
   return `<span class="legend-item">${esc(plainLabel)} = <bdi dir="ltr" class="v">${esc(abbr)}</bdi></span>`;
 }
 
+function periodText(periods, t) {
+  if (!periods || !periods.length) return '—';
+  return periods.map((p) => `${p.label || 'Q' + p.period} ${p.our_score}-${p.their_score}`).join(' · ');
+}
+
 function plain(v) {
   if (v === null || v === undefined || v === '') return '';
   return `<bdi dir="ltr" class="v">${esc(v)}</bdi>`;
@@ -166,6 +171,7 @@ function playerDoc(report, ctx, t) {
     [t('col.ptsAvg'), num(avg.pts, t)],
     [t('col.rebAvg'), num(avg.reb, t)],
     [t('col.fgPct'), num(report.totals ? report.totals.fg_pct : null, t)],
+    [t('col.starts'), num(report.starts, t)],
     [t('label.attendanceRate'), num(att.pct, t)],
   ]);
 
@@ -257,11 +263,12 @@ function teamDoc(report, ctx, t) {
   ]);
 
   const resultsTable = table(
-    [{ label: t('col.date') }, { label: t('col.opponent') }, { label: t('col.score'), num: true }, { label: t('col.result') }],
+    [{ label: t('col.date') }, { label: t('col.opponent') }, { label: t('col.score'), num: true }, { label: t('col.periods') }, { label: t('col.result') }],
     report.games.map((r) => [
       plain(String(r.date).slice(0, 10)),
       esc(r.opponent),
       `<bdi dir="ltr">${esc(r.our_score)} - ${esc(r.their_score)}</bdi>`,
+      `<span class="quarters">${esc(periodText(r.periods, t))}</span>`,
       r.result ? resultTag(r.result, t) : statusTag(r.status, t),
     ]),
     { className: 'results' },
@@ -270,7 +277,7 @@ function teamDoc(report, ctx, t) {
   const playersTable = table(
     [
       { label: t('col.name') }, { label: t('col.jersey'), num: true },
-      { label: t('col.gamesPlayed'), num: true }, { label: 'PTS', num: true },
+      { label: t('col.gamesPlayed'), num: true }, { label: t('col.starts'), num: true }, { label: 'PTS', num: true },
       { label: 'REB', num: true }, { label: 'AST', num: true },
       { label: 'FG%', num: true }, { label: t('col.attendance'), num: true },
     ],
@@ -278,6 +285,7 @@ function teamDoc(report, ctx, t) {
       esc(p.name),
       num(p.jersey, t),
       num(p.games_played, t),
+      num(p.starts, t),
       num(p.pts_avg, t),
       num(p.reb_avg, t),
       num(p.ast_avg, t),

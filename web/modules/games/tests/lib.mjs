@@ -73,7 +73,12 @@ export async function makeAcademy(token, uid, name, plan = 'free') {
   const aid = ac.data[0].id;
   const m = await rest('members', token, { method: 'POST', body: { academy_id: aid, user_id: uid, role: 'owner' } });
   if (m.status >= 400) throw new Error('member: ' + JSON.stringify(m.data));
-  return { id: aid, plan: ac.data[0].plan };
+  // The documented way to reach Pro without an admin: POST /api/trial, once.
+  // The fixture uses the same database function through RPC.
+  await rpc('start_trial', token, {});
+  const after = await rest('academies', token, { query: `?select=plan&id=eq.${aid}` });
+  const nowPlan = after.status < 400 && after.data && after.data[0] ? after.data[0].plan : ac.data[0].plan;
+  return { id: aid, plan: nowPlan };
 }
 
 export async function api(base, path, { method = 'GET', token, body } = {}) {

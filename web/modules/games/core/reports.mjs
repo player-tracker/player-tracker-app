@@ -33,7 +33,7 @@ function pctOf(attendance) {
   return attendance.rate_pct;
 }
 
-export function buildPlayerReport({ player, team, games = [], lines = [], attendance = [], evaluations = [], sessions = [], from = null, to = null, generatedAt = null }) {
+export function buildPlayerReport({ player, team, games = [], lines = [], attendance = [], evaluations = [], sessions = [], periods = [], from = null, to = null, generatedAt = null }) {
   const playerLines = lines.filter((l) => l.player_id === player.id);
   const lineByGame = new Map(playerLines.map((l) => [l.game_id, l]));
   const teamGames = games
@@ -50,6 +50,7 @@ export function buildPlayerReport({ player, team, games = [], lines = [], attend
   const gameRows = playedGames.map((g) => {
     const line = describeLine(lineByGame.get(g.id));
     const stats = {
+      is_starter: Boolean(lineByGame.get(g.id).is_starter),
       minutes: line.minutes, fgm: line.fgm, fga: line.fga,
       three_pm: line.three_pm, three_pa: line.three_pa, ftm: line.ftm, fta: line.fta,
       off_reb: line.off_reb, def_reb: line.def_reb, assists: line.assists,
@@ -131,6 +132,7 @@ export function buildPlayerReport({ player, team, games = [], lines = [], attend
     },
     totals: hasLines ? totals : null,
     averages: averages(totals),
+    starts: gameRows.filter((r) => r.stats.is_starter).length,
     team_games: teamGames.length,
     missing: {
       games_without_line: missingLines.length,
@@ -142,7 +144,7 @@ export function buildPlayerReport({ player, team, games = [], lines = [], attend
   };
 }
 
-export function buildTeamReport({ team, players = [], games = [], lines = [], attendance = [], sessions = [], evaluations = [], from = null, to = null, generatedAt = null }) {
+export function buildTeamReport({ team, players = [], games = [], lines = [], attendance = [], sessions = [], evaluations = [], periods = [], from = null, to = null, generatedAt = null }) {
   const teamGames = games.filter((g) => g.team_id === team.id && inRange(g.date, from, to)).slice().sort(byDateDesc);
   const finalGames = teamGames.filter((g) => g.status === 'final');
   const teamSessions = sessions.filter((s) => s.team_id === team.id && inRange(s.date, from, to));
@@ -154,15 +156,27 @@ export function buildTeamReport({ team, players = [], games = [], lines = [], at
   const sessionById = new Map(teamSessions.map((s) => [s.id, s]));
   const teamAttendance = attendance.filter((a) => playerIds.has(a.player_id) && sessionById.has(a.session_id));
 
-  const gameRows = teamGames.map((g) => ({
-    game_id: g.id,
-    date: g.date,
-    opponent: g.opponent,
-    our_score: g.our_score,
-    their_score: g.their_score,
-    status: g.status,
-    result: g.status === 'final' ? matchResult(g.our_score, g.their_score) : null,
-  }));
+  const periodsByGame = new Map();
+  for (const p of periods) {
+    if (!periodsByGame.has(p.game_id)) periodsByGame.set(p.game_id, []);
+    periodsByGame.get(p.game_id).push({ period: p.period, label: p.label || '', our_score: p.our_score, their_score: p.their_score });
+  }
+  const gameRows = teamGames.map((g) => {
+    const quarters = (periodsByGame.get(g.id) || []).sort((a, b) => a.period - b.period);
+    const ourQ = quarters.reduce((sum, q) => sum + Number(q.our_score || 0), 0);
+    const theirQ = quarters.reduce((sum, q) => sum + Number(q.their_score || 0), 0);
+    return {
+      game_id: g.id,
+      date: g.date,
+      opponent: g.opponent,
+      our_score: g.our_score,
+      their_score: g.their_score,
+      status: g.status,
+      result: g.status === 'final' ? matchResult(g.our_score, g.their_score) : null,
+      periods: quarters,
+      periods_match_score: quarters.length ? (ourQ === Number(g.our_score) && theirQ === Number(g.their_score)) : null,
+    };
+  });
 
   const record = { played: finalGames.length, wins: 0, losses: 0, draws: 0, points_for: 0, points_against: 0 };
   for (const g of finalGames) {
@@ -187,6 +201,7 @@ export function buildTeamReport({ team, players = [], games = [], lines = [], at
       position: p.position,
       active: p.active,
       games_played: pLines.length,
+      starts: pLines.filter((l) => l.is_starter).length,
       pts_total: pLines.length ? totals.pts : null,
       pts_avg: avgs.pts,
       reb_total: pLines.length ? totals.reb : null,
