@@ -14,7 +14,8 @@
 
   PT.screens.attendance = {
     render: async function () {
-      var d = await PT.api.attendanceSession({ teamId: 't2' });
+      var d = await PT.api.attendanceSession({});
+      PT._sessionId = d.session.id;
       var s = d.session, sum = d.summary;
 
       var head = '<div class="pt-pagehead"><div class="pt-pagehead__text"><h1>' + U.esc(T('الحضور', 'Attendance')) + '</h1>' +
@@ -43,7 +44,7 @@
         }).join('') +
       '</div>' +
       '<div class="pt-row" style="padding:var(--pt-s2) var(--pt-s4);gap:var(--pt-s2);flex-wrap:wrap">' +
-        '<span class="pt-xs pt-muted">' + U.esc(T('مسجّل', 'Recorded') + ': ' + F.int(sum.recorded) + ' / ' + F.int(sum.total)) + '</span>' +
+        '<span class="pt-xs pt-muted">' + U.esc(T('مسجّل', 'Recorded') + ': ') + U.ratio(F.int(sum.recorded), F.int(sum.total)) + '</span>' +
         '<span class="pt-spacer"></span>' +
         (sum.unmarked ? '<span class="pt-badge pt-badge--warn">' + U.esc(F.int(sum.unmarked) + ' ' + T('لم يُسجّل', 'not marked')) + '</span>' : '<span class="pt-badge pt-badge--ok">' + U.esc(T('كل اللاعبين مسجلين', 'Everyone marked')) + '</span>') +
       '</div></div>';
@@ -89,21 +90,21 @@
       mark: function (el) {
         var playerId = el.getAttribute('data-player');
         var status = el.getAttribute('data-status');
-        return PT.api.saveAttendance({ sessionId: 's-2026-12-20-t2', playerId: playerId, status: status }).then(function () {
+        return PT.api.saveAttendance({ sessionId: PT._sessionId, playerId: playerId, status: status }).then(function () {
           PT.app.render();
         });
       },
       'all-present': function () {
         var calls = Array.prototype.map.call(document.querySelectorAll('.pt-att'), function (row) {
           var btn = row.querySelector('[data-status="present"]');
-          return btn ? PT.api.saveAttendance({ sessionId: 's-2026-12-20-t2', playerId: btn.getAttribute('data-player'), status: 'present' }) : null;
+          return btn ? PT.api.saveAttendance({ sessionId: PT._sessionId, playerId: btn.getAttribute('data-player'), status: 'present' }) : null;
         });
         return Promise.all(calls).then(function () { PT.app.render(); U.toast(T('تم تحضير كل اللاعبين', 'Everyone marked present')); });
       },
       'clear-all': function () {
         var calls = Array.prototype.map.call(document.querySelectorAll('.pt-att'), function (row) {
           var btn = row.querySelector('[data-status="absent"]');
-          return btn ? PT.api.saveAttendance({ sessionId: 's-2026-12-20-t2', playerId: btn.getAttribute('data-player'), status: null }) : null;
+          return btn ? PT.api.saveAttendance({ sessionId: PT._sessionId, playerId: btn.getAttribute('data-player'), status: null }) : null;
         });
         return Promise.all(calls).then(function () { PT.app.render(); U.toast(T('تم مسح التسجيل', 'Marks cleared')); });
       },

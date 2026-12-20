@@ -12,7 +12,9 @@
 
   PT.screens.match = {
     render: async function (ctx) {
-      var d = await PT.api.match(ctx.param || 'm1');
+      var mid = ctx.param;
+      if (!mid) { var list = await PT.api.matches(); var first = list.filter(function (m) { return m.status === 'final'; })[0] || list[0]; mid = first.id; }
+      var d = await PT.api.match(mid);
       var m = d.match, tot = d.totals;
       var sumPts = d.rows.reduce(function (a, r) { return a + pts(r); }, 0);
       var result = m.ourScore > m.theirScore ? 'w' : m.ourScore < m.theirScore ? 'l' : 'd';

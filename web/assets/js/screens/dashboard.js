@@ -24,7 +24,7 @@
 
       var kpis = '<div class="pt-grid pt-grid--kpi">' +
         U.kpi(T('الفرق', 'Teams'), F.int(d.counts.teams), U.esc(T('كل الفروع', 'All branches'))) +
-        U.kpi(T('اللاعبون', 'Players'), F.int(d.counts.players), U.esc(T('3 بانتظار الموافقة', '3 pending'))) +
+        U.kpi(T('اللاعبون', 'Players'), F.int(d.counts.players), U.esc(F.int(d.counts.pending || 0) + ' ' + T('بانتظار الموافقة', 'pending'))) +
         U.kpi(T('حضور الشهر', 'Attendance'), F.pct(d.attendancePct, 1), U.esc(T('متوسط كل الفرق', 'All teams')), 'ok') +
         U.kpi(T('تدريبات اليوم', "Today's sessions"), F.int(d.sessionsToday.length), U.esc(T('2 لم تبدأ', '2 upcoming'))) +
         U.kpi(T('مباريات قادمة', 'Upcoming matches'), F.int(d.upcomingMatches.length), U.esc(T('أقربها 26 ديسمبر', 'Next 26 Dec'))) +

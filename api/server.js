@@ -22,13 +22,21 @@ const TABLES = {
   match_stats: 'game_stats',
   invoices: 'invoices',
   payments: 'payments',
+  coach_attendance: 'coach_attendance',
   users: 'members',
   audit: 'audit_log',
 };
 
+const CORS = {
+  'access-control-allow-origin': process.env.PT_WEB_ORIGIN || '*',
+  'access-control-allow-methods': 'GET,POST,PATCH,PUT,DELETE,OPTIONS',
+  'access-control-allow-headers': 'authorization,content-type,apikey,prefer',
+  'access-control-max-age': '86400',
+};
+
 function send(res, status, body, headers = {}) {
   const text = body === undefined || body === null ? '' : JSON.stringify(body);
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...headers });
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', ...CORS, ...headers });
   res.end(text);
 }
 
@@ -307,6 +315,7 @@ const server = http.createServer(async (req, res) => {
   const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');
   const token = bearer(req);
   try {
+    if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
     if (url.pathname === '/api/health') return send(res, 200, { ok: true, service: 'player-tracker-api' });
     if (url.pathname === '/api/register' && req.method === 'POST') return register(req, res);
     if (url.pathname === '/api/login' && req.method === 'POST') return login(req, res);

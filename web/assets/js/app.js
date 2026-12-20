@@ -68,12 +68,8 @@
 
   /* ------------------------------- chrome --------------------------------- */
   function brandMark() {
-    return '<svg class="pt-header__mark" viewBox="0 0 48 48" role="img" aria-label="Player Tracker">' +
-      '<rect width="48" height="48" rx="12" fill="#06182d"/>' +
-      '<circle cx="24" cy="24" r="13" fill="#ff7900"/>' +
-      '<path d="M24 11v26M11 24h26" stroke="#06182d" stroke-width="2.2"/>' +
-      '<path d="M15 15c5 4 5 14 0 18M33 15c-5 4-5 14 0 18" stroke="#06182d" stroke-width="2.2" fill="none"/>' +
-      '</svg>';
+    // The academy's real mark: the PNG the live app ships (his approved logo).
+    return '<img class="pt-header__mark" src="assets/img/logo.png" width="36" height="36" alt="Player Tracker">';
   }
 
   function demobar() {

@@ -6,7 +6,7 @@
   var U = PT.ui, F = PT.fmt, T = PT.i18n.T;
   PT.screens = PT.screens || {};
 
-  var sel = { teamId: 't2', playerId: 'p1', scores: { shooting: 4, dribbling: 3, passing: 3, defense: 4, rebounding: 2, fitness: 4, decision: 3, discipline: 5 }, note: '' };
+  var sel = { teamId: null, playerId: null, scores: { shooting: 4, dribbling: 3, passing: 3, defense: 4, rebounding: 2, fitness: 4, decision: 3, discipline: 5 }, note: '' };
 
   function weightedScore(criteria, scores) {
     var total = 0, w = 0;
@@ -20,9 +20,11 @@
 
   PT.screens.evaluations = {
     render: async function () {
-      var d = await PT.api.evaluations({ teamId: sel.teamId });
       var teams = await PT.api.teams();
+      if (!sel.teamId) sel.teamId = teams[0].id;
+      var d = await PT.api.evaluations({ teamId: sel.teamId });
       var chosen = d.roster.filter(function (r) { return r.playerId === sel.playerId; })[0] || d.roster[0];
+      if (chosen) sel.playerId = chosen.playerId;
       var score = weightedScore(d.criteria, sel.scores);
 
       var head = '<div class="pt-pagehead"><div class="pt-pagehead__text"><h1>' + U.esc(T('التقييم', 'Evaluations')) + '</h1>' +
@@ -65,7 +67,7 @@
               return '<div class="pt-stack" style="gap:4px">' +
                 '<div class="pt-row" style="justify-content:space-between;gap:8px">' +
                   '<span class="pt-small pt-bold">' + U.esc(F.isAR() ? c.ar : c.en) + '</span>' +
-                  '<span class="pt-xs pt-muted">' + U.esc(T('وزن ', 'weight ') + F.pct(c.weight)) + '</span>' +
+                  '<span class="pt-xs pt-muted">' + U.esc(c.weight ? T('وزن ', 'weight ') + F.pct(c.weight) : T('الوزن غير محدد', 'weight not set')) + '</span>' +
                 '</div>' +
                 '<div class="pt-row" style="gap:var(--pt-s2)"><div class="pt-rate" role="group">' + dots + '</div>' +
                 '<span class="pt-xs pt-muted">' + U.esc(scaleLabel(d.scale, sel.scores[c.key])) + '</span></div>' +
@@ -80,7 +82,8 @@
             '<span class="pt-spacer"></span>' +
             '<button class="pt-btn pt-btn--primary" data-action="save-eval">' + U.icon('check') + U.esc(T('حفظ التقييم', 'Save evaluation')) + '</button>' +
           '</div>' +
-          '<p class="pt-hint">' + U.esc(T('التقييم للمدرب فقط — مفيش ترتيب عام للأطفال، ومفيش مقارنة بين أعمار مختلفة. ولي الأمر يشوف تقييم طفله فقط.', 'Evaluations are for coaches — no public ranking of children and no comparison across age groups. A parent sees their own child only.')) + '</p>' +
+          '<p class="pt-hint">' + U.esc(T('الدرجة الكلية هنا متوسط متساوٍ للمعايير الثمانية لأن الأوزان لسه ما اتحددتش من إدارة الأكاديمية — مش معتمدة. ', 'The overall here is a flat average of the eight criteria because the academy has not set weights yet — not settled. ')) +
+          U.esc(T('التقييم للمدرب فقط — مفيش ترتيب عام للأطفال، ومفيش مقارنة بين أعمار مختلفة. ولي الأمر يشوف تقييم طفله فقط.', 'Evaluations are for coaches — no public ranking of children and no comparison across age groups. A parent sees their own child only.')) + '</p>' +
         '</div></section>';
 
       var scale = U.card(T('سلم التقييم', 'Rating scale'), '<div class="pt-stack" style="gap:6px">' +

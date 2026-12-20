@@ -6,7 +6,8 @@
 
   PT.screens.player = {
     render: async function (ctx) {
-      var id = ctx.param || 'p1';
+      var id = ctx.param;
+      if (!id) { var list = await PT.api.players({ page: 1, pageSize: 1 }); id = list.items[0].id; }
       var d = await PT.api.player(id);
       var p = d.player;
       var name = F.isAR() ? p.nameAR : p.nameEN;
