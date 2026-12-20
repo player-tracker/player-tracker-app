@@ -129,7 +129,10 @@
 
 .ptx-screen {
   min-height: 0;
-  padding: 0;
+  /* the content column keeps the same inline margin as the header. shell.css loads last, so this
+     is the rule that decides it - a padding set in a module bridge loses to it. */
+  padding-inline: 16px;
+  overflow-x: clip;
 }
 
 /* ------------------------------- login --------------------------------- */
