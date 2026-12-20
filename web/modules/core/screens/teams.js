@@ -102,8 +102,8 @@ export const teamsScreen = {
           } catch (err) {
             throw new Error(err.code === 'plan_limit_teams' ? t('teams.planLimit') : view.errorText(err));
           }
-          toast(t('common.saved'));
           controller.refresh();
+          toast(t('common.saved'));
         },
       });
     }
@@ -119,8 +119,8 @@ export const teamsScreen = {
       if (!ok) return;
       try {
         await ctx.api.teams.remove(team.id);
-        toast(t('common.deleted'));
         controller.refresh();
+        toast(t('common.deleted'));
       } catch (err) {
         view.showError(err);
       }

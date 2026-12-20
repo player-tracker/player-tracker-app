@@ -313,8 +313,8 @@ export const trainingsScreen = {
           } catch (err) {
             throw new Error(err.code === 'session_conflict' ? t('trainings.conflict') : view.errorText(err));
           }
-          toast(t('common.saved'));
           controller.refresh();
+          toast(t('common.saved'));
         },
       });
     }
@@ -330,8 +330,8 @@ export const trainingsScreen = {
       if (!ok) return;
       try {
         await ctx.api.trainings.remove(session.id);
-        toast(t('common.deleted'));
         controller.refresh();
+        toast(t('common.deleted'));
       } catch (err) {
         view.showError(err);
       }

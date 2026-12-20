@@ -79,8 +79,8 @@ export const courtsScreen = {
           } catch (err) {
             throw new Error(view.errorText(err));
           }
-          toast(t('common.saved'));
           controller.refresh();
+          toast(t('common.saved'));
         },
       });
     }
@@ -96,8 +96,8 @@ export const courtsScreen = {
       if (!ok) return;
       try {
         await ctx.api.courts.remove(court.id);
-        toast(t('common.deleted'));
         controller.refresh();
+        toast(t('common.deleted'));
       } catch (err) {
         view.showError(err);
       }

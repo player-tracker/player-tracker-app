@@ -188,28 +188,50 @@ export function notice({ text, kind = 'info', onClose }) {
  * Order of preference: the shell's toast host (so the product has one voice), then
  * inline next to the control that was pressed, then the module's floating host.
  */
-export function toast(text, kind = 'ok', { anchor = null } = {}) {
-  const shellHost = document.getElementById('pt-toasts') || document.getElementById('ptc-toasts') || window.PT?.toasts;
+export function toast(text, kind = 'ok', { anchor = null, ttl = 3800 } = {}) {
+  // The shell's own toast host, if it gave us one. `ptc-toasts` is this module's floating
+  // host, not the shell's, so it must not short-circuit the anchored path below.
+  const shellHost = document.getElementById('pt-toasts') || window.PT?.toasts || null;
   if (shellHost) {
     const node = h('div', { class: `pt-toast pt-toast--${kind === 'bad' ? 'bad' : 'ok'}`, attrs: { role: 'status' } }, h('span', { text }));
     shellHost.append(node);
-    setTimeout(() => node.remove(), 3800);
+    setTimeout(() => node.remove(), ttl);
     return;
   }
   if (anchor && anchor.parentNode) {
     const node = h('span', { class: `ptc-toast-inline ptc-toast-inline-${kind}`, text, attrs: { role: 'status' } });
     anchor.insertAdjacentElement('afterend', node);
-    setTimeout(() => node.remove(), 3800);
+    let done = false;
+    setTimeout(() => {
+      done = true;
+      node.remove();
+    }, ttl);
+    // A confirmation must outlive the refresh that follows a save. If the re-render takes
+    // the anchor with it, the message moves to the floating host instead of vanishing:
+    // a confirmation nobody sees is worse than none, because the coach presses save again.
+    const rescue = setInterval(() => {
+      if (done) {
+        clearInterval(rescue);
+        return;
+      }
+      if (node.isConnected) return;
+      clearInterval(rescue);
+      floatingHost().append(node);
+    }, 150);
     return;
   }
-  const host = document.getElementById('ptc-toasts') || (() => {
-    const el = h('div', { class: 'ptc-toasts', id: 'ptc-toasts' });
-    document.body.append(el);
-    return el;
-  })();
-  const node = h('div', { class: `ptc-toast ptc-toast-${kind}`, text, attrs: { role: 'status' } });
-  host.append(node);
-  setTimeout(() => node.remove(), 3800);
+  const node = h('div', { class: `pt-toast pt-toast-${kind}`, text, attrs: { role: 'status' } });
+  floatingHost().append(node);
+  setTimeout(() => node.remove(), ttl);
+}
+
+/** The floating toast host: on the body, so a screen re-render never wipes it. */
+function floatingHost() {
+  const existing = document.getElementById('ptc-toasts');
+  if (existing) return existing;
+  const el = h('div', { class: 'ptc-toasts', id: 'ptc-toasts' });
+  document.body.append(el);
+  return el;
 }
 
 /** Confirmation dialog. Resolves true when confirmed. */

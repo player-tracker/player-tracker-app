@@ -51,7 +51,7 @@ and routing; `createCoreRouter` exists so the module can be opened on its own.
 
 | Screen | Endpoints |
 |---|---|
-| dashboard | `GET /api/dashboard` only (final shape: teams, active_players, sessions_this_month, upcoming_sessions, attendance_pct, evaluation_avg, evaluated_players_this_month, pending_approvals, upcoming_matches, attendance_trend, money, invoices, overdue_invoices, subscription, role) |
+| dashboard | `GET /api/dashboard` only (final shape: teams, active_players, sessions_this_month, upcoming_sessions, attendance_pct, evaluation_avg, evaluated_players_this_month, pending_approvals, attendance_records, upcoming_matches, attendance_trend, money, invoices, overdue_invoices, subscription, role) |
 | teams | `GET/POST/PATCH/DELETE /api/teams` |
 | players | `GET/POST/PATCH/DELETE /api/players` |
 | courts | `GET/POST/PATCH/DELETE /api/courts` |
@@ -78,6 +78,10 @@ The client never sends `academy_id` and never writes `plan`/`status`/`created_at
   with the code.
 - **No invented data.** The dashboard is one call; a null measurement is shown as
   `—` with its reason, never as 0.
+- **A confirmation outlives the refresh that follows it.** Every save re-renders
+  its screen, so the order is: refresh, then confirm. An anchored toast that the
+  re-render detaches moves itself to the floating host rather than vanish, because
+  a confirmation nobody sees teaches the coach that save is unreliable.
 - **Deletes tell the truth.** The foreign keys are restrictive, so a team with
   players or sessions, or a player with history, cannot be deleted. The
   confirmation says the order, and the server's 409 is shown.
