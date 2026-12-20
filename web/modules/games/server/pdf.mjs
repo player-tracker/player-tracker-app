@@ -48,7 +48,11 @@ function runsOf(token) {
   let cur = '';
   let curAr = null;
   for (const ch of token) {
-    const isAr = AR_RE.test(ch);
+    // Digits and punctuation belong to the run they sit in: a colon or a
+    // bracket pulled into its own Latin run lands on the wrong side of an
+    // Arabic word. Only a Latin letter starts a Latin run.
+    const isLetter = /[A-Za-z]/.test(ch);
+    const isAr = isLetter ? false : AR_RE.test(ch) || curAr === true;
     if (curAr === null) { curAr = isAr; cur = ch; continue; }
     if (isAr === curAr) { cur += ch; continue; }
     out.push({ text: cur, font: curAr ? 'arabic' : 'latin' });
@@ -68,21 +72,31 @@ function itemsOf(text) {
   return items;
 }
 
+/** Width of one run. The Arabic face has no usable space glyph, so a space is
+ *  measured in the Latin face; without this the words of an Arabic line touch. */
+function itemWidth(doc, it, size) {
+  if (it.text === ' ') {
+    doc.font('latin').fontSize(size);
+    return Math.max(doc.widthOfString(' '), size * 0.32);
+  }
+  doc.font(it.font).fontSize(size);
+  return doc.widthOfString(it.text);
+}
+
 function measure(doc, items, size) {
   let total = 0;
-  for (const it of items) {
-    doc.font(it.font).fontSize(size);
-    total += doc.widthOfString(it.text);
-  }
+  for (const it of items) total += itemWidth(doc, it, size);
   return total;
 }
 
 function drawItems(doc, items, startX, y, size, { color = '#14213a', dir = 'rtl' } = {}) {
   let x = startX;
   for (const it of items) {
-    doc.font(it.font).fontSize(size).fillColor(color);
-    const w = doc.widthOfString(it.text);
-    doc.text(it.text, dir === 'rtl' ? x - w : x, y, { lineBreak: false });
+    const w = itemWidth(doc, it, size);
+    if (it.text !== ' ') {
+      doc.font(it.font).fontSize(size).fillColor(color);
+      doc.text(it.text, dir === 'rtl' ? x - w : x, y, { lineBreak: false });
+    }
     x += dir === 'rtl' ? -w : w;
   }
   return x;
@@ -107,6 +121,11 @@ function ltr(doc, text, left, y, size, opts = {}) {
 function ctr(doc, text, x, width, y, size, opts = {}) {
   const items = itemsOf(text);
   const w = measure(doc, items, size);
+  // An Arabic string centred in a cell still reads right to left; drawing it
+  // left to right would reverse its words.
+  if (AR_RE.test(String(text || ''))) {
+    return drawItems(doc, items, x + (width + w) / 2, y, size, { color: '#14213a', ...opts, dir: 'rtl' });
+  }
   return drawItems(doc, items, x + (width - w) / 2, y, size, { color: '#14213a', ...opts, dir: 'ltr' });
 }
 
@@ -120,7 +139,7 @@ function fmt(v, t) {
 function rateText(att, t) {
   if (!att || att.pct === null || att.pct === undefined) return t('msg.notAvailable');
   const hit = (att.present || 0) + (att.late || 0);
-  return `${att.pct}% (${hit} ${t('msg.ofRecords')} ${att.recorded})`;
+  return `${att.pct}% · ${hit} ${t('msg.ofRecords')} ${att.recorded}`;
 }
 
 function pickFont(list) {
@@ -192,11 +211,12 @@ class Layout {
     const w = (this.right - this.left) / items.length;
     items.forEach(([label, value], i) => {
       const x = this.right - (i + 1) * w;
-      d.rect(x + 2, this.y, w - 4, 34).fillAndStroke('#f6f8fc', LINE);
-      rtl(d, label, x + w - 8, this.y + 6, 8, { color: MUTED });
-      rtl(d, value, x + w - 8, this.y + 17, 12, { color: NAVY });
+      d.rect(x + 2, this.y, w - 4, 38).fillAndStroke('#f6f8fc', LINE);
+      rtl(d, label, x + w - 8, this.y + 5, 8, { color: MUTED });
+      // 11pt, not 12: an Arabic descender at 12pt touched the box floor
+      rtl(d, value, x + w - 8, this.y + 18, 11, { color: NAVY });
     });
-    this.y += 42;
+    this.y += 46;
   }
 
   /** One line that says how the attendance percentage is built. */
@@ -211,7 +231,7 @@ class Layout {
     this.ensure(30);
     this.doc.rect(this.right - 3, this.y + 2, 3, 11).fill('#f2711c');
     rtl(this.doc, title, this.right - 8, this.y, 11, { color: NAVY });
-    this.y += 17;
+    this.y += 22;
   }
 
   table(cols, rows, { empty = null, totals = null } = {}) {
@@ -311,7 +331,7 @@ function playerDoc(L, report) {
       `${t('label.heightDelta')} ${deltaText} ${t('unit.cm')}`);
   }
   if (measurements.length) {
-    rtl(L.doc, measurements.join('  |  '), L.right, L.y, 10, { color: NAVY });
+    rtl(L.doc, measurements.join('  ·  '), L.right, L.y, 10, { color: NAVY });
     L.space(16);
   }
   if (standard?.delta_cm != null) {
