@@ -152,3 +152,56 @@ Every row is the database row, so the names below are exact. Money is always pia
 2. Attendance screen: it expects one session with a player list, which matches `sessions` + `attendance`. Good, no change.
 3. The UI shows branches (`branchesAR/EN`) and courts; `courts` exists, branches do not. Either we add a `branches` table or the UI drops branches.
 4. Coaches screen reads `coaches` with a role and teams; in the database a coach is a `members` row plus `team_coaches` rows, so the API needs a `/api/coaches` endpoint (I will add it).
+
+## 10. Shapes the builders are waiting on (final unless someone objects)
+
+### GET /api/dashboard (final)
+```json
+{
+  "teams": 3,
+  "active_players": 41,
+  "sessions_this_month": 12,
+  "upcoming_sessions": [{"id": "...", "date": "2026-12-21", "start_at": "18:00:00", "title": "Skills"}],
+  "attendance_pct": 87.5,
+  "evaluation_avg": 3.42,
+  "invoices": 40,
+  "overdue_invoices": 6,
+  "role": "owner"
+}
+```
+`attendance_pct` and `evaluation_avg` are `null` when there is no denominator. `overdue_invoices` is `null` for roles that cannot see money (coach). Everything is computed by the server; the client must not recompute totals from lists.
+
+### GET /api/parent/children (builder 3)
+```json
+[{"id": "...", "name": "أحمد", "team": "U12", "position": "PG", "jersey": 7,
+  "attendance_pct": 91.7, "evaluation_avg": 3.8,
+  "invoices": [{"id": "...", "month": "2026-12", "amount_piasters": 35000, "paid_piasters": 20000, "balance_piasters": 15000}]}]
+```
+Only the caller's own children (RLS: `player_guardians`). No ranking, no comparison with other children.
+
+### GET /api/parent/invoices (builder 3)
+```json
+[{"id": "...", "player_id": "...", "player_name": "أحمد", "month": "2026-12",
+  "amount_piasters": 35000, "paid_piasters": 20000, "balance_piasters": 15000}]
+```
+
+### GET /api/reports/player/:id and /api/reports/team/:id (builder 2)
+```json
+{"subject": {"id": "...", "name": "..."},
+ "period": {"from": "2026-09-01", "to": "2026-12-20"},
+ "attendance": {"present": 18, "late": 3, "absent": 2, "excused": 1, "not_recorded": 0, "pct": 87.5},
+ "evaluations": [{"date": "2026-12-01", "shooting": 4, "dribbling": 3, "passing": 4, "defense": 3,
+                  "rebounding": null, "fitness": 4, "decision_making": null, "discipline": null,
+                  "behaviour": 5, "note": ""}],
+ "games": [{"date": "2026-12-05", "opponent": "فريق س", "our_score": 65, "their_score": 60,
+            "stats": {"minutes": 22, "fgm": 5, "fga": 9, "three_pm": 2, "three_pa": 4, "ftm": 3, "fta": 4,
+                      "off_reb": 2, "def_reb": 5, "assists": 4, "steals": 1, "blocks": 0, "turnovers": 2, "fouls": 3}}],
+ "derived": {"fg_pct": 55.6, "three_pct": 50.0, "ft_pct": 75.0, "pts": 15, "reb": 7}}
+```
+`fg_pct`, `three_pct`, `ft_pct` are `null` when the denominator is zero. A missing measurement is `null`, never 0.
+
+### Sessions of kind `match` (rule for builders 1 and 2)
+The `games` table owns the fixture and the result. A `sessions` row with `kind='match'` is a scheduling block only: it may hold the team, date, court and time, and it must never carry a score. The games builder reads fixtures from `games`; the core builder may show the block in the calendar. No result is ever written to `sessions`.
+
+### Coach attendance
+`coach_attendance` is an API resource: `{id, academy_id, coach_id, date, status}` with the same status values as player attendance. Owner writes; the coach reads their own.
