@@ -6,6 +6,9 @@
 const http = require('node:http');
 
 const PORT = Number(process.env.PORT || 8000);
+const STARTED_AT = new Date().toISOString();
+let COMMIT = process.env.PT_COMMIT || null;
+try { COMMIT = require('node:child_process').execSync('git rev-parse --short HEAD', { cwd: __dirname }).toString().trim(); } catch (e) { /* not a git checkout */ }
 const SUPA_URL = process.env.SUPA_URL || 'https://kukavjgvyysjcukxdiit.supabase.co';
 const SUPA_KEY = process.env.SUPA_KEY || 'sb_publishable_cRF9ZsrnCVN75rpfWcImaQ_oQP3KyfA';
 
@@ -390,7 +393,7 @@ const server = http.createServer(async (req, res) => {
       const handled = await featureRoutes(req, res, { url, parts, token, supa, send, fail, dbError, readBody, CORS });
       if (handled) return;
     }
-    if (url.pathname === '/api/health') return send(res, 200, { ok: true, service: 'player-tracker-api' });
+    if (url.pathname === '/api/health') return send(res, 200, { ok: true, service: 'player-tracker-api', commit: COMMIT, started_at: STARTED_AT });
     if (url.pathname === '/api/register' && req.method === 'POST') return register(req, res);
     if (url.pathname === '/api/login' && req.method === 'POST') return login(req, res);
     if (url.pathname === '/api/logout' && req.method === 'POST') return logout(req, res, token);
