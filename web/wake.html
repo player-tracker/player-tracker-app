@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Player Tracker — بنشغّل الخادم</title>
+    <style>
+      :root { color-scheme: light; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+        font: 16px/1.6 "Plex Arabic", system-ui, Tahoma, Arial, sans-serif;
+        background: #f4f7fb; color: #0e2a47; }
+      .card { background: #fff; border: 1px solid #dbe4ee; border-radius: 18px;
+        padding: 28px 24px; max-width: 380px; text-align: center;
+        box-shadow: 0 18px 48px rgba(4,16,29,.10); }
+      h1 { font-size: 20px; margin: 0 0 8px; }
+      p { margin: 0 0 6px; color: #4a6478; font-size: 14px; }
+      .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+        background: #f2711c; margin-inline-end: 8px; animation: pulse 1.2s infinite; }
+      @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+      a { color: #f2711c; }
+      .slow { display: none; margin-top: 10px; font-size: 13px; color: #4a6478; }
+    </style>
+  </head>
+  <body>
+    <!--
+      A wake page, meant to be hosted somewhere static (GitHub Pages is enough) in front of the free
+      tier. A free instance sleeps after 15 minutes idle and takes ~30-60s to answer the first
+      request; without this the coach sees a blank browser and decides the app is broken. This page
+      says what is happening, then forwards to the app the moment the API answers.
+      Set API below to the deployed origin, and DATA-APP to the app URL on the same origin.
+    -->
+    <div class="card">
+      <h1><span class="dot"></span>بنشغّل الخادم…</h1>
+      <p>الخادم كان نايم، وبنصحّيه دلوقتي. بياخد من ٣٠ لـ ٦٠ ثانية أول مرة.</p>
+      <p>الصفحة هتفتح لوحدها أول ما يرد.</p>
+      <p class="slow" id="slow">لو زادت عن دقيقة، <a href="#" id="retry">اضغط هنا للمحاولة تاني</a>.</p>
+    </div>
+    <script>
+      var API = '';           // e.g. 'https://player-tracker.onrender.com'
+      var APP = '/app.html';  // the app on the same origin as the API
+      var tries = 0;
+      function ping() {
+        tries += 1;
+        if (tries > 20) document.getElementById('slow').style.display = 'block';
+        fetch(API + '/api/health', { cache: 'no-store' })
+          .then(function (r) { if (r.ok) { location.replace(API + APP); } else { setTimeout(ping, 3000); } })
+          .catch(function () { setTimeout(ping, 3000); });
+      }
+      document.getElementById('retry').addEventListener('click', function (e) { e.preventDefault(); ping(); });
+      ping();
+    </script>
+  </body>
+</html>

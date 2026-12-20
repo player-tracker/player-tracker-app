@@ -1,0 +1,38 @@
+# Render blueprint for the free tier. Nothing here creates an account or charges anything: this file
+# only declares what the service needs so the deploy is one action instead of an afternoon.
+#
+# Free web service facts that matter to a coach:
+#   - it sleeps after 15 minutes with no traffic and the next request takes ~30-60s to wake;
+#   - 512 MB RAM, no persistent disk (this app keeps no files: the database is Supabase);
+#   - free instances are not covered by an SLA, acceptable for a first launch.
+# The first paid step is the $7/month Starter instance, which does not sleep. Nothing here needs it.
+services:
+  - type: web
+    name: player-tracker
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: npm install --omit=dev
+    startCommand: node api/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: PT_WEB_DIR
+        value: web
+      - key: SUPA_URL
+        value: https://kukavjgvyysjcukxdiit.supabase.co
+      - key: SUPA_KEY
+        sync: false
+      - key: PT_COMMIT
+        sync: false
+      - key: BILLING_PROVIDER
+        value: paymob
+      - key: BILLING_MODE
+        value: test
+      - key: BILLING_LIVE
+        value: "false"
+      - key: PT_WEB_ORIGIN
+        sync: false
+      - key: PT_MAX_BODY_BYTES
+        value: "1048576"
