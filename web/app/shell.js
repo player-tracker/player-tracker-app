@@ -48,6 +48,8 @@ const S = {
     saved: 'تم حفظ المباراة.',
     noMatches: 'مفيش مباريات مسجلة لسه.',
     pickTeam: 'اختر فريق',
+    upcoming: 'قادمة',
+    cancelled: 'ملغاة',
     required: 'اختار الفريق والمنافس والتاريخ.',
     bootFail: 'تعذر تحميل البيانات. جرّب تحديث الصفحة.',
   },
@@ -72,6 +74,8 @@ const S = {
     saved: 'Match saved.',
     noMatches: 'No matches recorded yet.',
     pickTeam: 'Pick a team',
+    upcoming: 'Upcoming',
+    cancelled: 'Cancelled',
     required: 'Team, opponent and date are required.',
     bootFail: 'Could not load your data. Try reloading the page.',
   },
@@ -237,7 +241,9 @@ function mountMatches(host) {
         el('td', { text: team ? team.name : '-' }),
         el('td', { text: g.opponent }),
         el('td', { class: 'pt-num', text: `${g.our_score} - ${g.their_score}` }),
-        el('td', { text: g.status }),
+        // never print the raw enum: a coach reads a word, not "final". A played match shows its
+        // score and no status at all - whether it has been played is a fact about its time.
+        el('td', { text: g.status === 'cancelled' ? t('cancelled') : g.status === 'scheduled' ? t('upcoming') : '' }),
       );
     });
     listBox.replaceChildren(
