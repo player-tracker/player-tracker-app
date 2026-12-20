@@ -57,6 +57,71 @@ Same shape for every resource: `GET /api/<resource>` (optional PostgREST-style q
 | `POST /api/sync/batch` | P5 | Foundation |
 | `GET /api/admin/backup`, `POST /api/admin/restore` | P5 | Foundation |
 
+## P2 shapes owned by the core module (Builder 1)
+
+Documented here before the code that calls them, per rule 2. The client in
+`web/modules/core` is written against exactly these shapes.
+
+### `GET /api/dashboard`
+
+One call for the home screen. The academy comes from the caller's membership, never
+from the request.
+
+```json
+{
+  "date": "2026-12-20",
+  "counts": { "teams": 3, "players_active": 11, "players_total": 12, "courts": 2 },
+  "sessions_today": [
+    {
+      "id": "uuid",
+      "team_id": "uuid",
+      "team_name": "فريق البراعم",
+      "court_id": "uuid",
+      "court_name": "ملعب الصالة",
+      "start_at": "17:00:00",
+      "end_at": "18:30:00",
+      "title": "تدريب مهارات",
+      "kind": "training",
+      "attendance": { "total": 4, "recorded": 2, "unrecorded": 2, "present": 2, "absent": 0, "late": 0, "excused": 0 }
+    }
+  ],
+  "attendance_today": { "total": 4, "recorded": 2, "unrecorded": 2, "present": 2, "absent": 0, "late": 0, "excused": 0 },
+  "recent_evaluations": [
+    { "id": "uuid", "player_id": "uuid", "player_name": "أحمد سامي", "date": "2026-12-15", "behaviour": 4, "average": 2.7 }
+  ]
+}
+```
+
+Rules: `total` is the active roster of the session's team; `recorded` counts
+attendance rows only; `unrecorded = total - recorded` and is **not** part of
+`absent`. `average` is the mean of the scored criteria (not behaviour). `plan` may
+be added as `{code, max_teams, max_active_players, max_users}`.
+
+### `POST /api/attendance/bulk`
+
+Upsert one session's attendance in a single call.
+
+```json
+{ "session_id": "uuid", "records": [ { "player_id": "uuid", "status": "present", "note": "" } ] }
+```
+
+- `status` is one of `present`, `absent`, `late`, `excused`.
+- Upsert on the existing `unique (session_id, player_id)`: an existing row is
+  updated, a missing one inserted. A player left out of `records` keeps whatever
+  they had (a missing row means "not recorded", never "absent").
+- `200 { "saved": 2 }`. `400 invalid_request` for an unknown status or a record
+  outside the caller's academy; `403 forbidden` when RLS refuses; `404 not_found`
+  when the session is not visible to the caller.
+
+### `session_parts`
+
+`session_parts` is a normal generic resource next to the others:
+`GET /api/session_parts` (filter `session_id=eq.<uuid>`, `order=position.asc`),
+`POST /api/session_parts` `{session_id, name, minutes, position}`,
+`PATCH|DELETE /api/session_parts/:id`.
+It is already readable nested: `GET /api/trainings?select=*,session_parts(*)`.
+Server work needed: add `session_parts: 'session_parts'` to the `TABLES` map.
+
 ## Rules for builders
 
 1. Do not change the response shape of an existing endpoint. Add fields, never rename.
