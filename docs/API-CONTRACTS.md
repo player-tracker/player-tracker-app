@@ -171,6 +171,16 @@ that count (present, absent, late, excused). A screen that prints a percentage p
 `launch_price_piasters` is `null`: a zero price and no price are different facts, and the client must not
 print a price at all for `plan: "free"`. `money` is `null` for a coach (no money visibility) and `overdue_invoices` is `null` for a coach too. `billed_piasters` is invoices issued in the current month, `collected_piasters` is payments received in the current month, `outstanding_piasters` is the sum of every open balance. `attendance_trend` is the last 8 Monday-based weeks, oldest first. `upcoming_matches.court` is `null` until a court is attached to the fixture. Everything is computed by the server; the client must not recompute totals from lists.
 
+`upcoming_matches.rows` contains only fixtures still ahead: `date >= today` **and** `status = 'scheduled'`.
+A cancelled fixture and a match that already carries a result are both excluded, so "upcoming" and
+"منتهية" can never appear on the same card.
+
+A match has one state a coach cares about and it is not a field: it is upcoming until it is played, and
+cancelled if it was called off. `status = 'final'` on `games` means "this row carries a result", not
+"this match is finished as a fact" - the clock decides that. Any list of what is coming shows `قادمة` for
+every row in it, because every row is upcoming by construction; the core builder should drop a
+finished/final label from that card rather than relabel it.
+
 `pending_approvals` counts players with `active = false`. The schema has no separate "pending" status yet; if the product needs pending/inactive/active as three states, that is a schema change and a decision, not a client-side label.
 
 ### invoice_balances: exact shape

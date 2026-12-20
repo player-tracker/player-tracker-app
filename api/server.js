@@ -344,7 +344,10 @@ async function dashboard(req, res, token) {
     q(`/rest/v1/invoices?select=id,amount_piasters,month&academy_id=eq.${aid}`),
     q(`/rest/v1/payments?select=amount_piasters,date&academy_id=eq.${aid}`),
     q(`/rest/v1/invoice_balances?select=balance_piasters&academy_id=eq.${aid}`),
-    q(`/rest/v1/games?select=id,team_id,date,opponent,status&academy_id=eq.${aid}&date=gte.${today}&order=date.asc&limit=5`),
+    // "upcoming" means upcoming: a cancelled fixture is not, and a match that already carries a
+    // result is not either. Before this filter a finished match sat under "مباريات قادمة" with a
+    // "منتهية" pill beside it - a contradiction a coach reads as a broken dashboard.
+    q(`/rest/v1/games?select=id,team_id,date,opponent,status&academy_id=eq.${aid}&date=gte.${today}&status=eq.scheduled&order=date.asc&limit=5`),
     q(`/rest/v1/sessions?select=id,date&academy_id=eq.${aid}&date=gte.${new Date(Date.now() - 56 * 864e5).toISOString().slice(0, 10)}`),
   ]);
 
