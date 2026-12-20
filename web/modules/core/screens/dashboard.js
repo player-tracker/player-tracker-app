@@ -2,7 +2,7 @@
 // Every number comes from the server; a missing measurement is shown as "—" with a
 // reason, never as 0. Nothing here recomputes totals from lists.
 
-import { h, card, emptyState, button, statCard, fmtDate, fmtTime, pill, egp } from '../ui.js';
+import { h, card, emptyState, button, statCard, fmtDate, fmtTime, pill, moneyKpi, trendBars } from '../ui.js';
 import { createView } from '../view.js';
 import { loadDashboard } from '../models/dashboard.js';
 
@@ -65,7 +65,7 @@ export const dashboardScreen = {
         statCard({
           label: t('dashboard.statEvaluation'),
           value: data.evaluation_avg === null ? '—' : num(`${data.evaluation_avg}/5`),
-          hint: data.evaluation_avg === null ? t('dashboard.noRecords') : t('dashboard.evaluated', { n: data.evaluated_players_this_month ?? 0 }),
+          hint: `${data.evaluated_players_this_month}/${data.active_players} ${t('dashboard.evaluated')}`,
           tone: 'navy',
         }),
         data.pending_approvals
@@ -87,11 +87,15 @@ export const dashboardScreen = {
           : card(
               h('h2', { class: 'ptc-h2', text: t('dashboard.money') }),
               h(
-                'dl',
-                { class: 'ptc-money' },
-                h('div', null, h('dt', { text: t('dashboard.billed') }), h('dd', null, num(egp(data.money.billed_piasters, view.locale)))),
-                h('div', null, h('dt', { text: t('dashboard.collected') }), h('dd', null, num(egp(data.money.collected_piasters, view.locale)))),
-                h('div', null, h('dt', { text: t('dashboard.outstanding') }), h('dd', null, num(egp(data.money.outstanding_piasters, view.locale)))),
+                'div',
+                { class: 'ptc-stats ptc-stats-3' },
+                statCard({ label: t('dashboard.billed'), value: moneyKpi(data.money.billed_piasters, view.locale), tone: 'navy' }),
+                statCard({ label: t('dashboard.collected'), value: moneyKpi(data.money.collected_piasters, view.locale), tone: 'ok' }),
+                statCard({
+                  label: t('dashboard.outstanding'),
+                  value: moneyKpi(data.money.outstanding_piasters, view.locale),
+                  tone: data.money.outstanding_piasters > 0 ? 'warn' : 'muted',
+                }),
               ),
             );
 
@@ -161,17 +165,13 @@ export const dashboardScreen = {
           : h('p', { class: 'ptc-muted', text: t('dashboard.noMatches') });
 
       const trend = (data.attendance_trend || []).length
-        ? h(
-            'div',
-            { class: 'ptc-trend', attrs: { role: 'img', 'aria-label': t('dashboard.trend') } },
-            data.attendance_trend.map((week) =>
-              h(
-                'div',
-                { class: 'ptc-trend-col', title: `${fmtDate(week.week, view.locale)}: ${week.pct === null ? t('dashboard.noRecords') : `${week.pct}%`}` },
-                h('div', { class: 'ptc-trend-bar' }, h('span', { style: { height: `${week.pct === null ? 0 : Math.max(4, week.pct)}%` } })),
-                h('span', { class: 'ptc-trend-label', text: week.pct === null ? '—' : `${Math.round(week.pct)}%` }),
-              ),
-            ),
+        ? trendBars(
+            data.attendance_trend.map((week) => ({
+              week: week.week,
+              pct: week.pct,
+              label: fmtDate(week.week, view.locale, { day: 'numeric', month: 'numeric' }),
+            })),
+            { aria: t('dashboard.trend'), locale: view.locale },
           )
         : null;
 

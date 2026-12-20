@@ -1317,3 +1317,65 @@ body {
   color: var(--ptc-muted);
   font-variant-numeric: tabular-nums;
 }
+
+/* trend bars: a week with no records is a dashed gap, not a zero bar */
+.pt-trend {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 6px;
+  align-items: end;
+  height: 132px;
+}
+.pt-trend__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+}
+.pt-trend__val {
+  font-size: 10px;
+  color: var(--ptc-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pt-trend__bar {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  border-radius: 6px;
+  background: var(--ptc-surface-2);
+  overflow: hidden;
+}
+.pt-trend__bar i {
+  display: block;
+  width: 100%;
+  background: var(--ptc-orange);
+  border-radius: 6px 6px 0 0;
+}
+.pt-trend__col.is-missing .pt-trend__bar {
+  background: transparent;
+  border: 1px dashed var(--ptc-line-strong);
+}
+.pt-trend__lbl {
+  font-size: 10px;
+  color: var(--ptc-muted);
+  white-space: nowrap;
+}
+.ptc-money-kpi {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+.ptc-money-unit {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ptc-muted);
+}
+.ptc-stats-3 {
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+}
