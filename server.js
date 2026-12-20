@@ -71,6 +71,50 @@ function bearer(req) {
   return h.startsWith('Bearer ') ? h.slice(7) : null;
 }
 
+// ---------- module mount hook ----------
+// Every file in ./routes that exports register(api) is loaded at startup. A builder adds a route
+// by creating routes/<name>.js, never by editing this file.
+const routes = [];
+function addRoute(method, pattern, handler) {
+  const keys = [];
+  const re = new RegExp('^' + pattern.replace(/:[A-Za-z0-9_]+/g, (m) => { keys.push(m.slice(1)); return '([^/]+)'; }) + '/?$');
+  routes.push({ method, re, keys, handler });
+}
+const api = {
+  get: (p, h) => addRoute('GET', p, h),
+  post: (p, h) => addRoute('POST', p, h),
+  patch: (p, h) => addRoute('PATCH', p, h),
+  put: (p, h) => addRoute('PUT', p, h),
+  delete: (p, h) => addRoute('DELETE', p, h),
+  send, fail, supa, readBody, academyOf, bearer, TABLES,
+};
+function loadRoutes() {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const dir = path.join(__dirname, 'routes');
+  if (!fs.existsSync(dir)) return;
+  for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.js'))) {
+    try {
+      const mod = require(path.join(dir, f));
+      const register = typeof mod === 'function' ? mod : mod.register;
+      if (typeof register === 'function') { register(api); console.log('mounted routes/' + f); }
+    } catch (e) { console.error('route load failed', f, e.message); }
+  }
+}
+
+async function matchRoute(req, res, method, pathname, token) {
+  for (const r of routes) {
+    if (r.method !== method) continue;
+    const m = r.re.exec(pathname);
+    if (!m) continue;
+    const params = {};
+    r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
+    await r.handler({ req, res, params, token, url: new URL(req.url, 'http://x'), api });
+    return true;
+  }
+  return false;
+}
+
 // ---------- auth ----------
 async function register(req, res) {
   const b = await readBody(req);
@@ -197,6 +241,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (!token) return fail(res, 401, 'unauthorized', 'sign in required');
 
+    if (await matchRoute(req, res, req.method, url.pathname, token)) return;
+
     if (parts[0] === 'api' && parts[1]) {
       const resource = parts[1];
       if (parts.length === 2) return listOrCreate(req, res, token, resource, url);
@@ -208,4 +254,4 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => console.log(`player-tracker-api listening on ${PORT}`));
+server.listen(PORT, () => { loadRoutes(); console.log(`player-tracker-api listening on ${PORT}`); });

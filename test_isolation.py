@@ -106,7 +106,12 @@ rec("Free plan blocks a second team", st >= 400 and "plan_limit_teams" in json.d
 st, body = rest("academies", tokA, "PATCH", {"plan": "pro"}, query=f"?id=eq.{aidA}", prefer="return=representation")
 rec("owner cannot self-upgrade the plan", (st == 403) or (st == 200 and body == []), (st, body))
 
-st, admin = req("POST", "/auth/v1/token?grant_type=password", body={"email": "admin@pt-test.local", "password": "TestPassw0rd!2026"})
+ADMIN_EMAIL = os.environ.get("PT_ADMIN_EMAIL")
+ADMIN_PASSWORD = os.environ.get("PT_ADMIN_PASSWORD")
+if not (ADMIN_EMAIL and ADMIN_PASSWORD):
+    print("SKIP platform-admin checks: set PT_ADMIN_EMAIL and PT_ADMIN_PASSWORD (credentials are never stored in this repository)")
+    sys.exit(0)
+st, admin = req("POST", "/auth/v1/token?grant_type=password", body={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
 assert st == 200, (st, admin)
 tokAdmin = admin["access_token"]
 st, body = req("POST", "/rest/v1/rpc/admin_set_plan", token=tokAdmin, body={"p_academy": aidA, "p_plan": "pro"})

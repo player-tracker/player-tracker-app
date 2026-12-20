@@ -1,0 +1,6 @@
+{
+ "currency":"EGP","minor_unit":"piasters",
+ "free":{"monthly_piasters":0,"teams":1,"active_players":25,"users":1,"features":["teams","players","attendance","evaluations","trainings","matches","reports"]},
+ "pro":{"monthly_piasters":39900,"launch_offer_piasters":27900,"advertised_discount_percent":30,"offer_duration_months":12,"offer_first_academies":100,"teams":null,"active_players":null,"users":null,"features":["teams","players","attendance","evaluations","trainings","matches","reports","courts","match_stats","invoices","payments","multi_user","cloud_sync","parent_portal","automated_backup"]},
+ "notes":"279 EGP is rounded from 279.30. First 100 academies and 12 months are proposed launch rules, not implemented billing. Null means no business limit; technical quotas still apply."
+}
