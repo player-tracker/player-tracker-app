@@ -20,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUPA_URL = os.environ.get("SUPA_URL", "https://kukavjgvyysjcukxdiit.supabase.co")
 SUPA_KEY = os.environ.get("SUPA_KEY", "sb_publishable_cRF9ZsrnCVN75rpfWcImaQ_oQP3KyfA")
 PASSWORD = "TestPassw0rd!2026"
-ADMIN_EMAIL = "admin@pt-test.local"
+PLATFORM_ADMIN_EMAIL = "platform-admin@pt-test.local"  # password is in the vault, not here
 
 results = []
 
@@ -69,7 +69,7 @@ class Api:
 
     def start(self):
         self.proc = subprocess.Popen(
-            ["node", "server.js"], cwd=ROOT, env=self.env,
+            ["node", "api/server.js"], cwd=ROOT, env=self.env,
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
         for _ in range(60):
@@ -186,9 +186,10 @@ def register_academy(api, tag, name, trial=True):
     if st != 200:
         raise SystemExit(f"user lookup failed: {st} {user}")
     if trial:
-        st, res = rpc("start_trial", {}, token=token)
-        if st not in (200, 204):
-            raise SystemExit(f"start_trial failed: {st} {res}")
+        # the product's own self-service trial, not a direct function call
+        st, res = api.call("POST", "/api/trial", token=token)
+        if st not in (200, 201, 204):
+            raise SystemExit(f"POST /api/trial failed: {st} {res}")
     return {"email": email, "token": token, "uid": user["id"], "aid": body["academy_id"]}
 
 

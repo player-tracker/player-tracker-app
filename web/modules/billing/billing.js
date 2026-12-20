@@ -101,12 +101,19 @@ export function mount(el, ctx) {
     const monthInput = h(doc, 'input', { name: 'month', placeholder: 'YYYY-MM' });
     const amountInput = h(doc, 'input', { name: 'amount', placeholder: tr.amountEgp, inputmode: 'decimal' });
     const err = h(doc, 'p', { class: 'pt-error' });
+    // the paragraph exists only while there is something to say, so an empty
+    // red band never paints on a clean page
+    const setErr = (msg) => {
+      err.textContent = msg || '';
+      if (msg && !err.parentNode) form.appendChild(err);
+      if (!msg && err.parentNode) err.parentNode.removeChild(err);
+    };
 
     async function submit(event) {
       if (event) event.preventDefault();
       const piasters = egpToPiasters(amountInput.value);
-      if (piasters === null) { err.textContent = tr.errors.invalid_request; return; }
-      if (!/^\d{4}-\d{2}$/.test(monthInput.value.trim())) { err.textContent = tr.errors.invalid_request; return; }
+      if (piasters === null) { setErr(tr.errors.invalid_request); return; }
+      if (!/^\d{4}-\d{2}$/.test(monthInput.value.trim())) { setErr(tr.errors.invalid_request); return; }
       const r = await call(ctx, '/api/invoices', {
         method: 'POST',
         body: {
@@ -115,18 +122,18 @@ export function mount(el, ctx) {
           amount_piasters: piasters,
         },
       });
-      if (!r.ok) { err.textContent = errorText(r.code); return; }
-      err.textContent = '';
+      if (!r.ok) { setErr(errorText(r.code)); return; }
+      setErr('');
       playerInput.value = ''; amountInput.value = ''; monthInput.value = '';
       await refresh();
     }
 
-    return h(doc, 'form', { class: 'pt-form', onsubmit: submit }, [
+    const form = h(doc, 'form', { class: 'pt-form', onsubmit: submit }, [
       h(doc, 'h3', { text: tr.newInvoice }),
       playerInput, monthInput, amountInput,
       h(doc, 'button', { type: 'submit', text: tr.save }),
-      err,
     ]);
+    return form;
   }
 
   function paymentForm() {
@@ -140,11 +147,18 @@ export function mount(el, ctx) {
     ]);
     const refInput = h(doc, 'input', { name: 'reference', placeholder: tr.reference });
     const err = h(doc, 'p', { class: 'pt-error' });
+    // the paragraph exists only while there is something to say, so an empty
+    // red band never paints on a clean page
+    const setErr = (msg) => {
+      err.textContent = msg || '';
+      if (msg && !err.parentNode) form.appendChild(err);
+      if (!msg && err.parentNode) err.parentNode.removeChild(err);
+    };
 
     async function submit(event) {
       if (event) event.preventDefault();
       const piasters = egpToPiasters(amountInput.value);
-      if (piasters === null || piasters <= 0) { err.textContent = tr.errors.invalid_request; return; }
+      if (piasters === null || piasters <= 0) { setErr(tr.errors.invalid_request); return; }
       const r = await call(ctx, '/api/payments', {
         method: 'POST',
         body: {
@@ -155,18 +169,18 @@ export function mount(el, ctx) {
           reference: refInput.value.trim(),
         },
       });
-      if (!r.ok) { err.textContent = errorText(r.code); return; }
-      err.textContent = '';
+      if (!r.ok) { setErr(errorText(r.code)); return; }
+      setErr('');
       invoiceInput.value = ''; amountInput.value = ''; refInput.value = '';
       await refresh();
     }
 
-    return h(doc, 'form', { class: 'pt-form', onsubmit: submit }, [
+    const form = h(doc, 'form', { class: 'pt-form', onsubmit: submit }, [
       h(doc, 'h3', { text: tr.recordPayment }),
       invoiceInput, amountInput, dateInput, methodSelect, refInput,
       h(doc, 'button', { type: 'submit', text: tr.save }),
-      err,
     ]);
+    return form;
   }
 
   function draw() {
@@ -191,7 +205,9 @@ export function mount(el, ctx) {
         h(doc, 'th', { text: '' }),
       ]);
       const body = h(doc, 'tbody', {}, state.rows.map(invoiceRow));
-      root.appendChild(h(doc, 'table', { class: 'pt-table' }, [h(doc, 'thead', {}, [head]), body]));
+      root.appendChild(h(doc, 'div', { class: 'pt-table-wrap' }, [
+        h(doc, 'table', { class: 'pt-table' }, [h(doc, 'thead', {}, [head]), body]),
+      ]));
       root.appendChild(h(doc, 'p', { class: 'pt-total', text: `${tr.balance}: ${formatPiasters(totalBalance(), tr.egp)}` }));
     }
 

@@ -44,7 +44,7 @@ export function mount(el, ctx) {
     draw();
     const r = await call(ctx, `/api/parent/children/${encodeURIComponent(id)}`);
     state.busy = false;
-    if (!r.ok) {
+    if (!r.ok || !r.data || !r.data.child) {
       state.error = tr.noData;
       state.detail = null;
     } else {
@@ -64,7 +64,10 @@ export function mount(el, ctx) {
       draw();
       return;
     }
-    state.children = (kids.data && kids.data.children) || [];
+    // the published envelope is {children, count}; a bare list still renders so
+    // a shape surprise during the transition costs nothing
+    const raw = kids.data;
+    state.children = Array.isArray(raw) ? raw : ((raw && raw.children) || []);
     if (!state.children.length) {
       state.busy = false;
       draw();
@@ -76,7 +79,9 @@ export function mount(el, ctx) {
       call(ctx, '/api/parent/payments'),
     ]);
     state.invoices = inv.ok && inv.data ? inv.data : null;
-    state.payments = pay.ok && pay.data ? (pay.data.payments || []) : null;
+    state.payments = pay.ok && pay.data
+      ? (Array.isArray(pay.data) ? pay.data : (pay.data.payments || []))
+      : null;
     state.busy = false;
     await loadChild(state.children[0].id);
   }
@@ -85,7 +90,9 @@ export function mount(el, ctx) {
     if (!rows.length) return h(doc, 'p', { class: 'pt-muted', text: emptyText || tr.noData });
     const head = h(doc, 'tr', {}, headers.map((x) => h(doc, 'th', { text: x })));
     const body = h(doc, 'tbody', {}, rows);
-    return h(doc, 'table', { class: 'pt-table' }, [h(doc, 'thead', {}, [head]), body]);
+    return h(doc, 'div', { class: 'pt-table-wrap' }, [
+      h(doc, 'table', { class: 'pt-table' }, [h(doc, 'thead', {}, [head]), body]),
+    ]);
   }
 
   function childPicker() {
@@ -192,7 +199,8 @@ export function mount(el, ctx) {
     const cards = [];
 
     if (inv) {
-      const rows = (inv.invoices || []).map((i) => h(doc, 'tr', {}, [
+      const invRows = Array.isArray(inv) ? inv : (inv.invoices || []);
+      const rows = invRows.map((i) => h(doc, 'tr', {}, [
         h(doc, 'td', { text: i.month || '' }),
         h(doc, 'td', { text: i.player_name || '' }),
         h(doc, 'td', { text: formatPiasters(i.amount_piasters, tr.egp) }),
@@ -224,6 +232,17 @@ export function mount(el, ctx) {
     return cards;
   }
 
+  // a missing or unexpected key degrades one card, never the screen: a parent
+  // staring at a blank portal calls the coach
+  function safe(build, fallback) {
+    try {
+      const out = build();
+      return out === undefined ? fallback : out;
+    } catch (e) {
+      return h(doc, 'div', { class: 'pt-card' }, [h(doc, 'p', { class: 'pt-muted', text: tr.noData })]);
+    }
+  }
+
   function draw() {
     root.textContent = '';
     root.appendChild(h(doc, 'h2', { text: tr.title }));
@@ -244,13 +263,19 @@ export function mount(el, ctx) {
     if (picker) root.appendChild(picker);
 
     if (state.detail) {
-      root.appendChild(header(state.detail));
-      root.appendChild(attendanceSection(state.detail));
-      root.appendChild(evaluationsSection(state.detail));
-      root.appendChild(trainingSection(state.detail));
-      root.appendChild(matchesSection(state.detail));
+      for (const build of [
+        () => header(state.detail),
+        () => attendanceSection(state.detail),
+        () => evaluationsSection(state.detail),
+        () => trainingSection(state.detail),
+        () => matchesSection(state.detail),
+      ]) {
+        const node = safe(build);
+        if (node) root.appendChild(node);
+      }
     }
-    for (const card of moneySection()) root.appendChild(card);
+    const money = safe(() => moneySection(), []);
+    for (const card of (Array.isArray(money) ? money : [money])) if (card) root.appendChild(card);
   }
 
   draw();

@@ -62,8 +62,11 @@ def main():
         game = create(owner_a["token"], "games",
                       {"academy_id": aid_a, "team_id": team["id"], "date": "2026-12-19",
                        "opponent": "Zamalek Juniors", "our_score": 61, "their_score": 55, "status": "final"})
-        # the box score is a pro-plan table on this project (the database answers
-        # pro_required), and the development academy is on the free plan
+        # the box score is a pro-plan table; the trial from POST /api/trial covers it
+        create(owner_a["token"], "game_stats",
+               {"academy_id": aid_a, "game_id": game["id"], "player_id": child["id"], "minutes": 24, "fgm": 5, "fga": 9})
+        create(owner_a["token"], "game_stats",
+               {"academy_id": aid_a, "game_id": game["id"], "player_id": teammate["id"], "minutes": 12, "fgm": 1, "fga": 4})
 
         inv_child = create(owner_a["token"], "invoices",
                            {"academy_id": aid_a, "player_id": child["id"], "month": "2026-12", "amount_piasters": 30000})
@@ -88,9 +91,11 @@ def main():
         pt = parent1["token"]
 
         # ---------------- the children list ----------------
-        st, kids = api.call("GET", "/api/parent/children", token=pt)
+        st, body = api.call("GET", "/api/parent/children", token=pt)
+        kids = (body or {}).get("children", []) if isinstance(body, dict) else body
         rec("a parent lists exactly one child: their own",
-            st == 200 and isinstance(kids, list) and [k["name"] for k in kids] == ["Child One"], (st, kids))
+            st == 200 and isinstance(body, dict) and body.get("count") == 1
+            and [k["name"] for k in kids] == ["Child One"], (st, body))
         if schema_ready:
             rec("the child carries their team", kids and kids[0].get("team") and kids[0]["team"]["name"] == "U12 A", kids and kids[0].get("team"))
         else:
@@ -120,8 +125,9 @@ def main():
             rec("matches show the team's games",
                 len(matches) == 1 and matches[0]["opponent"] == "Zamalek Juniors"
                 and matches[0]["our_score"] == 61 and matches[0]["their_score"] == 55, matches)
-            pending("the child's own box score line inside a match",
-                    "game_stats is pro-only on this project and the development academy is on the free plan")
+            rec("a match carries only this child's own box score line",
+                matches and matches[0]["my_stats"] and matches[0]["my_stats"]["minutes"] == 24
+                and matches[0]["my_stats"]["fgm"] == 5, matches and matches[0].get("my_stats"))
         else:
             pending("training and matches in the portal", "0006 is not applied yet: a parent cannot read sessions or games")
 
@@ -156,10 +162,11 @@ def main():
             and totals.get("balance_piasters") == 20000
             and all(isinstance(v, int) for v in totals.values()), totals)
 
-        st, pays = api.call("GET", "/api/parent/payments", token=pt)
+        st, body = api.call("GET", "/api/parent/payments", token=pt)
+        pays = (body or {}).get("payments", []) if isinstance(body, dict) else body
         rec("the family sees only its own payment",
-            st == 200 and isinstance(pays, list) and len(pays) == 1
-            and pays[0]["invoice_id"] == inv_child["id"], (st, pays))
+            st == 200 and isinstance(body, dict) and body.get("count") == 1
+            and pays[0]["invoice_id"] == inv_child["id"], (st, body))
 
         # ---------------- the generic resources stay closed too ----------------
         st, players = api.call("GET", "/api/players?select=id,name", token=pt)
@@ -174,9 +181,9 @@ def main():
         rec("the evaluations resource returns only this child's rows",
             st == 200 and len(evs) == 1 and evs[0]["note"] == "child eval", (st, evs))
 
-        st, stats = api.call("GET", "/api/match_stats?select=player_id", token=pt)
-        rec("the box score resource returns nothing for a parent",
-            st == 200 and stats == [], (st, stats))
+        st, stats = api.call("GET", "/api/match_stats?select=player_id,minutes", token=pt)
+        rec("the box score resource returns only this child's line",
+            st == 200 and len(stats) == 1 and stats[0]["player_id"] == child["id"], (st, stats))
 
         st, invs = api.call("GET", "/api/invoices?select=player_id", token=pt)
         rec("the invoices resource returns only this family's invoice",
@@ -201,9 +208,10 @@ def main():
         rec("a parent cannot record a payment", st in (401, 403), (st, body))
 
         # ---------------- the other family sees its own world only ----------------
-        st, kids2 = api.call("GET", "/api/parent/children", token=parent2["token"])
+        st, body = api.call("GET", "/api/parent/children", token=parent2["token"])
+        kids2 = (body or {}).get("children", []) if isinstance(body, dict) else body
         rec("the second parent sees exactly their own child",
-            st == 200 and [k["name"] for k in kids2] == ["Child B"], (st, kids2))
+            st == 200 and [k["name"] for k in kids2] == ["Child B"], (st, body))
         st, inv2 = api.call("GET", "/api/parent/invoices", token=parent2["token"])
         rows2 = inv2.get("invoices", []) if isinstance(inv2, dict) else []
         rec("the second parent's invoices are theirs alone",
