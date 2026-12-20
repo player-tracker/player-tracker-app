@@ -109,15 +109,20 @@ rec("owner cannot self-upgrade the plan", (st == 403) or (st == 200 and body == 
 ADMIN_EMAIL = os.environ.get("PT_ADMIN_EMAIL")
 ADMIN_PASSWORD = os.environ.get("PT_ADMIN_PASSWORD")
 if not (ADMIN_EMAIL and ADMIN_PASSWORD):
-    print("SKIP platform-admin checks: set PT_ADMIN_EMAIL and PT_ADMIN_PASSWORD (credentials are never stored in this repository)")
-    sys.exit(0)
-st, admin = req("POST", "/auth/v1/token?grant_type=password", body={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
-assert st == 200, (st, admin)
-tokAdmin = admin["access_token"]
-st, body = req("POST", "/rest/v1/rpc/admin_set_plan", token=tokAdmin, body={"p_academy": aidA, "p_plan": "pro"})
-rec("platform admin upgrades A to pro", st in (200, 204), (st, body))
-st, body = req("POST", "/rest/v1/rpc/admin_set_plan", token=tokA, body={"p_academy": aidA, "p_plan": "pro"})
-rec("owner cannot call admin_set_plan", st >= 400, (st, body))
+    # no admin credentials in this environment: use the product's own one-time Pro trial instead
+    st, body = req("POST", "/rest/v1/rpc/start_trial", token=tokA, body={})
+    rec("owner starts the one-time Pro trial", st in (200, 204), (st, body))
+    st, body = req("POST", "/rest/v1/rpc/start_trial", token=tokA, body={})
+    rec("trial cannot be started twice", st >= 400 and "trial_already_used" in json.dumps(body), (st, body))
+    tokAdmin = None
+else:
+    st, admin = req("POST", "/auth/v1/token?grant_type=password", body={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+    assert st == 200, (st, admin)
+    tokAdmin = admin["access_token"]
+    st, body = req("POST", "/rest/v1/rpc/admin_set_plan", token=tokAdmin, body={"p_academy": aidA, "p_plan": "pro"})
+    rec("platform admin upgrades A to pro", st in (200, 204), (st, body))
+    st, body = req("POST", "/rest/v1/rpc/admin_set_plan", token=tokA, body={"p_academy": aidA, "p_plan": "pro"})
+    rec("owner cannot call admin_set_plan", st >= 400, (st, body))
 
 st, m = rest("members", tokA, "POST", {"academy_id": aidA, "user_id": uidC, "role": "coach", "display_name": "Coach C"}, prefer="return=representation")
 rec("A adds coach C", st in (200, 201), (st, m))

@@ -16,6 +16,7 @@ const TABLES = {
   courts: 'courts',
   trainings: 'sessions',
   attendance: 'attendance',
+  session_parts: 'session_parts',
   evaluations: 'evaluations',
   matches: 'games',
   match_stats: 'game_stats',
@@ -223,6 +224,73 @@ async function item(req, res, token, resource, id, url) {
   fail(res, 405, 'method_not_allowed', req.method);
 }
 
+// ---------- built-in composite endpoints ----------
+async function dashboard(req, res, token) {
+  const aid = await academyOf(token);
+  if (!aid) return fail(res, 403, 'forbidden', 'no academy membership');
+  const month = new Date().toISOString().slice(0, 7);
+  const today = new Date().toISOString().slice(0, 10);
+  const q = async (path) => { const r = await supa(path, { token }); return r.status < 400 ? r.data : []; };
+  const [teams, players, sessions, upcoming, att, evals, invoices, balances] = await Promise.all([
+    q(`/rest/v1/teams?select=id&academy_id=eq.${aid}`),
+    q(`/rest/v1/players?select=id&academy_id=eq.${aid}&active=eq.true`),
+    q(`/rest/v1/sessions?select=id&academy_id=eq.${aid}&date=gte.${month}-01`),
+    q(`/rest/v1/sessions?select=id,date,start_at,title&academy_id=eq.${aid}&date=gte.${today}&order=date.asc&limit=10`),
+    q(`/rest/v1/attendance?select=status&academy_id=eq.${aid}`),
+    q(`/rest/v1/evaluations?select=shooting,dribbling,passing,defense,fitness&academy_id=eq.${aid}`),
+    q(`/rest/v1/invoices?select=id&academy_id=eq.${aid}`),
+    q(`/rest/v1/invoice_balances?select=balance_piasters&academy_id=eq.${aid}`),
+  ]);
+  const present = att.filter((a) => a.status === 'present' || a.status === 'late').length;
+  const total = att.filter((a) => ['present', 'absent', 'late', 'excused'].includes(a.status)).length;
+  const scores = [];
+  for (const e of evals) for (const k of ['shooting', 'dribbling', 'passing', 'defense', 'fitness']) if (e[k] != null) scores.push(e[k]);
+  const overdue = (balances || []).filter((b) => (b.balance_piasters || 0) > 0).length;
+  const me = await supa('/rest/v1/members?select=role&limit=1', { token });
+  const role = me.status < 400 && me.data.length ? me.data[0].role : null;
+  send(res, 200, {
+    teams: teams.length,
+    active_players: players.length,
+    sessions_this_month: sessions.length,
+    upcoming_sessions: upcoming,
+    attendance_pct: total ? Math.round((1000 * present) / total) / 10 : null,
+    evaluation_avg: scores.length ? Math.round((100 * scores.reduce((a, b) => a + b, 0)) / scores.length) / 100 : null,
+    invoices: invoices.length,
+    overdue_invoices: role === 'owner' || role === 'accountant' ? overdue : null,
+    role,
+  });
+}
+
+async function attendanceBulk(req, res, token) {
+  const b = await readBody(req);
+  if (!b || !b.session_id || !Array.isArray(b.records)) return fail(res, 400, 'invalid_request', 'session_id and records[] are required');
+  const aid = await academyOf(token);
+  if (!aid) return fail(res, 403, 'forbidden', 'no academy membership');
+  const rows = b.records.map((r) => ({ academy_id: aid, session_id: b.session_id, player_id: r.player_id, status: r.status, note: r.note || '' }));
+  const r = await supa('/rest/v1/attendance?on_conflict=session_id,player_id', {
+    method: 'POST', token, body: rows,
+    headers: { Prefer: 'return=representation,resolution=merge-duplicates' },
+  });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 200, { saved: r.data.length, records: r.data });
+}
+
+async function invite(req, res, token) {
+  const b = await readBody(req);
+  if (!b || !b.email || !b.role) return fail(res, 400, 'invalid_request', 'email and role are required');
+  const r = await supa('/rest/v1/rpc/create_invite', { method: 'POST', token, body: { p_email: b.email, p_role: b.role, p_team_ids: b.team_ids || [] } });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 201, { invite_id: r.data.invite_id, token: r.data.token, expires_in_days: r.data.expires_in_days, accept_path: '/invite?token=' + r.data.token });
+}
+
+async function inviteAccept(req, res, token) {
+  const b = await readBody(req);
+  if (!b || !b.token) return fail(res, 400, 'invalid_request', 'token is required');
+  const r = await supa('/rest/v1/rpc/accept_invite', { method: 'POST', token, body: { p_token: b.token } });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 200, r.data);
+}
+
 // ---------- router ----------
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
@@ -241,6 +309,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (!token) return fail(res, 401, 'unauthorized', 'sign in required');
 
+    if (url.pathname === '/api/dashboard' && req.method === 'GET') return dashboard(req, res, token);
+    if (url.pathname === '/api/attendance/bulk' && req.method === 'POST') return attendanceBulk(req, res, token);
+    if (url.pathname === '/api/invite' && req.method === 'POST') return invite(req, res, token);
+    if (url.pathname === '/api/invite/accept' && req.method === 'POST') return inviteAccept(req, res, token);
     if (await matchRoute(req, res, req.method, url.pathname, token)) return;
 
     if (parts[0] === 'api' && parts[1]) {
