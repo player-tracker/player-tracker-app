@@ -139,15 +139,15 @@ function clientIp(req) {
 
 function memCheck(key) {
   const row = memThrottle.get(key);
-  if (!row) return { allowed: true, retry_after: 0 };
+  if (!row) return { allowed: true, retry_after: 0, failures: 0 };
   if (row.lockedUntil && row.lockedUntil > Date.now()) {
-    return { allowed: false, retry_after: Math.max(1, Math.ceil((row.lockedUntil - Date.now()) / 1000)) };
+    return { allowed: false, retry_after: Math.max(1, Math.ceil((row.lockedUntil - Date.now()) / 1000)), failures: row.failures };
   }
-  return { allowed: true, retry_after: 0 };
+  return { allowed: true, retry_after: 0, failures: row.failures };
 }
 
 function memRecord(key, ok) {
-  if (ok) { memThrottle.delete(key); return { allowed: true, retry_after: 0 }; }
+  if (ok) { memThrottle.delete(key); return { allowed: true, retry_after: 0, failures: 0 }; }
   const now = Date.now();
   const row = memThrottle.get(key) || { failures: 0, windowStart: now, longFailures: 0, longStart: now, lockedUntil: 0 };
   if (now - row.windowStart > SHORT_WINDOW_MS) { row.failures = 0; row.windowStart = now; }
@@ -182,15 +182,25 @@ function authKeys(req, email) {
   return ['ip:' + clientIp(req), 'id:' + String(email || '').trim().toLowerCase()];
 }
 
+// An address that keeps failing is refused. An account that keeps failing is only slowed down: a
+// stranger who knows a coach's email must not be able to lock that coach out of their own app, and a
+// correct password always works. The delay grows with the failures in the window.
+function accountDelayMs(failures) {
+  if (failures < SHORT_LIMIT) return 0;
+  return Math.min(4000, 1000 + (failures - SHORT_LIMIT + 1) * 500);
+}
+
 async function throttleGate(req, res, email) {
-  for (const key of authKeys(req, email)) {
-    const gate = await throttleCheck(key);
-    if (!gate.allowed) {
-      fail(res, 429, 'rate_limited', 'too many failed attempts; try again later',
-        { retry_after_seconds: gate.retry_after }, { 'retry-after': String(gate.retry_after) });
-      return false;
-    }
+  const [ipKey, idKey] = authKeys(req, email);
+  const ip = await throttleCheck(ipKey);
+  if (!ip.allowed) {
+    fail(res, 429, 'rate_limited', 'too many failed attempts from this address; try again later',
+      { retry_after_seconds: ip.retry_after }, { 'retry-after': String(ip.retry_after) });
+    return false;
   }
+  const account = await throttleCheck(idKey);
+  const delay = accountDelayMs(account.failures || 0);
+  if (delay) await new Promise((done) => setTimeout(done, delay));
   return true;
 }
 

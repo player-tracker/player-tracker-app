@@ -27,12 +27,12 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_row public.auth_throttle; v_retry integer;
 begin
   select * into v_row from public.auth_throttle where key = p_key;
-  if v_row.key is null then return jsonb_build_object('allowed', true, 'retry_after', 0); end if;
+  if v_row.key is null then return jsonb_build_object('allowed', true, 'retry_after', 0, 'failures', 0); end if;
   if v_row.locked_until is not null and v_row.locked_until > now() then
     v_retry := greatest(1, ceil(extract(epoch from (v_row.locked_until - now())))::int);
-    return jsonb_build_object('allowed', false, 'retry_after', v_retry);
+    return jsonb_build_object('allowed', false, 'retry_after', v_retry, 'failures', v_row.failures);
   end if;
-  return jsonb_build_object('allowed', true, 'retry_after', 0);
+  return jsonb_build_object('allowed', true, 'retry_after', 0, 'failures', v_row.failures);
 end $$;
 
 create or replace function public.auth_record(p_key text, p_ok boolean)
