@@ -17,7 +17,9 @@ module.exports = async function parentRoutes(req, res, ctx) {
   if (parts.length === 3 && parts[2] === 'children') {
     const r = await q.children(supa, token);
     if (r.error) return dbError(res, r.error);
-    return send(res, 200, r.data);
+    // one envelope for every /api/parent/* route: an object with named keys, never a bare array,
+    // so a shape surprise cannot take the whole screen down (see API-CONTRACTS.md).
+    return send(res, 200, { children: r.data, count: r.data.length });
   }
 
   // /api/parent/children/:id
@@ -40,7 +42,7 @@ module.exports = async function parentRoutes(req, res, ctx) {
   if (parts.length === 3 && parts[2] === 'payments') {
     const r = await q.payments(supa, token);
     if (r.error) return dbError(res, r.error);
-    return send(res, 200, r.data);
+    return send(res, 200, { payments: r.data, count: r.data.length });
   }
 
   fail(res, 404, 'not_found', 'unknown route');

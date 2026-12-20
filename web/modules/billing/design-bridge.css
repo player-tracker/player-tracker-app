@@ -1,0 +1,273 @@
+/* ==========================================================================
+   Billing module — design bridge
+   The module ships no stylesheet of its own: it writes `pt-` classes and expects
+   the host to style them. Half of those classes exist in the design system
+   (.pt-table, .pt-card, .pt-chip, .pt-error), the rest do not (.pt-billing,
+   .pt-subtitle, .pt-notice, .pt-total, .pt-form), so on its own the screen reads
+   as an unstyled form under a bare table.
+
+   This file defines the missing half in the design system's own vocabulary and
+   scopes the result under .pt-billing. No markup, no JS.
+
+     <link rel="stylesheet" href="./billing-design-bridge.css" />
+   ========================================================================== */
+
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-arabic-400.woff2") format("woff2");font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-arabic-600.woff2") format("woff2");font-weight:600;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-arabic-700.woff2") format("woff2");font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-latin-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-latin-600.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-latin-700.woff2") format("woff2");font-weight:700;font-display:swap}
+
+.pt-billing {
+  --bg: #f5f7fa;
+  --card: #ffffff;
+  --ink: #06182d;
+  --ink-2: #153854;
+  --muted: #5b6b7f;
+  --line: #dde5ee;
+  --line-strong: #cbd8e4;
+  --brand: #ff7900;
+  --brand-tint: #fff4ea;
+  --ok: #0b7a55;
+  --ok-bg: #dcfaee;
+  --bad: #b42318;
+  --bad-bg: #fee4e2;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(4, 16, 29, 0.06), 0 6px 20px rgba(4, 16, 29, 0.07);
+
+  font-family: "Plex Arabic", "IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: var(--radius);
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pt-billing {
+    --bg: #06182d;
+    --card: #0b2542;
+    --ink: #f5f7fa;
+    --ink-2: #dde5ee;
+    --muted: #9fb2c6;
+    --line: #24425e;
+    --line-strong: #2f5273;
+    --brand-tint: #33220f;
+    --ok: #34d399;
+    --ok-bg: #0d2c22;
+    --bad: #f87171;
+    --bad-bg: #33161a;
+    --shadow: none;
+  }
+}
+[data-theme="dark"] .pt-billing {
+  --bg: #06182d;
+  --card: #0b2542;
+  --ink: #f5f7fa;
+  --ink-2: #dde5ee;
+  --muted: #9fb2c6;
+  --line: #24425e;
+  --line-strong: #2f5273;
+  --brand-tint: #33220f;
+  --ok: #34d399;
+  --ok-bg: #0d2c22;
+  --bad: #f87171;
+  --bad-bg: #33161a;
+  --shadow: none;
+}
+
+/* ---- heading block ------------------------------------------------------- */
+.pt-billing > h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+.pt-billing .pt-subtitle {
+  margin: -10px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+  max-width: 62ch;
+}
+
+/* ---- feedback ------------------------------------------------------------ */
+.pt-billing .pt-error,
+.pt-billing .pt-notice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  font-size: 0.88rem;
+  font-weight: 500;
+  border-inline-start: 3px solid transparent;
+}
+.pt-billing .pt-error {
+  color: var(--bad);
+  background: var(--bad-bg);
+  border-inline-start-color: var(--bad);
+}
+.pt-billing .pt-notice {
+  color: var(--ink-2);
+  background: var(--brand-tint);
+  border-inline-start-color: var(--brand);
+}
+/* the module keeps an empty <p class="pt-error"> as a placeholder; it must not
+   paint an empty red band before there is an error to show */
+.pt-billing .pt-error:empty,
+.pt-billing .pt-notice:empty { display: none; }
+
+/* ---- the invoices table -------------------------------------------------- */
+.pt-billing .pt-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.pt-billing .pt-table th {
+  text-align: start;
+  padding: 10px 12px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.pt-billing .pt-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+.pt-billing .pt-table tbody tr:last-child td { border-bottom: 0; }
+.pt-billing .pt-table tbody tr:hover td { background: color-mix(in srgb, var(--brand) 6%, transparent); }
+.pt-billing .pt-table td:first-child { font-variant-numeric: tabular-nums; }
+.pt-billing .pt-table td:nth-child(2),
+.pt-billing .pt-table td:nth-child(3),
+.pt-billing .pt-table td:nth-child(4) { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* the pay button lives in the last cell; give it button metrics */
+.pt-billing .pt-table td:last-child button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--brand);
+  border-radius: 9px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pt-billing .pt-table td:last-child button:hover { filter: brightness(0.96); }
+
+/* ---- totals -------------------------------------------------------------- */
+.pt-billing .pt-total {
+  margin: 0;
+  align-self: flex-start;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--brand);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow);
+}
+
+/* ---- the two forms ------------------------------------------------------- */
+.pt-billing .pt-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: end;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.pt-billing .pt-form h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.pt-billing .pt-form input,
+.pt-billing .pt-form select {
+  min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;              /* stops iOS zooming into the field */
+}
+.pt-billing .pt-form input::placeholder { color: var(--muted); opacity: 0.85; }
+.pt-billing .pt-form input:focus-visible,
+.pt-billing .pt-form select:focus-visible,
+.pt-billing .pt-form button:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.pt-billing .pt-form button[type="submit"] {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--brand);
+  border-radius: 10px;
+  background: var(--brand);
+  color: #fff;
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  justify-self: start;
+}
+.pt-billing .pt-form button[type="submit"]:hover { filter: brightness(0.96); }
+.pt-billing .pt-form .pt-error { grid-column: 1 / -1; }
+
+/* ---- phone: the six-column table becomes a stack ------------------------- */
+@media (max-width: 640px) {
+  .pt-billing { padding: 14px; gap: 14px; }
+  /* the table has no wrapper of its own, so it scrolls inside itself */
+  .pt-billing .pt-table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+    -webkit-overflow-scrolling: touch;
+    background-image: linear-gradient(to left, rgba(4, 16, 29, 0.12), rgba(4, 16, 29, 0) 24px);
+    background-repeat: no-repeat;
+    background-position: left center;
+    background-size: 24px 100%;
+    background-attachment: local;
+  }
+  [dir="rtl"] .pt-billing .pt-table {
+    background-image: linear-gradient(to right, rgba(4, 16, 29, 0.12), rgba(4, 16, 29, 0) 24px);
+    background-position: right center;
+  }
+  .pt-billing .pt-table { font-size: 0.85rem; }
+  .pt-billing .pt-table th,
+  .pt-billing .pt-table td { padding: 9px 8px; }
+  .pt-billing .pt-form { padding: 14px; }
+}
+
+/* ---- desktop ------------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .pt-billing { padding: 24px; max-width: 1120px; margin: 0 auto; }
+  .pt-billing > h2 { font-size: 1.6rem; }
+  .pt-billing .pt-form { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+}

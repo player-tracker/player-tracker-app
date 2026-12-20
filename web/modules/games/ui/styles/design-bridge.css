@@ -1,0 +1,324 @@
+/* ==========================================================================
+   Games and reports module — design bridge
+   Maps web/modules/games/ui/styles/games.css onto the shared design system
+   (tokens.css) without touching markup or JS.
+
+   Link it after the module stylesheet:
+
+     <link rel="stylesheet" href="./ui/styles/games.css" />
+     <link rel="stylesheet" href="./ui/styles/games-design-bridge.css" />
+
+   The module scopes everything under .pt-games, so every rule here does too.
+   ========================================================================== */
+
+/* ---- 1. the real typeface (files already in web/assets/fonts) ------------ */
+@font-face{font-family:"Plex Arabic";src:url("../../../../assets/fonts/plex-arabic-400.woff2") format("woff2");font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../../../assets/fonts/plex-arabic-500.woff2") format("woff2");font-weight:500;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../../../assets/fonts/plex-arabic-600.woff2") format("woff2");font-weight:600;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../../../assets/fonts/plex-arabic-700.woff2") format("woff2");font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../../../assets/fonts/plex-latin-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../../../../assets/fonts/plex-latin-500.woff2") format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../../../../assets/fonts/plex-latin-600.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../../../../assets/fonts/plex-latin-700.woff2") format("woff2");font-weight:700;font-display:swap}
+
+/* ---- 2. tokens ----------------------------------------------------------- */
+.pt-games {
+  --navy: #06182d;              /* was #0f2540 */
+  --navy-2: #0b2542;            /* was #17355c */
+  --orange: #ff7900;            /* was #f2711c */
+  --orange-2: #d96600;
+  --ink: #06182d;               /* was #14213a */
+  --muted: #5b6b7f;             /* was #6b7897 */
+  --line: #dde5ee;              /* was #d6dded */
+  --bg: #f5f7fa;                /* was #f4f6fb */
+  --card: #ffffff;
+  --ok: #0b7a55;
+  --ok-bg: #dcfaee;
+  --err: #b42318;
+  --err-bg: #fee4e2;
+  --warn: #8a5b00;
+  --warn-bg: #fdf1d4;
+  --surface-2: #eaf0f7;
+  --shadow: 0 1px 2px rgba(4, 16, 29, 0.06), 0 6px 20px rgba(4, 16, 29, 0.07);
+
+  font-family: "Plex Arabic", "IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/* dark: the shell drives it with [data-theme]; the OS preference still works */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pt-games {
+    --navy: #04101d;
+    --navy-2: #0b2542;
+    --ink: #f5f7fa;
+    --muted: #9fb2c6;
+    --line: #24425e;
+    --bg: #06182d;
+    --card: #0b2542;
+    --ok: #34d399;
+    --ok-bg: #0d2c22;
+    --err: #f87171;
+    --err-bg: #33161a;
+    --warn: #fbbf24;
+    --warn-bg: #33260f;
+    --surface-2: #153854;
+    --shadow: none;
+  }
+}
+[data-theme="dark"] .pt-games,
+.pt-games[data-theme="dark"] {
+  --navy: #04101d;
+  --navy-2: #0b2542;
+  --ink: #f5f7fa;
+  --muted: #9fb2c6;
+  --line: #24425e;
+  --bg: #06182d;
+  --card: #0b2542;
+  --ok: #34d399;
+  --ok-bg: #0d2c22;
+  --err: #f87171;
+  --err-bg: #33161a;
+  --warn: #fbbf24;
+  --warn-bg: #33260f;
+  --surface-2: #153854;
+  --shadow: none;
+}
+
+/* ---- 3. shell: nav and page frame ---------------------------------------- */
+.pt-games .games-nav {
+  background: var(--navy);
+  border-bottom: 3px solid var(--orange);
+  padding: 10px 20px;
+  gap: 14px;
+}
+.pt-games .games-brand { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+.pt-games .games-tabs a { font-size: 14px; font-weight: 500; padding: 8px 16px; border-radius: 10px; }
+.pt-games .games-tabs a.active { font-weight: 600; background: var(--orange); }
+
+.pt-games .games-view { padding: 20px; max-width: 1120px; }
+
+/* ---- 4. panels and headings --------------------------------------------- */
+.pt-games .panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: var(--shadow);
+}
+.pt-games .panel-head { gap: 12px; margin-bottom: 12px; }
+.pt-games .panel-head h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+.pt-games h2 {
+  font-size: 1.05rem;
+  font-weight: 600;
+  color: var(--ink);
+  border-inline-start: 3px solid var(--orange);
+  padding-inline-start: 10px;
+  margin: 22px 0 10px;
+}
+.pt-games h3 { font-size: 0.8rem; font-weight: 600; color: var(--muted); margin: 16px 0 8px; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pt-games .panel-head h1,
+  :root:not([data-theme="light"]) .pt-games h2,
+  :root:not([data-theme="light"]) .pt-games .m-value { color: #f5f7fa; }
+}
+[data-theme="dark"] .pt-games .panel-head h1,
+[data-theme="dark"] .pt-games h2,
+[data-theme="dark"] .pt-games .m-value { color: #f5f7fa; }
+.pt-games .muted { color: var(--muted); }
+
+/* ---- 5. buttons ---------------------------------------------------------- */
+.pt-games .btn {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  border-color: var(--line);
+  gap: 8px;
+}
+.pt-games .btn:hover { border-color: var(--navy); }
+.pt-games .btn.primary { background: var(--orange); border-color: var(--orange); font-weight: 600; }
+.pt-games .btn.primary:hover { background: var(--orange-2); }
+.pt-games .btn.small { min-height: 36px; padding: 0 12px; font-size: 13px; border-radius: 9px; }
+.pt-games .btn.danger { color: var(--err); border-color: var(--err); }
+.pt-games .btn:focus-visible,
+.pt-games .tab:focus-visible,
+.pt-games .games-tabs a:focus-visible,
+.pt-games select:focus-visible,
+.pt-games input:focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; }
+
+/* ---- 6. fields ----------------------------------------------------------- */
+.pt-games .filters { gap: 14px; margin: 14px 0; }
+.pt-games .filters label { font-size: 12px; font-weight: 500; gap: 4px; }
+.pt-games select,
+.pt-games input:not([type="checkbox"]):not([type="radio"]):not([type="number"]) {
+  min-height: 44px;
+  border-radius: 10px;
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--ink);
+  font-size: 16px;              /* keeps iOS from zooming on focus */
+  padding: 0 12px;
+  min-width: 150px;
+}
+.pt-games .filters label { flex: 0 1 150px; }
+.pt-games .filters select { width: 100%; }
+.pt-games .form-grid { gap: 14px; }
+.pt-games .form-grid label { font-size: 12px; font-weight: 500; }
+.pt-games .form-actions { gap: 10px; }
+
+/* ---- 7. tables: the data face of this module ---------------------------- */
+.pt-games .table-wrap { border-radius: 12px; border-color: var(--line); }
+.pt-games table.grid { font-size: 13px; }
+.pt-games table.grid th,
+.pt-games table.grid td { padding: 9px 10px; border-bottom-color: var(--line); }
+.pt-games table.grid thead th {
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.pt-games table.grid tbody tr:hover td { background: color-mix(in srgb, var(--orange) 7%, transparent); }
+.pt-games table.grid tfoot td {
+  border-top: 2px solid var(--navy);
+  background: var(--surface-2);
+  font-weight: 700;
+}
+.pt-games table.grid td bdi { white-space: nowrap; }   /* timestamps and scores never break mid-number */
+.pt-games table.grid td.num, .pt-games table.grid th.num { font-variant-numeric: tabular-nums; }
+.pt-games table.grid td.na { font-style: normal; font-size: 11.5px; }
+
+/* phone: the tables in this module carry more columns than a 360px screen has
+   room for, so they scroll sideways inside their wrapper (the box score needs it
+   regardless). The wrapper gets a fade at the inline edge so it is obvious there
+   is more to the side, and the row buttons tighten up so the scroll is short. */
+@media (max-width: 640px) {
+  .pt-games .table-wrap {
+    background-image: linear-gradient(to left, rgba(4, 16, 29, 0.10), rgba(4, 16, 29, 0) 24px);
+    background-repeat: no-repeat;
+    background-position: left center;
+    background-size: 24px 100%;
+    background-attachment: local;
+  }
+  [dir="rtl"] .pt-games .table-wrap {
+    background-image: linear-gradient(to right, rgba(4, 16, 29, 0.10), rgba(4, 16, 29, 0) 24px);
+    background-position: right center;
+  }
+  .pt-games table.grid { font-size: 12px; }
+  .pt-games table.grid th, .pt-games table.grid td { padding: 8px 6px; }
+  .pt-games .row-actions { flex-wrap: wrap; gap: 3px; }
+  .pt-games .row-actions .btn.small { min-height: 30px; padding: 0 7px; font-size: 11px; border-radius: 7px; }
+}
+
+/* box score: nineteen columns of numbers, so it scrolls sideways on a phone.
+   Only the cell metrics are touched; nothing is pinned and nothing is hidden. */
+.pt-games table.boxscore { font-size: 12px; }
+.pt-games table.boxscore td, .pt-games table.boxscore th { padding: 6px; }
+.pt-games table.boxscore input[type="number"] {
+  width: 38px;
+  min-width: 38px;
+  height: 32px;
+  padding: 0 2px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.pt-games table.boxscore input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--orange); }
+.pt-games .legend { font-size: 11.5px; line-height: 1.55; color: var(--muted); gap: 3px 12px; }
+
+/* ---- 8. tags and metrics ------------------------------------------------- */
+.pt-games .tag { padding: 3px 10px; font-size: 12px; font-weight: 600; }
+.pt-games .tag.status-scheduled { background: #e8efff; color: #1d4ed8; }
+.pt-games .tag.status-final { background: var(--ok-bg); color: var(--ok); }
+.pt-games .tag.status-cancelled { background: #f1e9fb; color: #6b3fa0; }
+.pt-games .tag.result-D { background: var(--surface-2); color: var(--muted); }
+[data-theme="dark"] .pt-games .tag.status-scheduled { background: #16213f; color: #7aa2ff; }
+[data-theme="dark"] .pt-games .tag.status-cancelled { background: #2a1f3d; color: #c9a7f0; }
+
+.pt-games .metrics { gap: 12px; margin: 12px 0 18px; }
+.pt-games .metric {
+  min-width: 118px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--orange);
+  background: var(--card);
+}
+.pt-games .m-label { font-size: 12px; font-weight: 500; margin-bottom: 2px; }
+.pt-games .m-value { font-size: 1.5rem; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pt-games .m-value.na { font-size: 13px; font-weight: 400; font-style: normal; }
+
+/* ---- 9. identity blocks, score check, messages --------------------------- */
+.pt-games .identity,
+.pt-games .match-head { font-size: 13.5px; padding: 12px 14px; border-radius: 12px; gap: 18px; }
+.pt-games .match-head { margin-bottom: 12px; }
+.pt-games .score-check { border-radius: 12px; padding: 12px 14px; margin: 12px 0; font-weight: 500; }
+.pt-games .missing { border-radius: 12px; padding: 12px 14px; border-style: dashed; }
+.pt-games .missing h3 { margin: 0 0 6px; color: var(--warn); font-size: 13px; }
+.pt-games .msg-ok, .pt-games .msg-err { border-radius: 12px; padding: 10px 14px; font-weight: 500; }
+.pt-games .msg code { font-size: 12px; opacity: 0.85; }
+
+/* ---- 10. report tabs ----------------------------------------------------- */
+.pt-games .tabs { gap: 8px; }
+.pt-games .tab {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border-color: var(--line);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.pt-games .tab.active { background: var(--navy); border-color: var(--navy); font-weight: 600; }
+
+/* ---- 11. desktop --------------------------------------------------------- */
+@media (min-width: 1024px) {
+  .pt-games .games-view { padding: 24px; }
+  .pt-games .panel { padding: 24px; }
+  .pt-games .panel-head h1 { font-size: 1.6rem; }
+  .pt-games table.grid { font-size: 13.5px; }
+  .pt-games .metrics { gap: 14px; }
+  .pt-games .metric { min-width: 140px; }
+  .pt-games .m-value { font-size: 1.7rem; }
+  .pt-games .games-nav { padding-inline: max(24px, calc((100% - 1120px) / 2)); }
+}
+
+/* ---- 12. standalone demo page (index.html) ------------------------------- */
+body.pt-demo { background: #f5f7fa; }
+[data-theme="dark"] body.pt-demo { background: #06182d; }
+.pt-demo .demo-login {
+  font-family: "Plex Arabic", system-ui, "Segoe UI", Tahoma, sans-serif;
+  border-radius: 16px;
+  border-color: #dde5ee;
+  padding: 24px;
+}
+.pt-demo .demo-login h1 { color: #06182d; font-size: 1.3rem; }
+.pt-demo .demo-login input { min-height: 44px; border-radius: 10px; font-size: 16px; }
+.pt-demo .demo-login button { min-height: 44px; border-radius: 10px; background: #ff7900; font-weight: 600; }
+.pt-demo .demo-note { color: #5b6b7f; font-size: 12.5px; }
+
+/* ---- 13. print stays as the module wrote it, in brand ink ---------------- */
+@media print {
+  .pt-games { background: #fff; color: #06182d; }
+  .pt-games .panel { box-shadow: none; }
+  .pt-games table.grid thead th { background: #eaf0f7; color: #06182d; }
+  .pt-games .tag { border: 1px solid #dde5ee; }
+}
+
+/* ---- 14. optional: trim two columns on phones ---------------------------- */
+/* Off by default, because it hides information the screens carry. Switch it on
+   if the shell would rather see the row buttons without scrolling: on a 360px
+   phone the seven-column matches table is 329px wide inside a 276px wrapper, and
+   the two columns below are the ones a coach can live without (the team is
+   redundant under the team filter, and the status is carried by the buttons,
+   since Finalize only appears on a scheduled match).
+
+@media (max-width: 640px) {
+  .pt-games table.grid:has(td .row-actions) th:nth-child(2),
+  .pt-games table.grid:has(td .row-actions) td:nth-child(2),
+  .pt-games table.grid:has(td .row-actions) th:nth-child(6),
+  .pt-games table.grid:has(td .row-actions) td:nth-child(6) { display: none; }
+}
+*/

@@ -64,7 +64,7 @@ export function mount(el, ctx) {
       draw();
       return;
     }
-    state.children = kids.data || [];
+    state.children = (kids.data && kids.data.children) || [];
     if (!state.children.length) {
       state.busy = false;
       draw();
@@ -75,8 +75,8 @@ export function mount(el, ctx) {
       call(ctx, '/api/parent/invoices'),
       call(ctx, '/api/parent/payments'),
     ]);
-    state.invoices = inv.ok ? inv.data : null;
-    state.payments = pay.ok ? pay.data : null;
+    state.invoices = inv.ok && inv.data ? inv.data : null;
+    state.payments = pay.ok && pay.data ? (pay.data.payments || []) : null;
     state.busy = false;
     await loadChild(state.children[0].id);
   }

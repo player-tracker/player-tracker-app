@@ -190,6 +190,25 @@ Only the caller's own children (RLS: `player_guardians`). No ranking, no compari
   "amount_piasters": 35000, "paid_piasters": 20000, "balance_piasters": 15000}]
 ```
 
+### The parent portal: one envelope for every /api/parent/* route
+
+The four routes used to answer in three different shapes (a bare list, an object, an object with a
+`totals` key), and a read-only portal that dies on a shape surprise is worse than no portal: a
+parent sees a broken screen and calls the coach. Every `/api/parent/*` route now answers with an
+object whose lists are named keys. No bare arrays.
+
+```
+GET /api/parent/children          -> { children: [ {id, name, birth_date, position, jersey, active, team} ], count }
+GET /api/parent/children/:id      -> { child, summary, attendance, evaluations, trainings, matches }
+GET /api/parent/invoices          -> { invoices: [...], totals: { invoiced_piasters, paid_piasters, balance_piasters } }
+GET /api/parent/payments          -> { payments: [...], count }
+```
+
+Rules: a list is always a named key, never the body itself. A child that is not this guardian's is
+`404 not_found`, the same answer as a child that does not exist. Any method other than GET is
+`405 method_not_allowed`. The client reads `data.children || []` and `data.payments || []`, so a
+missing key is an empty list, never a crash.
+
 ### GET /api/reports/player/:id and /api/reports/team/:id (builder 2)
 ```json
 {"subject": {"id": "...", "name": "..."},

@@ -1,0 +1,212 @@
+/* ==========================================================================
+   Parent portal — design bridge
+   Like billing, this module ships no stylesheet: it writes `pt-` classes and
+   expects the host to style them. .pt-card, .pt-chip, .pt-table and .pt-muted
+   exist in the design system; .pt-parent, .pt-child-picker, .pt-subtitle and
+   .pt-summary do not, and the read-only portal needs a layout of its own.
+
+     <link rel="stylesheet" href="./parent-design-bridge.css" />
+   ========================================================================== */
+
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-arabic-400.woff2") format("woff2");font-weight:400;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-arabic-600.woff2") format("woff2");font-weight:600;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-arabic-700.woff2") format("woff2");font-weight:700;font-display:swap;unicode-range:U+0600-06FF,U+0750-077F,U+0870-0891,U+08E3-08FF,U+200C-200E,U+2010-2011,U+204F,U+2E41,U+FB50-FDFF,U+FE70-FE74,U+FE76-FEFC}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-latin-400.woff2") format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-latin-600.woff2") format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Plex Arabic";src:url("../../assets/fonts/plex-latin-700.woff2") format("woff2");font-weight:700;font-display:swap}
+
+.pt-parent {
+  --bg: #f5f7fa;
+  --card: #ffffff;
+  --ink: #06182d;
+  --ink-2: #153854;
+  --muted: #5b6b7f;
+  --line: #dde5ee;
+  --brand: #ff7900;
+  --brand-tint: #fff4ea;
+  --radius: 14px;
+  --shadow: 0 1px 2px rgba(4, 16, 29, 0.06), 0 6px 20px rgba(4, 16, 29, 0.07);
+
+  font-family: "Plex Arabic", "IBM Plex Sans Arabic", system-ui, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .pt-parent {
+    --bg: #06182d;
+    --card: #0b2542;
+    --ink: #f5f7fa;
+    --ink-2: #dde5ee;
+    --muted: #9fb2c6;
+    --line: #24425e;
+    --brand-tint: #33220f;
+    --shadow: none;
+  }
+}
+[data-theme="dark"] .pt-parent {
+  --bg: #06182d;
+  --card: #0b2542;
+  --ink: #f5f7fa;
+  --ink-2: #dde5ee;
+  --muted: #9fb2c6;
+  --line: #24425e;
+  --brand-tint: #33220f;
+  --shadow: none;
+}
+
+/* ---- child picker: the one control in a read-only portal ----------------- */
+.pt-parent .pt-child-picker {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.pt-parent .pt-child-picker .pt-chip {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pt-parent .pt-child-picker .pt-chip:hover { border-color: var(--ink-2); }
+.pt-parent .pt-child-picker .pt-chip-active,
+.pt-parent .pt-child-picker .pt-chip.pt-chip-active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+.pt-parent .pt-child-picker .pt-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+
+/* ---- cards --------------------------------------------------------------- */
+.pt-parent .pt-card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 20px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.pt-parent .pt-card > h2 {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.pt-parent .pt-card > h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ink);
+  border-inline-start: 3px solid var(--brand);
+  padding-inline-start: 10px;
+}
+.pt-parent .pt-subtitle {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.pt-parent .pt-muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* ---- the attendance summary chips --------------------------------------- */
+.pt-parent .pt-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 0;
+}
+.pt-parent .pt-summary .pt-chip {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- the read-only tables ------------------------------------------------ */
+.pt-parent .pt-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.88rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.pt-parent .pt-table th {
+  text-align: start;
+  padding: 8px 10px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.pt-parent .pt-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: top;
+}
+.pt-parent .pt-table tbody tr:last-child td { border-bottom: 0; }
+.pt-parent .pt-table td:first-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---- totals (the invoices card uses the same class as billing) ----------- */
+.pt-parent .pt-total {
+  margin: 4px 0 0;
+  align-self: flex-start;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--brand);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- phone: tables scroll inside their card, cards keep the measure ------ */
+@media (max-width: 640px) {
+  .pt-parent { padding: 14px; gap: 14px; }
+  .pt-parent .pt-card { padding: 14px; }
+  .pt-parent .pt-card > h2 { font-size: 1.2rem; }
+  .pt-parent .pt-table { font-size: 0.82rem; display: block; overflow-x: auto; }
+  .pt-parent .pt-table thead { display: table-header-group; }
+  .pt-parent .pt-table tbody { display: table-row-group; }
+}
+
+/* ---- desktop: two columns of cards -------------------------------------- */
+@media (min-width: 1024px) {
+  .pt-parent {
+    padding: 24px;
+    max-width: 1120px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .pt-parent .pt-child-picker { grid-column: 1 / -1; }
+  .pt-parent .pt-card > h2 { font-size: 1.6rem; }
+}
