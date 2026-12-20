@@ -159,7 +159,10 @@ export const dashboardScreen = {
                       { class: 'ptc-row-meta' },
                       h('span', { text: fmtDate(match.date, view.locale, { weekday: 'short', day: 'numeric', month: 'short' }) }),
                       match.court ? h('span', { text: match.court }) : null,
-                      pill(t(`match.status.${match.status || 'scheduled'}`), match.status === 'final' ? 'ok' : 'info'),
+                      // Every row here is upcoming by construction (the query filters
+                      // date >= today and status = scheduled), so a status pill would
+                      // only ever repeat the card's own title. It said 'منتهية' once.
+                      pill(t('dashboard.matchUpcoming'), 'info'),
                     ),
                   ),
                 ),
