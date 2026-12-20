@@ -6,7 +6,7 @@
    Link it after the module stylesheet:
 
      <link rel="stylesheet" href="./ui/styles/games.css" />
-     <link rel="stylesheet" href="./ui/styles/games-design-bridge.css" />
+     <link rel="stylesheet" href="./ui/styles/design-bridge.css" />
 
    The module scopes everything under .pt-games, so every rule here does too.
    ========================================================================== */

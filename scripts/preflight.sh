@@ -37,6 +37,16 @@ if [ "$models" -lt 3 ]; then
 fi
 
 echo
+echo "== remote tip =="
+remote_tip=$(git ls-remote "$REMOTE" refs/heads/main | cut -f1)
+echo "origin/main: $remote_tip"
+echo "local clone: $(git rev-parse HEAD)"
+if [ "$remote_tip" != "$(git rev-parse HEAD)" ]; then
+  echo "FAIL the remote main is not the commit this clone has"
+  fail=1
+fi
+
+echo
 echo "== import graph =="
 if python3 scripts/verify-imports.py --local; then :; else fail=1; fi
 
