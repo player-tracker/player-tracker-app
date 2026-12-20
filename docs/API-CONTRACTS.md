@@ -314,6 +314,8 @@ documented code cannot reach a client as a generic `error`.
 | 405 | `method_not_allowed` | the route exists but not for that method |
 | 409 | `email_taken`, `conflict` | duplicate email on register, or a write that conflicts with existing state |
 | 413 | `payload_too_large` | the request body is over 1 MB (see "Request size" below) |
+| 400 | `height_out_of_range`, `weight_out_of_range`, `measurement_height_out_of_range`, `measurement_weight_out_of_range` | a height outside 50-250 cm or a weight outside 10-250 kg |
+| 400 | `measurement_not_in_future` | a measurement dated in the future |
 | 422 | `parts_exceed_session` | a session's parts add up to more than the session lasts |
 | 429 | `rate_limited` | too many failed sign-ins or sign-ups from that address; `Retry-After` and `details.retry_after_seconds` say how long. An account is slowed, never refused |
 | 500 | `server_error` | an unexpected failure; the message carries the detail |
@@ -321,6 +323,26 @@ documented code cannot reach a client as a generic `error`.
 | 503 | `billing_not_configured` | no payment provider is configured for this deployment |
 
 A DELETE that RLS hides returns 404, never 204: the API asks for the deleted rows back and reports 404 when nothing came back.
+
+### Height and weight: a series, not two columns
+
+A coach measures a child twice a season to see growth, so the record is a series and the player row
+carries the current value.
+
+- `players.height_cm` and `players.weight_kg` (numeric, nullable) are the current values. **Null means
+  not measured** - never 0, never a placeholder.
+- `public.player_measurements` holds the series: `{id, academy_id, player_id, measured_at, height_cm,
+  weight_kg, created_at}`. Tenant-scoped with the same rules as everything else: owner, coach and
+  accountant read; owner and coach write; owner deletes. A parent reads their own child's measurements.
+- **One write from the form.** A trigger on `players` writes a measurement row in the same transaction
+  whenever `height_cm` or `weight_kg` changes, and writes nothing when the value did not change. No
+  client has to remember to do it, and no client can skip it.
+- Ranges: height 50-250 cm, weight 10-250 kg. Outside them the write is refused with
+  `400 height_out_of_range` / `400 weight_out_of_range` (the measurement table uses
+  `measurement_height_out_of_range` / `measurement_weight_out_of_range`). A measurement dated in the
+  future is `400 measurement_not_in_future`.
+- `GET /api/player_measurements?player_id=eq.<id>&order=measured_at.desc` returns the series for the
+  "last change" line the player screen shows.
 
 ### Sign-in throttling
 

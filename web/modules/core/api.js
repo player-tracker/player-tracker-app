@@ -161,10 +161,13 @@ export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = glo
         list('players', { select: '*', team_id: `eq.${teamId}`, order: 'name.asc' }),
       get: (id) => read('players', id),
       create: (input) =>
-        create('players', pick(input, ['team_id', 'name', 'birth_date', 'position', 'jersey', 'guardian_name', 'guardian_phone', 'active'])),
+        create('players', pick(input, ['team_id', 'name', 'birth_date', 'position', 'jersey', 'guardian_name', 'guardian_phone', 'active', 'height_cm', 'weight_kg'])),
       update: (id, patch) =>
-        update('players', id, pick(patch, ['team_id', 'name', 'birth_date', 'position', 'jersey', 'guardian_name', 'guardian_phone', 'active'])),
+        update('players', id, pick(patch, ['team_id', 'name', 'birth_date', 'position', 'jersey', 'guardian_name', 'guardian_phone', 'active', 'height_cm', 'weight_kg'])),
       remove: (id) => remove('players', id),
+      /** The growth series, newest first: a coach measures twice a season to see the change. */
+      measurements: (playerId, limit = 20) =>
+        list('player_measurements', { select: '*', player_id: `eq.${playerId}`, order: 'measured_at.desc', limit }),
     },
 
     // ---- courts ----------------------------------------------------------

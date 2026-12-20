@@ -160,6 +160,15 @@ export const playersScreen = {
                     player.birth_date
                       ? h('span', { text: `${t2('players.age')}: ${ageFrom(player.birth_date) ?? '—'}` })
                       : null,
+                    // current height and weight, shown when a coach has measured the child
+                    player.height_cm != null || player.weight_kg != null
+                      ? h('span', {
+                          text: [
+                            player.height_cm != null ? `${Number(player.height_cm)} ${t2('players.cm')}` : null,
+                            player.weight_kg != null ? `${Number(player.weight_kg)} ${t2('players.kg')}` : null,
+                          ].filter(Boolean).join(' · '),
+                        })
+                      : null,
                     player.guardian_phone
                       ? h('a', { class: 'ptc-link', href: `tel:${player.guardian_phone}`, text: player.guardian_phone })
                       : null,
@@ -196,6 +205,8 @@ export const playersScreen = {
         position: player?.position && player.position !== 'غير محدد' ? player.position : '',
         guardian_name: player?.guardian_name || '',
         guardian_phone: player?.guardian_phone || '',
+        height_cm: player?.height_cm ?? '',
+        weight_kg: player?.weight_kg ?? '',
         active: player ? player.active !== false : true,
       };
 
@@ -233,6 +244,14 @@ export const playersScreen = {
               }),
             }),
             field({
+              label: t('players.height'),
+              input: textInput({ type: 'number', min: 50, max: 250, value: draft.height_cm, onInput: (v) => (draft.height_cm = v) }),
+            }),
+            field({
+              label: t('players.weight'),
+              input: textInput({ type: 'number', min: 10, max: 250, value: draft.weight_kg, onInput: (v) => (draft.weight_kg = v) }),
+            }),
+            field({
               label: t('players.guardianName'),
               input: textInput({ value: draft.guardian_name, onInput: (v) => (draft.guardian_name = v) }),
             }),
@@ -263,6 +282,9 @@ export const playersScreen = {
             position: draft.position || 'غير محدد',
             guardian_name: draft.guardian_name.trim(),
             guardian_phone: draft.guardian_phone.trim(),
+            // null means not measured, never 0: a child is not zero centimetres tall
+            height_cm: draft.height_cm === '' ? null : Number(draft.height_cm),
+            weight_kg: draft.weight_kg === '' ? null : Number(draft.weight_kg),
             active: !!draft.active,
           };
           try {

@@ -231,6 +231,10 @@ const ERROR_STATUS = {
   invite_email_mismatch: 400, invite_already_pending: 400,
   invalid_request: 400, invalid_role: 400, weak_secret: 400, weak_password: 400,
   parts_exceed_session: 422,
+  // measurements: named constraints, so the refusal reaches a client as a code
+  height_out_of_range: 400, weight_out_of_range: 400,
+  measurement_height_out_of_range: 400, measurement_weight_out_of_range: 400,
+  measurement_not_in_future: 400,
   unknown_provider: 400, email_confirmation_required: 400, invoice_settled: 400,
   // 401 / 403 / 404
   unauthorized: 401, invalid_credentials: 401, invalid_signature: 401,
