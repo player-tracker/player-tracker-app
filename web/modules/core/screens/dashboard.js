@@ -76,7 +76,7 @@ export const dashboardScreen = {
           : statCard({
               label: t('dashboard.statOverdue'),
               value: num(data.overdue_invoices),
-              hint: data.invoices === null ? null : `${data.invoices} ${t('dashboard.statInvoices')}`,
+              hint: data.invoices ? `${data.invoices} ${t('dashboard.statInvoices')}` : null,
               tone: data.overdue_invoices > 0 ? 'warn' : 'ok',
             }),
       );
@@ -181,7 +181,9 @@ export const dashboardScreen = {
             { class: 'ptc-muted' },
             `${t('dashboard.subscription')}: ${data.subscription.plan === 'pro' ? t('dashboard.planPro') : t('dashboard.planFree')}`,
             data.subscription.renews_on ? ` · ${t('dashboard.renews')} ${fmtDate(data.subscription.renews_on, view.locale, { day: 'numeric', month: 'long', year: 'numeric' })}` : '',
-            data.subscription.price_piasters != null ? ` · ${egp(data.subscription.price_piasters, view.locale)} / ${t('dashboard.perMonth')}` : '',
+            data.subscription.plan === 'pro' && data.subscription.price_piasters
+              ? ` · ${egp(data.subscription.price_piasters, view.locale)} / ${t('dashboard.perMonth')}`
+              : '',
           )
         : null;
 
@@ -209,7 +211,13 @@ export const dashboardScreen = {
           ),
           h('div', { class: 'ptc-stack' },
             money,
-            trend ? card(h('h2', { class: 'ptc-h2', text: t('dashboard.trend') }), trend) : null,
+            trend
+              ? card(
+                  h('h2', { class: 'ptc-h2', text: t('dashboard.trend') }),
+                  h('p', { class: 'ptc-muted', text: t('dashboard.trendWeeks', { n: data.attendance_trend.length }) }),
+                  trend,
+                )
+              : null,
             subscription ? card(subscription) : null,
           ),
         ),

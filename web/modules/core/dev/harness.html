@@ -107,6 +107,11 @@
       }
 
       async function real() {
+        // Scriptable real session for the end-to-end walk (fake test accounts only):
+        // ?mode=real&base=...&email=...&pass=...
+        if (params.get('base')) $('base').value = params.get('base');
+        if (params.get('email')) $('email').value = params.get('email');
+        if (params.get('pass')) $('pass').value = params.get('pass');
         const base = $('base').value.replace(/\/$/, '');
         const api = createApi({ baseUrl: base, getToken: () => localStorage.getItem('pt-token') });
         try {

@@ -222,7 +222,7 @@ export const playersScreen = {
             }),
             field({
               label: t('players.jersey'),
-              input: textInput({ type: 'number', min: 0, max: 999, value: draft.jersey, onInput: (v) => (draft.jersey = v) }),
+              input: textInput({ type: 'number', min: 0, max: 99, value: draft.jersey, onInput: (v) => (draft.jersey = v) }),
             }),
             field({
               label: t('players.position'),
@@ -258,8 +258,9 @@ export const playersScreen = {
             name: draft.name.trim(),
             team_id: draft.team_id,
             birth_date: draft.birth_date || null,
-            jersey: draft.jersey === '' ? null : Number(draft.jersey),
-            position: draft.position || null,
+            jersey: draft.jersey === '' ? null : Math.max(0, Math.min(99, Number(draft.jersey))),
+            // the column is NOT NULL with a documented default; an empty choice is not null
+            position: draft.position || 'غير محدد',
             guardian_name: draft.guardian_name.trim(),
             guardian_phone: draft.guardian_phone.trim(),
             active: !!draft.active,
