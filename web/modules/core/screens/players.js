@@ -1,0 +1,308 @@
+// Players: roster per team, with the fields the database actually has.
+
+import {
+  h,
+  card,
+  emptyState,
+  button,
+  iconButton,
+  field,
+  textInput,
+  select,
+  pill,
+  confirmDialog,
+  formDialog,
+  toast,
+  ageFrom,
+  debounce,
+} from '../ui.js';
+import { createView } from '../view.js';
+
+const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'];
+
+export const playersScreen = {
+  id: 'players',
+  icon: 'player',
+  titleKey: 'nav.players',
+
+  mount(root, ctx) {
+    const view = createView(root, ctx, { titleKey: 'players.title', iconName: 'player' });
+    const state = { teamId: ctx.params?.teamId || null, search: '', activeOnly: false, teams: [], players: [] };
+
+    async function load() {
+      const teams = (await ctx.api.teams.list({ select: 'id,name', order: 'name.asc' })) || [];
+      state.teams = teams;
+      if (!state.teamId && teams.length) state.teamId = teams[0].id;
+      if (state.teamId && !teams.some((team) => team.id === state.teamId)) state.teamId = teams[0]?.id || null;
+      const players = state.teamId
+        ? (await ctx.api.players.byTeam(state.teamId)) || []
+        : (await ctx.api.players.list({ select: '*', order: 'name.asc' })) || [];
+      state.players = players;
+      return { teams, players };
+    }
+
+    function filtered() {
+      const term = state.search.trim().toLowerCase();
+      return state.players.filter((player) => {
+        if (state.activeOnly && player.active === false) return false;
+        if (!term) return true;
+        return String(player.name || '').toLowerCase().includes(term) || String(player.jersey ?? '') === term;
+      });
+    }
+
+    function paint() {
+      const t = view.t.bind(view);
+      if (!state.teams.length) {
+        view.paint(
+          view.header(),
+          card(
+            emptyState({
+              title: t('players.noTeamTitle'),
+              body: t('players.noTeamBody'),
+              actionLabel: t('teams.add'),
+              onAction: () => (typeof ctx.onNavigate === 'function' ? ctx.onNavigate('teams') : null),
+              iconName: 'team',
+            }),
+          ),
+        );
+        return;
+      }
+
+      const teamChips = h(
+        'div',
+        { class: 'ptc-chips', attrs: { role: 'tablist', 'aria-label': t('players.team') } },
+        state.teams.map((team) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              class: `ptc-chip${team.id === state.teamId ? ' is-active' : ''}`,
+              attrs: { role: 'tab', 'aria-selected': team.id === state.teamId ? 'true' : 'false' },
+              onClick: () => {
+                state.teamId = team.id;
+                view.run(load, paint);
+              },
+            },
+            team.name,
+          ),
+        ),
+      );
+
+      const search = h('input', {
+        class: 'ptc-input ptc-search',
+        type: 'search',
+        placeholder: t('players.search'),
+        value: state.search,
+        attrs: { 'aria-label': t('players.search') },
+        onInput: debounce((value) => {
+          state.search = value;
+          renderList();
+        }),
+      });
+
+      const activeToggle = h(
+        'label',
+        { class: 'ptc-check' },
+        h('input', {
+          type: 'checkbox',
+          checked: state.activeOnly,
+          onChange: (e) => {
+            state.activeOnly = e.target.checked;
+            renderList();
+          },
+        }),
+        h('span', { text: t('players.activeOnly') }),
+      );
+
+      const listHost = h('div', { class: 'ptc-list-host' });
+      const summary = h('p', { class: 'ptc-muted' });
+
+      function renderList() {
+        const t2 = view.t.bind(view);
+        const rows = filtered();
+        summary.textContent = `${rows.length} / ${state.players.length}`;
+        if (!rows.length) {
+          listHost.replaceChildren(
+            emptyState({
+              title: state.players.length ? t2('players.noMatch') : t2('players.emptyTitle'),
+              body: state.players.length ? null : t2('players.emptyBody'),
+              actionLabel: state.players.length ? null : t2('players.add'),
+              onAction: state.players.length ? null : () => openForm(null),
+              iconName: 'player',
+            }),
+          );
+          return;
+        }
+        listHost.replaceChildren(
+          h(
+            'ul',
+            { class: 'ptc-list' },
+            rows.map((player) =>
+              h(
+                'li',
+                { class: 'ptc-row' },
+                h(
+                  'div',
+                  { class: 'ptc-row-main' },
+                  h(
+                    'div',
+                    { class: 'ptc-row-title' },
+                    player.jersey !== null && player.jersey !== undefined
+                      ? h('span', { class: 'ptc-jersey', text: `#${player.jersey}` })
+                      : null,
+                    h('strong', { text: player.name }),
+                    player.active === false ? pill(t2('players.inactive'), 'bad') : null,
+                  ),
+                  h(
+                    'div',
+                    { class: 'ptc-row-meta' },
+                    h('span', { text: player.position && player.position !== 'غير محدد' ? t2(`position.${player.position}`) : t2('position.none') }),
+                    player.birth_date
+                      ? h('span', { text: `${t2('players.age')}: ${ageFrom(player.birth_date) ?? '—'}` })
+                      : null,
+                    player.guardian_phone
+                      ? h('a', { class: 'ptc-link', href: `tel:${player.guardian_phone}`, text: player.guardian_phone })
+                      : null,
+                  ),
+                ),
+                h(
+                  'div',
+                  { class: 'ptc-card-actions' },
+                  iconButton('edit', t2('common.edit'), () => openForm(player)),
+                  iconButton('trash', t2('common.delete'), () => remove(player), 'danger'),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      view.paint(
+        view.header([button(t('players.add'), { onClick: () => openForm(null), iconName: 'plus' })]),
+        teamChips,
+        h('div', { class: 'ptc-toolbar' }, search, activeToggle, summary),
+        card(listHost),
+      );
+      renderList();
+    }
+
+    function openForm(player) {
+      const t = view.t.bind(view);
+      const draft = {
+        name: player?.name || '',
+        team_id: player?.team_id || state.teamId,
+        birth_date: player?.birth_date || '',
+        jersey: player?.jersey ?? '',
+        position: player?.position && player.position !== 'غير محدد' ? player.position : '',
+        guardian_name: player?.guardian_name || '',
+        guardian_phone: player?.guardian_phone || '',
+        active: player ? player.active !== false : true,
+      };
+
+      formDialog({
+        title: player ? t('players.edit') : t('players.add'),
+        submitLabel: t('common.save'),
+        cancelLabel: t('common.cancel'),
+        build: () =>
+          h(
+            'div',
+            { class: 'ptc-form-body ptc-form-2' },
+            field({ label: t('players.name'), input: textInput({ value: draft.name, onInput: (v) => (draft.name = v) }) }),
+            field({
+              label: t('players.team'),
+              input: select({
+                value: draft.team_id,
+                options: state.teams.map((team) => ({ value: team.id, label: team.name })),
+                onChange: (v) => (draft.team_id = v),
+              }),
+            }),
+            field({
+              label: t('players.birthDate'),
+              input: textInput({ type: 'date', value: draft.birth_date, onInput: (v) => (draft.birth_date = v) }),
+            }),
+            field({
+              label: t('players.jersey'),
+              input: textInput({ type: 'number', min: 0, max: 999, value: draft.jersey, onInput: (v) => (draft.jersey = v) }),
+            }),
+            field({
+              label: t('players.position'),
+              input: select({
+                value: draft.position,
+                options: [{ value: '', label: t('position.none') }, ...POSITIONS.map((p) => ({ value: p, label: t(`position.${p}`) }))],
+                onChange: (v) => (draft.position = v),
+              }),
+            }),
+            field({
+              label: t('players.guardianName'),
+              input: textInput({ value: draft.guardian_name, onInput: (v) => (draft.guardian_name = v) }),
+            }),
+            field({
+              label: t('players.guardianPhone'),
+              input: textInput({ type: 'tel', value: draft.guardian_phone, onInput: (v) => (draft.guardian_phone = v) }),
+            }),
+            h(
+              'label',
+              { class: 'ptc-check' },
+              h('input', {
+                type: 'checkbox',
+                checked: draft.active,
+                onChange: (e) => (draft.active = e.target.checked),
+              }),
+              h('span', { text: t('players.active') }),
+            ),
+          ),
+        onSubmit: async () => {
+          if (!draft.name.trim()) throw new Error(t('players.nameRequired'));
+          if (!draft.team_id) throw new Error(t('players.teamRequired'));
+          const body = {
+            name: draft.name.trim(),
+            team_id: draft.team_id,
+            birth_date: draft.birth_date || null,
+            jersey: draft.jersey === '' ? null : Number(draft.jersey),
+            position: draft.position || null,
+            guardian_name: draft.guardian_name.trim(),
+            guardian_phone: draft.guardian_phone.trim(),
+            active: !!draft.active,
+          };
+          try {
+            if (player) await ctx.api.players.update(player.id, body);
+            else await ctx.api.players.create(body);
+          } catch (err) {
+            throw new Error(err.code === 'plan_limit_players' ? t('error.plan_limit_players') : view.errorText(err));
+          }
+          toast(t('common.saved'));
+          controller.refresh();
+        },
+      });
+    }
+
+    async function remove(player) {
+      const t = view.t.bind(view);
+      const ok = await confirmDialog({
+        title: t('players.deleteTitle'),
+        body: t('players.deleteBody'),
+        confirmLabel: t('common.delete'),
+        cancelLabel: t('common.cancel'),
+      });
+      if (!ok) return;
+      try {
+        await ctx.api.players.remove(player.id);
+        toast(t('common.deleted'));
+        controller.refresh();
+      } catch (err) {
+        view.showError(err);
+      }
+    }
+
+    const controller = {
+      refresh: () => view.run(load, () => paint()),
+      setLocale(locale) {
+        view.setLocale(locale);
+        controller.refresh();
+      },
+      destroy() {},
+    };
+    controller.refresh();
+    return controller;
+  },
+};
