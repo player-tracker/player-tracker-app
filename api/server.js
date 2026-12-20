@@ -111,6 +111,10 @@ function loadRoutes() {
   }
 }
 
+// Billing and parent-portal routes live in ./routes.js next to this file.
+let featureRoutes = null;
+try { featureRoutes = require('./routes.js'); } catch (e) { console.error('feature routes unavailable:', e.message); }
+
 async function matchRoute(req, res, method, pathname, token) {
   for (const r of routes) {
     if (r.method !== method) continue;
@@ -365,6 +369,10 @@ const server = http.createServer(async (req, res) => {
   const token = bearer(req);
   try {
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+    if (featureRoutes) {
+      const handled = await featureRoutes(req, res, { url, parts, token, supa, send, fail, dbError, readBody, CORS });
+      if (handled) return;
+    }
     if (url.pathname === '/api/health') return send(res, 200, { ok: true, service: 'player-tracker-api' });
     if (url.pathname === '/api/register' && req.method === 'POST') return register(req, res);
     if (url.pathname === '/api/login' && req.method === 'POST') return login(req, res);
