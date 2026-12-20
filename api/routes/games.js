@@ -34,6 +34,13 @@ function handler(api) {
     const route = await router(api);
     const out = await route({ method: req.method, url, token });
     if (!out) return api.fail(res, 404, 'not_found', 'unknown route');
+    if (out.raw !== undefined) {
+      res.writeHead(out.status, {
+        'access-control-allow-origin': process.env.PT_WEB_ORIGIN || '*',
+        ...(out.headers || {}),
+      });
+      return res.end(out.raw);
+    }
     return api.send(res, out.status, out.body);
   };
 }
