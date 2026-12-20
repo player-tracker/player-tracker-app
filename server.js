@@ -5,6 +5,11 @@
 
 const http = require('node:http');
 
+// Billing and parent-portal routes live in api/routes.js (see API-CONTRACTS.md).
+// Loaded defensively so this file keeps working on its own.
+let featureRoutes = null;
+try { featureRoutes = require('./api/routes.js'); } catch (e) { console.error('feature routes unavailable:', e.message); }
+
 const PORT = Number(process.env.PORT || 8000);
 const SUPA_URL = process.env.SUPA_URL || 'https://kukavjgvyysjcukxdiit.supabase.co';
 const SUPA_KEY = process.env.SUPA_KEY || 'sb_publishable_cRF9ZsrnCVN75rpfWcImaQ_oQP3KyfA';
@@ -194,6 +199,12 @@ const server = http.createServer(async (req, res) => {
       const r = await supa('/rest/v1/plans?select=*', { token });
       if (r.status >= 400) return dbError(res, r);
       return send(res, 200, r.data);
+    }
+    // feature routes run before the auth guard because the payment webhook
+    // carries no user JWT (it is verified by its signature instead)
+    if (featureRoutes) {
+      const handled = await featureRoutes(req, res, { url, parts, token, supa, send, fail, dbError, readBody });
+      if (handled) return;
     }
     if (!token) return fail(res, 401, 'unauthorized', 'sign in required');
 

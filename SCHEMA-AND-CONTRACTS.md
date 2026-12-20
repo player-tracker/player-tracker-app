@@ -99,3 +99,18 @@ Every role is a row in `members`. A user with no membership sees nothing, in eve
 - Email confirmation is off; password reset and rate limiting are not configured.
 - No PDF generation yet.
 - No offline sync tables yet.
+
+## 9. Added by 0006 (billing and the parent portal)
+
+| Object | What it is |
+|---|---|
+| `billing_settings` | the provider signing secret, keyed `hmac:<provider>`. No policy and no grant: unreachable from the client. Written only by `billing_set_secret` (platform admin). |
+| `checkout_sessions` | one intent per checkout: `invoice_id`, `amount_piasters` (the live balance, never the browser's number), `provider`, `status`, `provider_order_id`. Read by owner/accountant and by the guardian of the invoice's player; inserted by the same. |
+| `billing_events` | provider-neutral event log, `unique (provider, provider_event_id)`. Read by owner/accountant of the academy once matched. Written only by `billing_ingest_event`. |
+| `payments.provider_event_id` | the event that produced a card payment, with a partial unique index, so one event can never produce two payments. |
+| `billing_ingest_event(provider, payload, hmac)` | verifies the HMAC inside the database (pgcrypto) against the stored secret, then stores the event and creates the payment in one transaction. Granted to `anon` because a webhook carries no JWT; safe because forging a signature needs the secret. |
+| `guards_team(team_id)` | helper: is the caller the guardian of a player on this team. |
+| parent read policies | `teams_select_parent`, `sessions_select_parent`, `parts_select_parent`, `games_select_parent` - a parent reads their child's team, that team's sessions and parts, and that team's games. Nothing else is opened. |
+
+Money rules unchanged and still enforced by the database: integer piasters,
+`payment_exceeds_invoice`, `invoice_academy_mismatch`.
