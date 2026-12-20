@@ -433,3 +433,29 @@ A row is `{id, academy_id, game_id, period, label, our_score, their_score, creat
 writes it with the line, and both reports carry it: the player report has `starts` and
 `games[].stats.is_starter`, the team report has `players[].starts` and, per match,
 `games[].periods[]` plus `periods_match_score` (true/false, null when no periods are recorded).
+
+## 12. Report exports: `format=pdf` and `format=csv`
+
+Every report endpoint accepts `?format=json|csv|pdf` (default `json`).
+
+- `GET /api/reports/player/:id?format=pdf|csv`
+- `GET /api/reports/team/:id?format=pdf|csv`
+- `GET /api/reports/attendance?format=pdf|csv`
+
+The same query filters (`from`, `to`, `team_id`, `match_kind`) apply to all three formats,
+and every format is rendered from the same server-built report object, so the numbers in
+the PDF and CSV are the numbers the JSON carries. Nothing is recalculated in the export path.
+
+### PDF
+- `Content-Type: application/pdf`
+- `Content-Disposition: attachment; filename="player-report-<id>.pdf"; filename*=UTF-8''<percent-encoded Arabic name>.pdf`
+  (ASCII fallback first, UTF-8 `filename*` second; a name with Arabic characters stays readable).
+- A4, Arabic-first, right-to-left, embedded Noto Sans Arabic + Latin font so text is shaped and never boxes.
+- Server-side rendering uses `pdfkit` (pinned in `package.json`; it brings `fontkit` for Arabic
+  shaping). If the module cannot be loaded the endpoint answers `501 {"error":"pdf_unavailable"}`
+  instead of failing, so a broken install says what is wrong.
+
+### CSV
+- `Content-Type: text/csv; charset=utf-8`
+- UTF-8 **with BOM**, comma delimiter, CRLF line endings, every field quoted, human-readable Arabic header row.
+- `Content-Disposition` as above with `.csv`.

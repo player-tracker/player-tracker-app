@@ -153,6 +153,10 @@ const server = http.createServer(async (req, res) => {
       }
 
       const handled = await gamesRoute({ method: req.method, url, token });
+      if (handled && handled.raw !== undefined) {
+        res.writeHead(handled.status, handled.headers || {});
+        return res.end(handled.raw);
+      }
       if (handled) return send(res, handled.status, handled.body);
 
       const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/');

@@ -14,6 +14,8 @@
 //   if (handled) return send(res, handled.status, handled.body);
 
 import { validateLine } from '../core/formulas.mjs';
+import { reportCsv } from '../core/csv.mjs';
+import { makeT } from '../core/i18n.mjs';
 import { buildPlayerReport, buildTeamReport, buildAttendanceReport } from '../core/reports.mjs';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -411,6 +413,89 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     return { status: 204, body: null };
   }
 
+  /** Content-Disposition that survives WhatsApp and every mail client: an
+   *  ASCII fallback plus the real Arabic name as filename*. */
+  function disposition(asciiName, utf8Name) {
+    const safe = String(asciiName).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'report';
+    const encoded = encodeURIComponent(utf8Name);
+    return `attachment; filename="${safe}"; filename*=UTF-8''${encoded}`;
+  }
+
+  function asciiSlug(value, fallback = 'report') {
+    const out = String(value || '')
+      .normalize('NFKD')
+      .replace(/[^A-Za-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40);
+    return out || fallback;
+  }
+
+  /** Answers a report request in the requested format. JSON is the default and
+   *  unchanged; csv and pdf are the same object, never a recomputation. */
+  async function respond(report, url, token, kind) {
+    const format = (url.searchParams.get('format') || 'json').toLowerCase();
+    if (format === 'json') return { status: 200, body: report };
+
+    const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'ar';
+    const t = makeT(lang);
+    const label = kind === 'player' ? 'player-report' : kind === 'team' ? 'team-report' : 'attendance-report';
+    const name = report.subject ? report.subject.name : '';
+    const idPart = report.subject && report.subject.id ? String(report.subject.id).slice(0, 8) : 'academy';
+    const period = report.period && (report.period.from || report.period.to)
+      ? `_${report.period.from || 'start'}_${report.period.to || 'now'}` : '';
+
+    if (format === 'csv') {
+      const csv = reportCsv(report, t);
+      return {
+        status: 200,
+        raw: csv,
+        headers: {
+          'content-type': 'text/csv; charset=utf-8',
+          'content-disposition': disposition(`${label}-${asciiSlug(name, idPart)}${period}.csv`, `${label} ${name}${period}.csv`),
+          'cache-control': 'no-store',
+        },
+      };
+    }
+
+    if (format === 'pdf') {
+      const pdf = await pdfFor(report, { lang, academyName: report.academy ? report.academy.name : '' });
+      if (!pdf) {
+        return err(501, 'pdf_unavailable', 'server-side PDF needs the optional pdfkit dependency; ask for it to be installed');
+      }
+      return {
+        status: 200,
+        raw: pdf,
+        headers: {
+          'content-type': 'application/pdf',
+          'content-disposition': disposition(`${label}-${asciiSlug(name, idPart)}${period}.pdf`, `${label} ${name}${period}.pdf`),
+          'cache-control': 'no-store',
+        },
+      };
+    }
+
+    return err(400, 'unsupported_format', 'format must be json, csv or pdf');
+  }
+
+  /** The PDF renderer is optional so the service boots without its dependency.
+   *  It is loaded once, and a missing module answers 501 instead of crashing. */
+  let pdfModule;
+  async function pdfFor(report, opts) {
+    if (pdfModule === undefined) {
+      try {
+        pdfModule = await import('./pdf.mjs');
+      } catch {
+        pdfModule = null;
+      }
+    }
+    if (!pdfModule) return null;
+    try {
+      return await pdfModule.renderReportPdf(report, opts);
+    } catch (e) {
+      if (e && e.code === 'pdf_dependency_missing') return null;
+      throw e;
+    }
+  }
+
   // ---------- reports ----------
 
   async function playerReport(id, url, token) {
@@ -461,7 +546,7 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
       generatedAt: now().toISOString(),
     });
     report.academy = { name: await academyName(token) };
-    return { status: 200, body: report };
+    return respond(report, url, token, 'player');
   }
 
   async function teamReport(id, url, token) {
@@ -494,7 +579,7 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
       evaluations: er.data || [], periods: per.data || [], from, to, generatedAt: now().toISOString(),
     });
     report.academy = { name: await academyName(token) };
-    return { status: 200, body: report };
+    return respond(report, url, token, 'team');
   }
 
   async function attendanceReport(url, token) {
@@ -520,7 +605,7 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
       generatedAt: now().toISOString(),
     });
     report.academy = { name: await academyName(token) };
-    return { status: 200, body: report };
+    return respond(report, url, token, 'attendance');
   }
 
   // ---------- audit ----------

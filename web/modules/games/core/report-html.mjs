@@ -149,6 +149,13 @@ function resultTag(r, t) {
   return `<span class="tag ${r}">${esc(t('result.' + r))}</span>`;
 }
 
+/** Attendance rate with its denominator, matching the PDF. */
+function rateText(att, t) {
+  if (!att || att.pct === null || att.pct === undefined) return num(null, t);
+  const hit = (att.present || 0) + (att.late || 0);
+  return plain(`${att.pct}% (${hit} ${t('msg.ofRecords')} ${att.recorded})`);
+}
+
 function statusTag(s, t) {
   return `<span class="tag ${s}">${esc(t('status.' + s))}</span>`;
 }
@@ -212,8 +219,8 @@ function playerDoc(report, ctx, t) {
   const gameTable = table(headers, rows, { className: 'boxscore' }).replace('</tbody>', `</tbody>${foot}`);
 
   const attTable = table(
-    [{ label: t('col.present'), num: true }, { label: t('col.absent'), num: true }, { label: t('col.late'), num: true }, { label: t('col.excused'), num: true }, { label: t('col.recorded'), num: true }, { label: t('col.rate'), num: true }],
-    [[num(att.present, t), num(att.absent, t), num(att.late, t), num(att.excused, t), num(att.recorded, t), num(att.pct, t)]],
+    [{ label: t('col.present'), num: true }, { label: t('col.absent'), num: true }, { label: t('col.late'), num: true }, { label: t('col.excused'), num: true }, { label: t('col.notRecorded'), num: true }, { label: t('col.recorded'), num: true }, { label: t('col.rate'), num: true }],
+    [[num(att.present, t), num(att.absent, t), num(att.late, t), num(att.excused, t), num(att.not_recorded, t), num(att.recorded, t), rateText(att, t)]],
     { className: 'attendance' },
   );
 
@@ -263,7 +270,7 @@ function teamDoc(report, ctx, t) {
   ]);
 
   const resultsTable = table(
-    [{ label: t('col.date') }, { label: t('col.opponent') }, { label: t('col.score'), num: true }, { label: t('col.periods') }, { label: t('col.result') }],
+    [{ label: t('col.date') }, { label: t('col.opponent') }, { label: t('col.score'), num: true }, { label: t('col.periods') }, { label: t('label.status') }],
     report.games.map((r) => [
       plain(String(r.date).slice(0, 10)),
       esc(r.opponent),
@@ -316,7 +323,7 @@ function teamDoc(report, ctx, t) {
     <h2>${esc(t('label.attendanceRate'))}</h2>
     ${table(
       [{ label: t('label.sessions'), num: true }, { label: t('col.recorded'), num: true }, { label: t('col.present'), num: true }, { label: t('col.absent'), num: true }, { label: t('col.late'), num: true }, { label: t('col.excused'), num: true }, { label: t('col.rate'), num: true }],
-      [[num(report.attendance.sessions, t), num(report.attendance.recorded, t), num(report.attendance.present, t), num(report.attendance.absent, t), num(report.attendance.late, t), num(report.attendance.excused, t), num(report.attendance.pct, t)]],
+      [[num(report.attendance.sessions, t), num(report.attendance.recorded, t), num(report.attendance.present, t), num(report.attendance.absent, t), num(report.attendance.late, t), num(report.attendance.excused, t), rateText(report.attendance, t)]],
       { className: 'attendance' },
     )}
     ${notes(noteLines, t)}`;
@@ -337,7 +344,7 @@ function attendanceDoc(report, ctx, t) {
     report.sessions.map((s) => [
       plain(String(s.date).slice(0, 10)),
       esc(s.title || t('col.session')),
-      num(s.present, t), num(s.absent, t), num(s.late, t), num(s.excused, t), num(s.recorded, t), num(s.pct, t),
+      num(s.present, t), num(s.absent, t), num(s.late, t), num(s.excused, t), num(s.recorded, t), rateText(s, t),
     ]),
     { className: 'sessions' },
   );
@@ -345,7 +352,7 @@ function attendanceDoc(report, ctx, t) {
   const playerTable = table(
     [{ label: t('col.name') }, { label: t('col.jersey'), num: true }, { label: t('col.present'), num: true }, { label: t('col.absent'), num: true }, { label: t('col.late'), num: true }, { label: t('col.excused'), num: true }, { label: t('col.recorded'), num: true }, { label: t('col.rate'), num: true }],
     report.players.map((p) => [
-      esc(p.name), num(p.jersey, t), num(p.present, t), num(p.absent, t), num(p.late, t), num(p.excused, t), num(p.recorded, t), num(p.pct, t),
+      esc(p.name), num(p.jersey, t), num(p.present, t), num(p.absent, t), num(p.late, t), num(p.excused, t), num(p.recorded, t), rateText(p, t),
     ]),
     { className: 'players' },
   );

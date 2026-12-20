@@ -9,5 +9,8 @@
   },
   "devDependencies": {
     "jsdom": "^27.0.0"
+  },
+  "dependencies": {
+    "pdfkit": "0.21.0"
   }
 }
