@@ -10,6 +10,7 @@
 // screens look like the design pass.
 
 import { moduleById, modules, createApi, translate, dirOf } from '../modules/core/index.js';
+import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 
 const params = new URLSearchParams(location.search);
 // Same origin by default (the API serves this page), overridable for local work: /app.html?api=http://localhost:8080
@@ -59,6 +60,8 @@ const S = {
     cancelled: 'ملغاة',
     required: 'اختار الفريق والمنافس والتاريخ.',
     bootFail: 'تعذر تحميل البيانات. جرّب تحديث الصفحة.',
+    pendingSync: '{n} تسجيل على الجهاز، لسه ما اتزامنش.',
+    syncRejected: '{n} تسجيل رفضه السيرفر، افتحه وصحّحه.',
   },
   en: {
     appName: 'Player Tracker',
@@ -92,6 +95,8 @@ const S = {
     cancelled: 'Cancelled',
     required: 'Team, opponent and date are required.',
     bootFail: 'Could not load your data. Try reloading the page.',
+    pendingSync: '{n} record(s) on this device, not synced yet.',
+    syncRejected: '{n} record(s) the server refused - open and fix them.',
   },
 };
 
@@ -104,6 +109,25 @@ const api = createApi({
   getToken: () => state.token,
   onUnauthorized: () => signOut(),
 });
+
+// ------------------------------ offline writes ------------------------------
+// Attendance and payments are the two writes a coach makes with no signal: they are kept on the
+// device and sent when the connection returns. Nothing else is queued - a queued edit to a player
+// or a match would need conflict rules that do not exist yet, and a silent guess is worse than a
+// clear "no connection".
+const offline = {
+  send(kind, payload) {
+    if (kind === 'attendance') return api.attendance.bulk(payload.session_id, payload.records);
+    if (kind === 'payment') return api.request('POST', '/api/payments', { body: payload });
+    return Promise.reject(Object.assign(new Error(`unknown offline operation: ${kind}`), { status: 400 }));
+  },
+  queue(kind, payload, id) {
+    return sendOrQueue({ send: (op) => offline.send(op.kind, op.payload), kind, payload, id });
+  },
+  flush() {
+    return flushOps((op) => offline.send(op.kind, op.payload));
+  },
+};
 
 async function call(path, { method = 'GET', body } = {}) {
   const res = await fetch(API_BASE + path, {
@@ -190,7 +214,15 @@ function renderLogin(message, kind) {
       const out = await call('/api/login', { method: 'POST', body: { email: email.value.trim(), password: password.value } });
       state.token = out.token;
       sessionStorage.setItem(TOKEN_KEY, out.token);
-      await boot();
+      await // The app is installable and opens offline: the worker caches the shell and the screens already
+// used, and never caches data.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+window.addEventListener('online', () => syncNow());
+
+boot();
     } catch (err) {
       msg.textContent = err.code === 'invalid_credentials' ? t('wrongLogin') : err.message || t('wrongLogin');
     } finally {
@@ -388,6 +420,35 @@ function screenById(id) {
 
 const NAV = () => [...modules.map((m) => ({ id: m.id, title: translate(state.locale, m.titleKey) })), { id: 'matches', title: t('matches') }];
 
+// How many writes are still on the device, said plainly. A coach must never wonder whether the
+// attendance he took on the court was sent.
+async function paintSync() {
+  if (!state.syncChip) return;
+  const n = await pendingCount();
+  if (!n) {
+    state.syncChip.textContent = '';
+    state.syncChip.dataset.state = '';
+    return;
+  }
+  state.syncChip.textContent = t('pendingSync').replace('{n}', String(n));
+  state.syncChip.dataset.state = 'pending';
+}
+
+async function syncNow() {
+  if (!state.token) return;
+  try {
+    const result = await offline.flush();
+    if (state.syncChip && result.rejected.length) {
+      state.syncChip.textContent = t('syncRejected').replace('{n}', String(result.rejected.length));
+      state.syncChip.dataset.state = 'rejected';
+      return;
+    }
+    await paintSync();
+  } catch {
+    await paintSync();
+  }
+}
+
 function renderApp() {
   document.documentElement.lang = state.locale;
   document.documentElement.dir = dirOf(state.locale);
@@ -430,6 +491,7 @@ function renderApp() {
       'div',
       { class: 'ptx-right' },
       el('span', { class: 'ptx-who', text: state.me ? state.me.email : '', attrs: { dir: 'ltr' } }),
+      el('span', { class: 'ptx-sync', attrs: { role: 'status', 'aria-live': 'polite' } }),
       el('button', {
         class: 'ptx-btn',
         type: 'button',
@@ -446,6 +508,8 @@ function renderApp() {
 
   document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host));
   paintNav();
+  state.syncChip = document.querySelector('.ptx-sync');
+  paintSync();
 
   function go(id, nextParams) {
     const screen = screenById(id);
@@ -461,6 +525,7 @@ function renderApp() {
       locale: state.locale,
       params: nextParams || null,
       onNavigate: go,
+      offline,
     });
   }
 
@@ -484,6 +549,7 @@ async function boot() {
       return;
     }
     renderApp();
+    syncNow();
   } catch (err) {
     if (err && err.status === 401) {
       signOut();

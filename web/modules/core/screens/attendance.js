@@ -3,7 +3,7 @@
 
 import { h, card, emptyState, button, pill, toast, fmtDate, fmtTime, todayIso } from '../ui.js';
 import { createView } from '../view.js';
-import { STATUSES, summarize, saveAttendance } from '../models/attendance.js';
+import { STATUSES, summarize, saveAttendance, planChanges } from '../models/attendance.js';
 
 export const attendanceScreen = {
   id: 'attendance',
@@ -241,17 +241,31 @@ export const attendanceScreen = {
           state.saving = true;
           saveBtn.disabled = true;
           try {
-            const result = await saveAttendance(ctx.api, {
-              sessionId: state.sessionId,
-              roster: state.roster,
-              records: state.records,
-              draft: state.draft,
-            });
+            let result;
+            try {
+              result = await saveAttendance(ctx.api, {
+                sessionId: state.sessionId,
+                roster: state.roster,
+                records: state.records,
+                draft: state.draft,
+              });
+            } catch (err) {
+              // No signal on the court: the sheet stays on the device and goes when the
+              // connection comes back. The API upserts on (session, player), so sending the same
+              // sheet twice can never record a player twice.
+              if (!err || err.code !== 'network_error' || !ctx.offline) throw err;
+              const changes = planChanges({ roster: state.roster, records: state.records, draft: state.draft });
+              const rows = [...changes.create, ...changes.update].map((row) => ({ player_id: row.player_id, status: row.status }));
+              if (!rows.length) throw err;
+              await ctx.offline.queue('attendance', { session_id: state.sessionId, records: rows });
+              result = { saved: rows.length, cleared: 0, queued: true };
+            }
             // Refresh first: it re-renders the card, so a toast anchored to the old
             // button would be wiped before anyone could read it.
             await controller.refresh();
             const anchor = root.querySelector('[data-ptc-save]') || saveBtn;
-            if (!result.saved && !result.cleared) toast(t('attendance.noChanges'), 'info', { anchor });
+            if (result.queued) toast(t('attendance.queued'), 'info', { anchor });
+            else if (!result.saved && !result.cleared) toast(t('attendance.noChanges'), 'info', { anchor });
             else toast(t('attendance.saved'), 'ok', { anchor });
           } catch (err) {
             view.showError(err);

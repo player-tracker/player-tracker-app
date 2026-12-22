@@ -10,6 +10,7 @@
 
 import { t } from './i18n.js';
 import { formatPiasters, egpToPiasters, piastersToEgpInput } from './money.js';
+import { newOpId } from '../../app/offline.js';
 
 function h(doc, tag, props = {}, children = []) {
   const node = doc.createElement(tag);
@@ -32,7 +33,9 @@ async function call(ctx, path, options = {}) {
     }
     return { ok: true, data: res.data };
   } catch (e) {
-    return { ok: false, code: 'default', message: String(e && e.message ? e.message : e) };
+    // A connection failure has to stay recognisable: the payment screen keeps the payment on the
+    // device instead of telling the coach it failed.
+    return { ok: false, code: (e && e.code) || 'default', message: String(e && e.message ? e.message : e) };
   }
 }
 
@@ -159,16 +162,25 @@ export function mount(el, ctx) {
       if (event) event.preventDefault();
       const piasters = egpToPiasters(amountInput.value);
       if (piasters === null || piasters <= 0) { setErr(tr.errors.invalid_request); return; }
-      const r = await call(ctx, '/api/payments', {
-        method: 'POST',
-        body: {
-          invoice_id: invoiceInput.value.trim(),
-          date: dateInput.value.trim(),
-          amount_piasters: piasters,
-          method: methodSelect.value,
-          reference: refInput.value.trim(),
-        },
-      });
+      // The id is made here, once. If the connection drops and the payment is sent later, the same
+      // id arrives with it, so a retry cannot record the same money twice.
+      const id = newOpId();
+      const body = {
+        id,
+        invoice_id: invoiceInput.value.trim(),
+        date: dateInput.value.trim(),
+        amount_piasters: piasters,
+        method: methodSelect.value,
+        reference: refInput.value.trim(),
+      };
+      const r = await call(ctx, '/api/payments', { method: 'POST', body });
+      if (!r.ok && r.code === 'network_error' && ctx.offline) {
+        await ctx.offline.queue('payment', body, id);
+        invoiceInput.value = ''; amountInput.value = ''; dateInput.value = '';
+        setErr('');
+        form.appendChild(h(doc, 'p', { class: 'pt-note', text: tr.queued }));
+        return;
+      }
       if (!r.ok) { setErr(errorText(r.code)); return; }
       setErr('');
       invoiceInput.value = ''; amountInput.value = ''; refInput.value = '';
