@@ -332,9 +332,11 @@ function playerDoc(L, report) {
   const standard = report.height_standard;
   if (standard?.delta_cm != null) {
     const delta = Number(standard.delta_cm);
-    const deltaText = delta > 0 ? `+${delta}` : String(delta);
+    // A signed number reverses inside a right-to-left run (it printed "9-" for -9),
+    // so the sign is said in words, the same wording the player row uses.
+    const word = delta > 0 ? t('msg.heightAbove') : delta < 0 ? t('msg.heightBelow') : t('msg.heightEqual');
     measurements.push(`${t('label.heightStandard')} ${fmt(standard.min_height_cm, t)} ${t('unit.cm')}`,
-      `${t('label.heightDelta')} ${deltaText} ${t('unit.cm')}`);
+      delta === 0 ? word : `${word} ${fmt(Math.abs(delta), t)} ${t('unit.cm')}`);
   }
   if (measurements.length) {
     rtl(L.doc, measurements.join('  ·  '), L.right, L.y, 10, { color: NAVY });
