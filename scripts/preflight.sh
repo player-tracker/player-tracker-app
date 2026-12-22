@@ -51,6 +51,18 @@ echo "== import graph =="
 if python3 scripts/verify-imports.py --local; then :; else fail=1; fi
 
 echo
+echo "== browser files parse =="
+# A syntax error in the shell is a blank screen in production and no unit test sees it, because
+# nothing in node loads a file that touches the DOM. Parse them here, as modules.
+tmpdir=$(mktemp -d)
+for f in web/app/shell.js web/app/offline.js web/sw.js web/modules/core/index.js; do
+  target="$tmpdir/$(basename "$f" .js).mjs"
+  cp "$f" "$target"
+  if node --check "$target" >/dev/null 2>&1; then echo "  ok $f"; else echo "FAIL parse $f"; node --check "$target" || true; fail=1; fi
+done
+rm -rf "$tmpdir"
+
+echo
 echo "== unit tests (no network, no database) =="
 if node --test tests/error-contract.test.mjs tests/test_money_and_hmac.test.mjs web/modules/core/tests/api.test.mjs 2>&1 | tail -8; then :; else fail=1; fi
 

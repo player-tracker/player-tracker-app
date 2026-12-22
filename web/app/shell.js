@@ -214,15 +214,7 @@ function renderLogin(message, kind) {
       const out = await call('/api/login', { method: 'POST', body: { email: email.value.trim(), password: password.value } });
       state.token = out.token;
       sessionStorage.setItem(TOKEN_KEY, out.token);
-      await // The app is installable and opens offline: the worker caches the shell and the screens already
-// used, and never caches data.
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
-}
-
-window.addEventListener('online', () => syncNow());
-
-boot();
+      await boot();
     } catch (err) {
       msg.textContent = err.code === 'invalid_credentials' ? t('wrongLogin') : err.message || t('wrongLogin');
     } finally {
@@ -563,5 +555,14 @@ window.addEventListener('hashchange', () => {
   const id = (location.hash || '').replace('#', '');
   if (id && id !== state.active && state.go) state.go(id);
 });
+
+// The app is installable and opens offline: the worker caches the shell and the screens already
+// used, and never caches data.
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+// A queued write goes out as soon as the phone has a connection again.
+window.addEventListener('online', () => syncNow());
 
 boot();
