@@ -102,6 +102,24 @@
   white-space: nowrap;
   direction: ltr;
 }
+/* The demo door on the sign-in screen: obvious that it is a demo, separate from real sign-in. */
+.ptx-demo {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--pt-field-border, #d6dee8);
+  display: grid;
+  gap: 6px;
+}
+.ptx-demo-btn {
+  width: 100%;
+}
+.ptx-demo-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--pt-muted);
+}
+
 /* Writes still on the device. Quiet when there is nothing to say, visible when there is. */
 .ptx-sync {
   font-size: var(--pt-fs-sm);

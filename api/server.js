@@ -353,6 +353,28 @@ async function register(req, res) {
   send(res, 201, { token, academy_id: ac.data, email: b.email });
 }
 
+// One tap into the demo academy.
+//
+// The account is fixed on the server, in the environment, and the client cannot name it: this
+// endpoint can only ever sign in the demo, so a public button can never open a real academy.
+// Nothing about the credential is in the app bundle or in Git.
+const DEMO_EMAIL = process.env.PT_DEMO_EMAIL || '';
+const DEMO_PASSWORD = process.env.PT_DEMO_PASSWORD || '';
+
+async function demoLogin(req, res) {
+  if (!DEMO_EMAIL || !DEMO_PASSWORD) {
+    return fail(res, 503, 'demo_unavailable', 'the demo account is not configured on this deployment');
+  }
+  if (!(await throttleGate(req, res, DEMO_EMAIL))) return;
+  const r = await supa('/auth/v1/token?grant_type=password', { method: 'POST', body: { email: DEMO_EMAIL, password: DEMO_PASSWORD } });
+  if (r.status >= 400) {
+    await throttleOutcome(req, DEMO_EMAIL, false);
+    return fail(res, 502, 'demo_failed', 'the demo account could not sign in');
+  }
+  await throttleOutcome(req, DEMO_EMAIL, true);
+  send(res, 200, { token: r.data.access_token, refresh_token: r.data.refresh_token, expires_in: r.data.expires_in, demo: true });
+}
+
 async function login(req, res) {
   const b = await readBody(req);
   if (!b || !b.email || !b.password) return fail(res, 400, 'invalid_request', 'email and password are required');
@@ -670,6 +692,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/health') return send(res, 200, { ok: true, service: 'player-tracker-api', commit: COMMIT, started_at: STARTED_AT });
     if (url.pathname === '/api/register' && req.method === 'POST') return register(req, res);
     if (url.pathname === '/api/login' && req.method === 'POST') return login(req, res);
+    if (url.pathname === '/api/demo-login' && req.method === 'POST') return demoLogin(req, res);
     if (url.pathname === '/api/logout' && req.method === 'POST') return logout(req, res, token);
     if (url.pathname === '/api/me' && req.method === 'GET') return me(req, res, token);
     if (url.pathname === '/api/plans' && req.method === 'GET') {

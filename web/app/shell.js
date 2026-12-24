@@ -46,6 +46,10 @@ const S = {
     noAcademy: 'الحساب ده مش مربوط بأكاديمية. كلّم صاحب الأكاديمية يضيفك.',
     wrongLogin: 'البريد أو كلمة السر غلط.',
     networkError: 'مفيش اتصال بالسيرفر. جرّب تاني بعد لحظة.',
+    demoEnter: 'دخول تجريبي',
+    demoNote: 'أكاديمية وهمية للتجربة — بيانات ديمو فقط، مش بيانات أكاديمية حقيقية.',
+    demoFailed: 'الدخول التجريبي مش شغال دلوقتي. جرّب تاني أو ادخل بالإيميل.',
+    demoOff: 'الدخول التجريبي مش متفعّل على النسخة دي.',
     matches: 'المباريات',
     newMatch: 'مباراة جديدة',
     team: 'الفريق',
@@ -83,6 +87,10 @@ const S = {
     noAcademy: 'This account is not attached to an academy yet. Ask the academy owner to add you.',
     wrongLogin: 'Wrong email or password.',
     networkError: 'No connection to the server. Try again in a moment.',
+    demoEnter: 'Enter the demo',
+    demoNote: 'A made-up academy for a look around - demo data only, never a real academy.',
+    demoFailed: 'The demo could not open. Try again, or sign in with your email.',
+    demoOff: 'The demo is not enabled on this deployment.',
     matches: 'Matches',
     newMatch: 'New match',
     team: 'Team',
@@ -191,6 +199,32 @@ function renderLogin(message, kind) {
     el('label', {}, el('span', { text: t('password') }), password),
     msg,
     el('button', { class: 'ptx-btn ptx-btn-primary', type: 'submit', text: t('signInBtn') }),
+    // One tap into the demo academy. It is a fixed demo account on the server: this button cannot
+    // open a real academy, and the screen says plainly that the data is fake.
+    el('div', { class: 'ptx-demo' },
+      el('button', {
+        class: 'ptx-btn ptx-demo-btn',
+        type: 'button',
+        text: t('demoEnter'),
+        onClick: async (event) => {
+          const btn = event.currentTarget;
+          btn.disabled = true;
+          msg.textContent = '';
+          try {
+            const out = await call('/api/demo-login', { method: 'POST' });
+            state.token = out.token;
+            sessionStorage.setItem(TOKEN_KEY, out.token);
+            await boot();
+          } catch (err) {
+            msg.textContent = err.code === 'demo_unavailable' ? t('demoOff') : t('demoFailed');
+            msg.dataset.kind = 'err';
+          } finally {
+            btn.disabled = false;
+          }
+        },
+      }),
+      el('p', { class: 'ptx-demo-note', text: t('demoNote') }),
+    ),
     el('button', {
       class: 'ptx-login-switch',
       type: 'button',
