@@ -195,15 +195,15 @@ export const moneyScreen = {
         submitLabel: t('common.save'),
         cancelLabel: t('common.cancel'),
         build: () => [
-          field({ label: t('money.date'), input: textInput({ type: 'date', value: draft.date, onInput: (e) => { draft.date = e.target.value; } }) }),
+          field({ label: t('money.date'), input: textInput({ type: 'date', value: draft.date, onInput: (value) => { draft.date = value; } }) }),
           field({
             label: t('money.category'),
             input: h('select', { class: 'ptc-input', onChange: (e) => { draft.category = e.target.value; } },
               ...CATEGORIES.map((c) => h('option', { value: c, text: t(`money.cat.${c}`), selected: c === draft.category }))),
           }),
-          field({ label: t('money.amountEgp'), input: textInput({ type: 'number', value: draft.amount, placeholder: '0.00', onInput: (e) => { draft.amount = e.target.value; } }) }),
-          field({ label: t('money.payee'), input: textInput({ value: draft.payee, placeholder: t('money.payeeHint'), onInput: (e) => { draft.payee = e.target.value; } }) }),
-          field({ label: t('money.note'), input: textInput({ value: draft.note, onInput: (e) => { draft.note = e.target.value; } }) }),
+          field({ label: t('money.amountEgp'), input: textInput({ type: 'number', value: draft.amount, placeholder: '0.00', onInput: (value) => { draft.amount = value; } }) }),
+          field({ label: t('money.payee'), input: textInput({ value: draft.payee, placeholder: t('money.payeeHint'), onInput: (value) => { draft.payee = value; } }) }),
+          field({ label: t('money.note'), input: textInput({ value: draft.note, onInput: (value) => { draft.note = value; } }) }),
         ],
         onSubmit: async () => {
           const piasters = Math.round(Number(draft.amount) * 100);
@@ -225,11 +225,11 @@ export const moneyScreen = {
         submitLabel: t('common.save'),
         cancelLabel: t('common.cancel'),
         build: () => [
-          field({ label: t('money.staff'), input: textInput({ value: draft.staff_name, placeholder: t('money.staffHint'), onInput: (e) => { draft.staff_name = e.target.value; } }) }),
-          field({ label: t('money.salaryMonth'), input: textInput({ value: draft.month, placeholder: 'YYYY-MM', onInput: (e) => { draft.month = e.target.value; } }) }),
-          field({ label: t('money.amountEgp'), input: textInput({ type: 'number', value: draft.amount, placeholder: '0.00', onInput: (e) => { draft.amount = e.target.value; } }) }),
-          field({ label: t('money.paidOn'), input: textInput({ type: 'date', value: draft.paid_on, onInput: (e) => { draft.paid_on = e.target.value; } }) }),
-          field({ label: t('money.note'), input: textInput({ value: draft.note, onInput: (e) => { draft.note = e.target.value; } }) }),
+          field({ label: t('money.staff'), input: textInput({ value: draft.staff_name, placeholder: t('money.staffHint'), onInput: (value) => { draft.staff_name = value; } }) }),
+          field({ label: t('money.salaryMonth'), input: textInput({ value: draft.month, placeholder: 'YYYY-MM', onInput: (value) => { draft.month = value; } }) }),
+          field({ label: t('money.amountEgp'), input: textInput({ type: 'number', value: draft.amount, placeholder: '0.00', onInput: (value) => { draft.amount = value; } }) }),
+          field({ label: t('money.paidOn'), input: textInput({ type: 'date', value: draft.paid_on, onInput: (value) => { draft.paid_on = value; } }) }),
+          field({ label: t('money.note'), input: textInput({ value: draft.note, onInput: (value) => { draft.note = value; } }) }),
         ],
         onSubmit: async () => {
           const piasters = Math.round(Number(draft.amount) * 100);

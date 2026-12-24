@@ -122,15 +122,15 @@ export const practiceScreen = {
           }),
           field({
             label: t('practice.duration'),
-            input: textInput({ type: 'number', value: String(state.duration), min: 15, max: 240, onInput: (event) => {
-              state.duration = Number(event.target.value) || 0;
+            input: textInput({ type: 'number', value: String(state.duration), min: 15, max: 240, onInput: (value) => {
+              state.duration = Number(value) || 0;
               repaintTiming();
             } }),
           }),
         ),
         field({
           label: t('practice.objectives'),
-          input: textInput({ value: state.objectives, placeholder: t('practice.objectivesHint'), onInput: (event) => { state.objectives = event.target.value; } }),
+          input: textInput({ value: state.objectives, placeholder: t('practice.objectivesHint'), onInput: (value) => { state.objectives = value; } }),
         }),
         (timingHost = h('div', { class: 'ptc-plan-timing', id: 'ptc-plan-timing' }, timingNode(timing))),
       );
@@ -188,7 +188,7 @@ export const practiceScreen = {
       const node = h('div', { class: 'ptc-plan-row', draggable: 'true', 'data-index': String(index) },
         h('div', { class: 'ptc-plan-row-head' },
           h('span', { class: 'ptc-plan-order', text: String(index + 1) }),
-          textInput({ value: row.name || '', placeholder: t('practice.drillName'), onInput: (event) => { row.name = event.target.value; } }),
+          textInput({ value: row.name || '', placeholder: t('practice.drillName'), onInput: (value) => { row.name = value; } }),
           h('div', { class: 'ptc-plan-row-actions' },
             iconBtn('▲', t('practice.up'), () => { state.parts = moveItem(state.parts, index, index - 1); refresh(); }),
             iconBtn('▼', t('practice.down'), () => { state.parts = moveItem(state.parts, index, index + 1); refresh(); }),
@@ -198,13 +198,13 @@ export const practiceScreen = {
         h('div', { class: 'ptc-plan-grid' },
           field({ label: t('practice.part'), input: selectEl(partOptions, row.category || '', (value) => { row.category = value; row.skill = null; refresh(); }) }),
           field({ label: t('practice.skill'), input: selectEl([{ value: '', text: t('practice.noSkill') }, ...skills], row.skill || '', (value) => { row.skill = value || null; }) }),
-          field({ label: t('practice.minutes'), input: textInput({ type: 'number', value: String(row.minutes || 0), min: 1, onInput: (event) => { row.minutes = Number(event.target.value) || 0; repaintTiming(); } }) }),
-          field({ label: t('practice.sets'), input: textInput({ type: 'number', value: row.sets == null ? '' : String(row.sets), min: 1, onInput: (event) => { row.sets = event.target.value === '' ? null : Number(event.target.value); } }) }),
-          field({ label: t('practice.reps'), input: textInput({ type: 'number', value: row.reps == null ? '' : String(row.reps), min: 1, onInput: (event) => { row.reps = event.target.value === '' ? null : Number(event.target.value); } }) }),
-          field({ label: t('practice.rest'), input: textInput({ type: 'number', value: row.rest_seconds == null ? '' : String(row.rest_seconds), min: 0, onInput: (event) => { row.rest_seconds = event.target.value === '' ? null : Number(event.target.value); } }) }),
+          field({ label: t('practice.minutes'), input: textInput({ type: 'number', value: String(row.minutes || 0), min: 1, onInput: (value) => { row.minutes = Number(value) || 0; repaintTiming(); } }) }),
+          field({ label: t('practice.sets'), input: textInput({ type: 'number', value: row.sets == null ? '' : String(row.sets), min: 1, onInput: (value) => { row.sets = value === '' ? null : Number(value); } }) }),
+          field({ label: t('practice.reps'), input: textInput({ type: 'number', value: row.reps == null ? '' : String(row.reps), min: 1, onInput: (value) => { row.reps = value === '' ? null : Number(value); } }) }),
+          field({ label: t('practice.rest'), input: textInput({ type: 'number', value: row.rest_seconds == null ? '' : String(row.rest_seconds), min: 0, onInput: (value) => { row.rest_seconds = value === '' ? null : Number(value); } }) }),
           field({ label: t('practice.intensity'), input: selectEl([{ value: '', text: t('practice.noIntensity') }, ...INTENSITIES.map((item) => ({ value: item.id, text: label(INTENSITIES, item.id, view.locale) }))], row.intensity || '', (value) => { row.intensity = value || null; }) }),
         ),
-        field({ label: t('practice.note'), input: textInput({ value: row.coach_note || '', placeholder: t('practice.noteHint'), onInput: (event) => { row.coach_note = event.target.value; } }) }),
+        field({ label: t('practice.note'), input: textInput({ value: row.coach_note || '', placeholder: t('practice.noteHint'), onInput: (value) => { row.coach_note = value; } }) }),
       );
 
       node.addEventListener('dragstart', (event) => { event.dataTransfer.setData('text/plain', String(index)); node.classList.add('is-dragging'); });
