@@ -57,6 +57,7 @@ export function icon(name, size = 20) {
     menu: 'M4 7h16M4 12h16M4 17h16',
     globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3c2.5 2.6 2.5 15.4 0 18M12 3c-2.5 2.6-2.5 15.4 0 18',
     logout: 'M15 12H4M9 7l-5 5 5 5M14 4h5v16h-5',
+    bell: 'M12 4a5 5 0 0 0-5 5v4l-2 3h14l-2-3V9a5 5 0 0 0-5-5zM9.5 19a2.5 2.5 0 0 0 5 0',
   };
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');

@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-11';
+const BUILD = 'pt-build-13';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v12';
+const BUILD_TAG = 'v13';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -132,6 +132,33 @@ const S = {
     statusLabel: 'الحالة',
     pendingSync: '{n} تسجيل على الجهاز، لسه ما اتزامنش.',
     syncRejected: '{n} تسجيل رفضه السيرفر، افتحه وصحّحه.',
+    notif: 'التغييرات',
+    notifTitle: 'آخر التغييرات',
+    notifEmpty: 'مفيش تغييرات لسه.',
+    notifMark: 'علّم الكل كمقروء',
+    notifFailed: 'مش قادر أحمّل التغييرات دلوقتي.',
+    notifNew: '{n} جديد',
+    notifNow: 'دلوقتي',
+    notifMinAgo: 'قبل {n} دقيقة',
+    notifHourAgo: 'قبل {n} ساعة',
+    notifDayAgo: 'قبل {n} يوم',
+    'act.INSERT': 'إضافة',
+    'act.UPDATE': 'تعديل',
+    'act.DELETE': 'حذف',
+    'ent.teams': 'فريق',
+    'ent.players': 'لاعب',
+    'ent.sessions': 'حصة',
+    'ent.session_parts': 'جزء حصة',
+    'ent.attendance': 'حضور',
+    'ent.evaluations': 'تقييم',
+    'ent.games': 'مباراة',
+    'ent.game_stats': 'إحصائية',
+    'ent.invoices': 'فاتورة',
+    'ent.payments': 'دفعة',
+    'ent.members': 'عضو',
+    'ent.guardian_consents': 'موافقة',
+    'ent.courts': 'ملعب',
+    'ent.team_coaches': 'مدرب فريق',
   },
   en: {
     appName: 'HOOPMOVA',
@@ -179,6 +206,33 @@ const S = {
     statusLabel: 'Status',
     pendingSync: '{n} record(s) on this device, not synced yet.',
     syncRejected: '{n} record(s) the server refused - open and fix them.',
+    notif: 'Changes',
+    notifTitle: 'Recent changes',
+    notifEmpty: 'No changes yet.',
+    notifMark: 'Mark all as read',
+    notifFailed: 'Could not load the changes right now.',
+    notifNew: '{n} new',
+    notifNow: 'just now',
+    notifMinAgo: '{n}m ago',
+    notifHourAgo: '{n}h ago',
+    notifDayAgo: '{n}d ago',
+    'act.INSERT': 'added',
+    'act.UPDATE': 'updated',
+    'act.DELETE': 'deleted',
+    'ent.teams': 'Team',
+    'ent.players': 'Player',
+    'ent.sessions': 'Session',
+    'ent.session_parts': 'Session part',
+    'ent.attendance': 'Attendance',
+    'ent.evaluations': 'Evaluation',
+    'ent.games': 'Match',
+    'ent.game_stats': 'Box score line',
+    'ent.invoices': 'Invoice',
+    'ent.payments': 'Payment',
+    'ent.members': 'Member',
+    'ent.guardian_consents': 'Consent',
+    'ent.courts': 'Court',
+    'ent.team_coaches': 'Team coach',
   },
 };
 
@@ -715,6 +769,164 @@ function renderApp() {
     }
   });
 
+  // ---- changes: the audit log, in the header ---------------------------------------------------
+  // Every write in the academy leaves a row in audit_log, and the database lets the owner read it.
+  // The bell lists the newest rows and counts the ones that arrived since this device last looked.
+  // Nothing is pushed and nothing leaves the app. A user the database refuses (a coach, a parent)
+  // gets a 403, and then the bell is not in the page at all: no bell that opens onto a refusal.
+  const NOTIF_KEY = 'pt.notif.seen';
+  const notif = { rows: [], allowed: false, open: false, failed: false };
+
+  function notifSeen() {
+    try { return localStorage.getItem(NOTIF_KEY) || ''; } catch (err) { return ''; }
+  }
+  function notifStamp(row) {
+    return (row && row.created_at) || '';
+  }
+  function notifUnread() {
+    const seen = notifSeen();
+    return notif.rows.filter((r) => notifStamp(r) > seen).length;
+  }
+  // A change said in words, never as the database's own word for it: "Player added", not "INSERT".
+  function notifLine(row) {
+    const act = t('act.' + String(row.action || '').toUpperCase());
+    const ent = t('ent.' + String(row.entity || ''));
+    if (act.startsWith('act.') || ent.startsWith('ent.')) return String(row.entity || '');
+    return state.locale === 'ar' ? `${act} ${ent}` : `${ent} ${act}`;
+  }
+  function notifWhen(row) {
+    const at = Date.parse(notifStamp(row));
+    if (!at) return '';
+    const mins = Math.max(0, Math.round((Date.now() - at) / 60000));
+    if (mins < 1) return t('notifNow');
+    if (mins < 60) return t('notifMinAgo').replace('{n}', String(mins));
+    const hours = Math.round(mins / 60);
+    if (hours < 24) return t('notifHourAgo').replace('{n}', String(hours));
+    return t('notifDayAgo').replace('{n}', String(Math.round(hours / 24)));
+  }
+
+  const bellBadge = el('span', { class: 'ptx-bell-badge', attrs: { hidden: 'hidden' } });
+  const notifBody = el('div', { class: 'ptx-notif-body' });
+  const notifPanel = el(
+    'div',
+    { class: 'ptx-notif', attrs: { hidden: 'hidden', role: 'dialog', 'aria-label': t('notifTitle') } },
+    el(
+      'div',
+      { class: 'ptx-notif-head' },
+      el('strong', { text: t('notifTitle') }),
+      el('button', { class: 'ptx-notif-mark', type: 'button', text: t('notifMark'), onClick: () => markAllSeen() }),
+    ),
+    notifBody,
+  );
+  const bell = el(
+    'button',
+    {
+      class: 'ptx-bell',
+      type: 'button',
+      attrs: { 'aria-label': t('notif'), title: t('notif'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false', hidden: 'hidden' },
+      onClick: () => toggleNotif(),
+    },
+    icon('bell', 20),
+    bellBadge,
+  );
+
+  function paintBell() {
+    if (!notif.allowed) return;
+    bell.removeAttribute('hidden');
+    const n = notifUnread();
+    if (n > 0) {
+      bellBadge.textContent = n > 9 ? '9+' : String(n);
+      bellBadge.removeAttribute('hidden');
+      bell.dataset.unread = 'true';
+    } else {
+      bellBadge.textContent = '';
+      bellBadge.setAttribute('hidden', 'hidden');
+      delete bell.dataset.unread;
+    }
+  }
+
+  function paintNotif() {
+    if (notif.failed) {
+      notifBody.replaceChildren(el('p', { class: 'ptx-notif-note', text: t('notifFailed') }));
+      return;
+    }
+    if (!notif.rows.length) {
+      notifBody.replaceChildren(el('p', { class: 'ptx-notif-note', text: t('notifEmpty') }));
+      return;
+    }
+    const seen = notifSeen();
+    notifBody.replaceChildren(
+      ...notif.rows.map((row) =>
+        el(
+          'div',
+          { class: `ptx-notif-row${notifStamp(row) > seen ? ' is-new' : ''}` },
+          el('span', { class: 'ptx-notif-what', text: notifLine(row) }),
+          el('span', { class: 'ptx-notif-when', text: notifWhen(row) }),
+        ),
+      ),
+    );
+  }
+
+  async function loadNotif() {
+    if (!state.token) return;
+    try {
+      const data = await api.request('GET', '/api/audit', { query: { select: 'created_at,action,entity,entity_id', order: 'created_at.desc', limit: 20 } });
+      // the generic list endpoint answers with the rows themselves; older wrappers answer {rows}
+      notif.rows = Array.isArray(data) ? data : (data && data.rows) || [];
+      notif.allowed = true;
+      notif.failed = false;
+    } catch (err) {
+      // A refusal is not an empty list: the owner sees the bell, everybody else does not.
+      if (err && (err.status === 403 || err.status === 401 || err.isRefusal)) {
+        notif.allowed = false;
+        bell.setAttribute('hidden', 'hidden');
+        return;
+      }
+      notif.allowed = true;
+      notif.failed = true;
+    }
+    paintBell();
+    if (notif.open) paintNotif();
+  }
+
+  function setNotifOpen(open) {
+    notif.open = open;
+    bell.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open) {
+      notifPanel.removeAttribute('hidden');
+      paintNotif();
+    } else {
+      notifPanel.setAttribute('hidden', 'hidden');
+    }
+  }
+
+  async function toggleNotif() {
+    if (notif.open) return setNotifOpen(false);
+    setNotifOpen(true);
+    await loadNotif();
+  }
+
+  function markAllSeen() {
+    const newest = notif.rows.map(notifStamp).sort().pop();
+    if (newest) {
+      try { localStorage.setItem(NOTIF_KEY, newest); } catch (err) { /* no storage: the badge just stays */ }
+    }
+    paintBell();
+    paintNotif();
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!notif.open) return;
+    if (notifPanel.contains(event.target) || bell.contains(event.target)) return;
+    setNotifOpen(false);
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && notif.open) {
+      event.preventDefault();
+      setNotifOpen(false);
+    }
+  });
+
   const header = el(
     'header',
     { class: 'ptx-header' },
@@ -736,13 +948,15 @@ function renderApp() {
       'div',
       { class: 'ptx-right' },
       el('span', { class: 'ptx-sync', attrs: { role: 'status', 'aria-live': 'polite' } }),
+      bell,
     ),
   );
 
-  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host), scrim, drawer, buildTag());
+  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host), scrim, drawer, notifPanel, buildTag());
   paintDrawer();
   state.syncChip = document.querySelector('.ptx-sync');
   paintSync();
+  loadNotif();
 
   function go(id, nextParams) {
     const screen = screenById(id);

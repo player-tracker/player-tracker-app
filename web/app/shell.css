@@ -502,3 +502,101 @@ body.ptx-drawer-open { overflow: hidden; overscroll-behavior: none; }
   .ptx-drawer { width: min(300px, 84vw); }
   .ptx-drawer-row { padding: 12px 12px; }
 }
+
+/* ---- changes: the bell and its list ---------------------------------------------------------- */
+/* The bell sits in the header beside the sync chip. It is not in the page at all when the
+   database refuses the audit log, so nobody taps a bell that opens onto a refusal. */
+.ptx-bell {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--pt-line, #e3e6ea);
+  background: var(--pt-surface, #fff);
+  color: var(--pt-ink, #06182d);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ptx-bell:hover { background: var(--pt-surface-2, #f5f6f8); }
+.ptx-bell[hidden] { display: none; }
+.ptx-bell-badge {
+  position: absolute;
+  inset-block-start: -4px;
+  inset-inline-end: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--pt-orange-600, #e2571b);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  /* a count is a number: it must not flip inside an Arabic line */
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+.ptx-bell-badge[hidden] { display: none; }
+
+.ptx-notif {
+  position: fixed;
+  z-index: 80;
+  inset-block-start: calc(var(--pt-header-h, 56px) + 6px);
+  inset-inline-end: 12px;
+  width: min(360px, calc(100vw - 24px));
+  max-height: 60vh;
+  overflow: auto;
+  background: var(--pt-surface, #fff);
+  color: var(--pt-ink, #06182d);
+  border: 1px solid var(--pt-line, #e3e6ea);
+  border-radius: 14px;
+  box-shadow: var(--pt-shadow-lg, 0 18px 48px rgba(4, 16, 29, 0.18));
+}
+.ptx-notif[hidden] { display: none; }
+.ptx-notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-block-end: 1px solid var(--pt-line, #e3e6ea);
+  position: sticky;
+  inset-block-start: 0;
+  background: inherit;
+}
+.ptx-notif-mark {
+  border: 0;
+  background: none;
+  color: var(--pt-orange-600, #e2571b);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  padding: 4px;
+}
+.ptx-notif-body { padding: 4px 0; }
+.ptx-notif-note {
+  margin: 0;
+  padding: 14px 12px;
+  color: var(--pt-muted, #5b6b7c);
+  font-size: 14px;
+}
+.ptx-notif-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.ptx-notif-row + .ptx-notif-row { border-block-start: 1px solid var(--pt-line, #e3e6ea); }
+.ptx-notif-row.is-new { background: var(--pt-surface-2, #f5f6f8); }
+.ptx-notif-row.is-new .ptx-notif-what { font-weight: 700; }
+.ptx-notif-when {
+  color: var(--pt-muted, #5b6b7c);
+  font-size: 12px;
+  white-space: nowrap;
+}
