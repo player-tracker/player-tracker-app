@@ -342,3 +342,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* the build on screen: small, quiet, always there. A fresh deploy and a stale phone look the same
+   without it. LTR so the hash is never reordered by the Arabic layout. */
+.ptx-build {
+  position: fixed;
+  inset-inline-start: 8px;
+  bottom: 4px;
+  z-index: 40;
+  direction: ltr;
+  unicode-bidi: isolate;
+  font: 500 10px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--pt-muted, #6b7280);
+  opacity: 0.8;
+  pointer-events: none;
+  user-select: text;
+}

@@ -44,6 +44,31 @@ async function reconcileBuild() {
 
 await reconcileBuild();
 
+// ---- which build is on screen ---------------------------------------------------------------
+// Two deploys look identical on a phone that is holding an old copy, so the running build is
+// printed on every screen: the stamp from this file, and the commit the server itself reports.
+// The server's word wins, because the server is the thing that changed.
+const BUILD_TAG = 'v5';
+let serverCommit = null;
+
+async function loadServerCommit() {
+  if (serverCommit !== null) return serverCommit;
+  try {
+    const res = await fetch('/api/health', { cache: 'no-store' });
+    const data = await res.json();
+    serverCommit = (data && data.commit) || '';
+  } catch (err) {
+    serverCommit = '';
+  }
+  return serverCommit;
+}
+
+function buildTag() {
+  const tag = el('div', { class: 'ptx-build', id: 'pt-build', text: BUILD_TAG + ' · …', attrs: { dir: 'ltr' } });
+  loadServerCommit().then((commit) => { if (commit) tag.textContent = BUILD_TAG + ' · ' + commit; });
+  return tag;
+}
+
 const params = new URLSearchParams(location.search);
 // Same origin by default (the API serves this page), overridable for local work: /app.html?api=http://localhost:8080
 const API_BASE = (params.get('api') || localStorage.getItem('pt.api') || '').replace(/\/$/, '');
@@ -299,7 +324,7 @@ function renderLogin(message, kind) {
     }
   });
 
-  document.body.replaceChildren(el('div', { class: 'ptx-login' }, form));
+  document.body.replaceChildren(el('div', { class: 'ptx-login' }, form), buildTag());
   email.focus();
 }
 
@@ -357,7 +382,7 @@ function renderRegister(message) {
     }
   });
 
-  document.body.replaceChildren(el('div', { class: 'ptx-login' }, form));
+  document.body.replaceChildren(el('div', { class: 'ptx-login' }, form), buildTag());
   academy.focus();
 }
 
@@ -577,7 +602,7 @@ function renderApp() {
     ),
   );
 
-  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host));
+  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host), buildTag());
   paintNav();
   state.syncChip = document.querySelector('.ptx-sync');
   paintSync();
