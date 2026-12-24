@@ -12,6 +12,8 @@ export const dashboardScreen = {
   titleKey: 'nav.dashboard',
 
   mount(root, ctx) {
+    // the faint court behind the cards belongs to this screen only
+    root.classList.add('ptx-dash');
     const view = createView(root, ctx, { titleKey: 'dashboard.title', iconName: 'grid' });
 
     const load = () => loadDashboard(ctx.api);
