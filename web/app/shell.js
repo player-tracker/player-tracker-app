@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-7';
+const BUILD = 'pt-build-8';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v7';
+const BUILD_TAG = 'v8';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -598,12 +598,26 @@ function renderApp() {
     document.body.classList.toggle('ptx-drawer-open', open);
     if (open) {
       drawer.removeAttribute('hidden');
+      scrim.removeAttribute('hidden');
+      // the panel starts off-canvas, so the slide is one frame behind the unhide
+      requestAnimationFrame(() => {
+        drawer.classList.add('is-open');
+        scrim.classList.add('is-open');
+      });
       const closeBtn = drawer.querySelector('.ptx-drawer-close');
       if (closeBtn) closeBtn.focus();
-    } else {
-      drawer.setAttribute('hidden', 'hidden');
-      if (document.activeElement && drawer.contains(document.activeElement)) menuBtn.focus();
+      return;
     }
+    drawer.classList.remove('is-open');
+    scrim.classList.remove('is-open');
+    // hidden is what actually takes it out of the page: a phone never keeps a closed drawer in flow
+    const hide = () => {
+      drawer.setAttribute('hidden', 'hidden');
+      scrim.setAttribute('hidden', 'hidden');
+    };
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) hide();
+    else setTimeout(hide, 240);
+    if (document.activeElement && drawer.contains(document.activeElement)) menuBtn.focus();
   }
 
   function drawerRow(id) {
@@ -725,7 +739,7 @@ function renderApp() {
     ),
   );
 
-  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host, scrim, drawer), buildTag());
+  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host), scrim, drawer, buildTag());
   paintDrawer();
   state.syncChip = document.querySelector('.ptx-sync');
   paintSync();
@@ -733,6 +747,7 @@ function renderApp() {
   function go(id, nextParams) {
     const screen = screenById(id);
     if (!screen) return;
+    if (drawerOpen) setDrawer(false);
     if (state.screen && state.screen.destroy) state.screen.destroy();
     state.active = id;
     if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
