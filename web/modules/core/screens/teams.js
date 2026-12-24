@@ -10,6 +10,9 @@ export const teamsScreen = {
 
   mount(root, ctx) {
     const view = createView(root, ctx, { titleKey: 'teams.title', subtitleKey: 'teams.subtitle', iconName: 'team' });
+    // the branch list the form's picker is built from; paint() receives it but openForm() runs
+    // outside paint, so it is kept here as well
+    let branchList = [];
 
     async function load() {
       const [teams, players, branches] = await Promise.all([
@@ -24,6 +27,7 @@ export const teamsScreen = {
         counts.set(player.team_id, (counts.get(player.team_id) || 0) + 1);
       }
       const branchName = new Map((branches || []).map((b) => [b.id, b.name]));
+      branchList = branches || [];
       return { teams: teams || [], counts, branches: branches || [], branchName };
     }
 
@@ -103,7 +107,7 @@ export const teamsScreen = {
             }),
             // The branch is optional: a coach can write the team now and say where it trains later,
             // and the branches screen shows how many are still waiting for one.
-            branches.length
+            branchList.length
               ? field({
                   label: t('teams.branch'),
                   hint: t('teams.branchHint'),
@@ -113,7 +117,7 @@ export const teamsScreen = {
                     onChange: (v) => (draft.branch_id = v),
                     options: [
                       { value: '', label: t('teams.noBranch') },
-                      ...branches.map((b) => ({ value: b.id, label: b.name })),
+                      ...branchList.map((b) => ({ value: b.id, label: b.name })),
                     ],
                   }),
                 })
