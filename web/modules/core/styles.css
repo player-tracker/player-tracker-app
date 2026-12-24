@@ -1703,3 +1703,16 @@ html.tab-hidden .ptc-hero-ball { animation-play-state: paused; }
   }
   .ptc-table tr.ptc-total-row { background: var(--ptc-surface-2, #f2f5f9); }
 }
+
+/* The screen header on a phone: the title takes its own line and the actions take the next one at
+   the full width, so two buttons never sit half off the right edge of a 360px screen. */
+@media (max-width: 639px) {
+  .ptc-head-actions {
+    width: 100%;
+    min-width: 0;
+  }
+  .ptc-head-actions > .ptc-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
