@@ -8,7 +8,7 @@
 //     than an honest "no connection": the request goes to the network, and when there is no
 //     network the worker answers 503 so the app can queue the write instead of showing fake data.
 
-const CACHE = 'pt-shell-v5';
+const CACHE = 'pt-shell-v6';
 const SHELL = [
   '/app.html',
   '/app/shell.js',
@@ -30,6 +30,12 @@ const SHELL = [
   '/assets/fonts/almarai-800-arabic.woff2?v=5',
   '/assets/fonts/almarai-400-latin.woff2?v=5',
   '/assets/fonts/almarai-700-latin.woff2?v=5',
+  '/assets/fonts/russo-one-400.woff2?v=6',
+  '/assets/fonts/poppins-400.woff2?v=6',
+  '/assets/fonts/poppins-500.woff2?v=6',
+  '/assets/fonts/poppins-600.woff2?v=6',
+  '/assets/fonts/poppins-700.woff2?v=6',
+  '/assets/fonts/poppins-800.woff2?v=6',
 ];
 
 self.addEventListener('install', (event) => {

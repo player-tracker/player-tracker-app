@@ -358,3 +358,57 @@
   pointer-events: none;
   user-select: text;
 }
+
+/* the square with three dots: everything that is not one of the four daily tabs. It sits at the end
+   of the nav (the inline-end side, so it follows the language) and opens a panel under itself. */
+.ptx-more {
+  position: relative;
+  display: inline-flex;
+}
+.ptx-more-btn {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--pt-line, #e3e6ea);
+  background: var(--pt-surface, #fff);
+  color: var(--pt-ink, #06182d);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  line-height: 1;
+}
+.ptx-more-btn:hover { background: var(--pt-surface-2, #f5f6f8); }
+.ptx-more-btn[aria-expanded='true'] { background: var(--pt-surface-2, #f5f6f8); border-color: var(--pt-accent, #f97316); }
+/* the screen on show lives inside the menu: the button says so without opening it */
+.ptx-more.is-current .ptx-more-btn { border-color: var(--pt-accent, #f97316); color: var(--pt-accent, #f97316); }
+.ptx-more-dots { font-size: 22px; transform: translateY(-2px); }
+.ptx-more-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  min-width: 190px;
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+  background: var(--pt-surface, #fff);
+  border: 1px solid var(--pt-line, #e3e6ea);
+  border-radius: 14px;
+  box-shadow: 0 14px 34px rgba(6, 24, 45, 0.16);
+  z-index: 60;
+}
+.ptx-more-menu[hidden] { display: none; }
+.ptx-more-item {
+  text-align: start;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ptx-more-item:hover,
+.ptx-more-item:focus-visible { background: var(--pt-surface-2, #f5f6f8); }
+.ptx-more-item[aria-current='page'] { color: var(--pt-accent, #f97316); font-weight: 700; }

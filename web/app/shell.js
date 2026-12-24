@@ -19,7 +19,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-5';
+const BUILD = 'pt-build-6';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -48,7 +48,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v5';
+const BUILD_TAG = 'v6';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -87,6 +87,7 @@ const state = {
 const S = {
   ar: {
     appName: 'Player Tracker',
+    moreNav: 'المزيد',
     signIn: 'تسجيل الدخول',
     email: 'البريد الإلكتروني',
     password: 'كلمة السر',
@@ -128,6 +129,7 @@ const S = {
   },
   en: {
     appName: 'Player Tracker',
+    moreNav: 'More',
     signIn: 'Sign in',
     email: 'Email',
     password: 'Password',
@@ -552,19 +554,79 @@ function renderApp() {
   const host = el('main', { class: 'ptx-screen', id: 'pt-screen' });
   const nav = el('nav', { class: 'ptx-nav', attrs: { role: 'tablist' } });
 
+  // The dashboard opens clean: four tabs the coach lives in, and one square button with three dots
+  // for the rest (training, attendance, courts, practice plan, player development). The menu closes
+  // on a second press, on a pick, on Escape and on a click outside, so it can never trap the screen.
+  const PRIMARY = ['dashboard', 'teams', 'players', 'matches'];
+  let menuOpen = false;
+
+  const menuPanel = el('div', { class: 'ptx-more-menu', attrs: { role: 'menu', 'aria-label': t('moreNav'), hidden: 'hidden' } });
+  const moreBtn = el('button', {
+    class: 'ptx-more-btn',
+    type: 'button',
+    attrs: { 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': t('moreNav'), title: t('moreNav') },
+    onClick: (event) => {
+      event.stopPropagation();
+      setMenu(!menuOpen);
+    },
+  }, el('span', { class: 'ptx-more-dots', attrs: { 'aria-hidden': 'true' }, text: '\u22EF' }));
+  const moreWrap = el('div', { class: 'ptx-more' }, moreBtn, menuPanel);
+
+  function setMenu(open) {
+    menuOpen = open;
+    moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    moreWrap.classList.toggle('is-open', open);
+    if (open) menuPanel.removeAttribute('hidden');
+    else menuPanel.setAttribute('hidden', 'hidden');
+    if (open) {
+      const first = menuPanel.querySelector('button');
+      if (first) first.focus();
+    }
+  }
+
   function paintNav() {
-    nav.replaceChildren(
-      ...NAV().map((item) =>
+    const items = NAV();
+    const primary = items.filter((item) => PRIMARY.includes(item.id));
+    const secondary = items.filter((item) => !PRIMARY.includes(item.id));
+    const tab = (item) =>
+      el('button', {
+        class: 'ptx-tab',
+        type: 'button',
+        text: item.title,
+        attrs: { role: 'tab', 'aria-selected': item.id === state.active ? 'true' : 'false' },
+        onClick: () => go(item.id),
+      });
+
+    menuPanel.replaceChildren(
+      ...secondary.map((item) =>
         el('button', {
-          class: 'ptx-tab',
+          class: 'ptx-more-item',
           type: 'button',
           text: item.title,
-          attrs: { role: 'tab', 'aria-selected': item.id === state.active ? 'true' : 'false' },
-          onClick: () => go(item.id),
+          attrs: { role: 'menuitem', 'aria-current': item.id === state.active ? 'page' : 'false' },
+          onClick: () => {
+            setMenu(false);
+            go(item.id);
+          },
         }),
       ),
     );
+
+    // the square button carries a mark when the screen on show lives inside the menu
+    moreWrap.classList.toggle('is-current', secondary.some((item) => item.id === state.active));
+    nav.replaceChildren(...primary.map(tab), secondary.length ? moreWrap : null);
   }
+
+  // Escape and a click anywhere else both close the menu.
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && menuOpen) {
+      setMenu(false);
+      moreBtn.focus();
+    }
+  });
+  document.addEventListener('click', (event) => {
+    if (menuOpen && !moreWrap.contains(event.target)) setMenu(false);
+  });
 
   const header = el(
     'header',

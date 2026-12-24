@@ -1,0 +1,114 @@
+/* ==========================================================================
+   English typography (SIL OFL 1.1, self-hosted: the app must work offline).
+   Display: Russo One 400 - headings, screen titles, navigation labels.
+   Body:    Poppins 400/500/600/700/800 - body copy, small labels, figures.
+   Arabic is untouched: arabic.css still owns html[lang="ar"].
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Russo One';
+  font-style: normal;
+  font-weight: 400 900; /* single weight: any requested weight maps to this face, never synthesised */
+  font-display: swap;
+  src: url('../fonts/russo-one-400.woff2?v=6') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('../fonts/poppins-400.woff2?v=6') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('../fonts/poppins-500.woff2?v=6') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../fonts/poppins-600.woff2?v=6') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('../fonts/poppins-700.woff2?v=6') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Poppins';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('../fonts/poppins-800.woff2?v=6') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+html[lang="en"] {
+  --pt-font: 'Poppins', system-ui, 'Segoe UI', Arial, sans-serif;
+  --pt-font-display: 'Russo One', 'Poppins', system-ui, 'Segoe UI', Arial, sans-serif;
+}
+
+html[lang="en"] body {
+  font-family: var(--pt-font);
+  font-weight: 400;
+}
+
+/* Screen title, card title, section title - Russo One */
+html[lang="en"] h1,
+html[lang="en"] h2,
+html[lang="en"] h3,
+html[lang="en"] .ptx-title,
+html[lang="en"] .ptc-card-title {
+  font-family: var(--pt-font-display);
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+/* Navigation labels - Russo One */
+html[lang="en"] .ptx-tab,
+html[lang="en"] nav button,
+html[lang="en"] button.ptc-tab {
+  font-family: var(--pt-font-display);
+  font-weight: 400;
+}
+
+/* Figures: Poppins ExtraBold, tabular so a column of results lines up */
+html[lang="en"] .ptc-num,
+html[lang="en"] .ptx-num,
+html[lang="en"] .ptx-score,
+html[lang="en"] .ptx-score-sm,
+html[lang="en"] .score-big,
+html[lang="en"] time {
+  font-family: var(--pt-font);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Buttons and chips stay Poppins SemiBold: Russo One at button size reads as a badge */
+html[lang="en"] .ptx-btn,
+html[lang="en"] .ptc-chip {
+  font-family: var(--pt-font);
+  font-weight: 600;
+}
+
+html[lang="en"] small,
+html[lang="en"] .muted,
+html[lang="en"] .ptc-stat-label,
+html[lang="en"] .ptx-subtitle,
+html[lang="en"] figcaption {
+  font-family: var(--pt-font);
+  font-weight: 500;
+}
