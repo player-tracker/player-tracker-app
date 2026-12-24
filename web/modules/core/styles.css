@@ -1616,3 +1616,43 @@ html.tab-hidden .ptc-hero-ball { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) {
   .ptc-hero-ball { animation: none; inset-inline-start: 12px; }
 }
+
+/* ---- the accounts table ------------------------------------------------------------------- */
+/* Six money columns do not fit a phone. The table scrolls inside its own box instead of widening
+   the page: a page that is wider than the screen drags every dialog off-centre with it. */
+.ptc-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border: 1px solid var(--ptc-border, #e3e6ea);
+  border-radius: var(--ptc-radius-sm, 10px);
+}
+.ptc-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 13px;
+}
+.ptc-table th,
+.ptc-table td {
+  padding: 8px 10px;
+  border-block-end: 1px solid var(--ptc-border, #e3e6ea);
+  text-align: start;
+  white-space: nowrap;
+}
+.ptc-table thead th {
+  background: var(--ptc-surface-2, #f2f5f9);
+  color: var(--ptc-muted, #5b6b7c);
+  font-size: 12px;
+  font-weight: 700;
+}
+.ptc-table tfoot td {
+  font-weight: 700;
+  border-block-start: 2px solid var(--ptc-line-strong, #c8d5e2);
+}
+.ptc-table tbody tr:hover td { background: color-mix(in srgb, var(--ptc-orange, #f2711c) 6%, transparent); }
+/* an amount is one number: "500.00 ج.م" never breaks across two lines */
+.ptc-money {
+  direction: ltr;
+  unicode-bidi: isolate;
+  white-space: nowrap;
+}
