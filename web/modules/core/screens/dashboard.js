@@ -277,9 +277,6 @@ export const dashboardScreen = {
         h(
           'section',
           { class: 'ptc-hero' },
-          // a small ball rolling along the bottom of the navy strip: decoration only, aria-hidden,
-          // and it pauses whenever the tab is not in front of the coach
-          h('span', { class: 'ptc-hero-ball', attrs: { 'aria-hidden': 'true' } }),
           h(
             'div',
             { class: 'ptc-hero-text' },

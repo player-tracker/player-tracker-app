@@ -423,7 +423,7 @@ export function fmtDate(iso, locale = 'ar', opts = { weekday: 'short', day: 'num
   const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
   if (!y || !m || !d) return String(iso);
   try {
-    return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', opts).format(new Date(y, m - 1, d));
+    return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', opts).format(new Date(y, m - 1, d));
   } catch {
     return String(iso);
   }
@@ -433,7 +433,7 @@ export function fmtDate(iso, locale = 'ar', opts = { weekday: 'short', day: 'num
 export function egp(piasters, locale = 'ar') {
   const value = Number(piasters || 0) / 100;
   try {
-    return new Intl.NumberFormat(locale === 'ar' ? 'ar-EG' : 'en-GB', {
+    return new Intl.NumberFormat(locale === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', {
       style: 'currency',
       currency: 'EGP',
       maximumFractionDigits: Number.isInteger(value) ? 0 : 2,

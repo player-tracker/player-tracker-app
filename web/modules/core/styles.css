@@ -1559,6 +1559,8 @@ button.ptc-area:focus-visible {
 .ptc-area-title { font-size: 12px; color: var(--pt-muted, #6b7280); }
 .ptc-area-big { font-size: 22px; font-weight: 800; line-height: 1.1; }
 .ptc-area-sub { font-size: 11.5px; color: var(--pt-muted, #6b7280); }
+/* numbers in the small sub-line keep the text face: the display face's digits blob at this size */
+.ptc-area-sub .ptc-num { font-family: var(--ptc-font); }
 .ptc-area-none { color: var(--pt-muted, #6b7280); }
 .ptc-area-money { font-size: 17px; font-weight: 800; }
 
@@ -1585,40 +1587,9 @@ button.ptc-area:focus-visible {
   .ptx-dash::before { background-size: 190% auto; opacity: 0.1; }
 }
 
-/* The ball on the navy strip. It rides the bottom edge of the banner, under the text, and turns as
-   it goes: two cheap transform animations on one element, no JavaScript loop, no layout work.
-   Hidden from the accessibility tree, still when the tab is in the background (the shell adds
-   .tab-hidden to <html>), and off entirely when the coach asked for reduced motion. */
+/* The navy strip. The old rolling-ball decoration is gone: a lone dot on the card edge read as a
+   stray basketball and cost the screen more than it gave. Nothing animates here any more. */
 .ptc-hero { position: relative; overflow: hidden; }
-.ptc-hero-ball {
-  position: absolute;
-  /* it rides the very bottom edge, small enough to read as a detail on the strip and not as a
-     stray object floating in the card; the shadow ellipse makes it sit on the surface */
-  bottom: 2px;
-  inset-inline-start: 6px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23f97316'/%3E%3Cg fill='none' stroke='%23621a00' stroke-width='1.6'%3E%3Cpath d='M1 16h30M16 1v30'/%3E%3Cpath d='M4 6c6 5 6 15 0 20M28 6c-6 5-6 15 0 20'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: contain;
-  opacity: 0.95;
-  pointer-events: none;
-  z-index: 0;
-  animation: ptc-roll 22s ease-in-out infinite alternate, ptc-spin 3.4s linear infinite;
-  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
-}
-@keyframes ptc-roll {
-  from { inset-inline-start: 6px; }
-  to { inset-inline-start: calc(100% - 18px); }
-}
-@keyframes ptc-spin {
-  from { rotate: 0deg; }
-  to { rotate: 360deg; }
-}
-html.tab-hidden .ptc-hero-ball { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) {
-  .ptc-hero-ball { animation: none; inset-inline-start: 12px; }
-}
 
 /* ---- the accounts table ------------------------------------------------------------------- */
 /* Six money columns do not fit a phone. The table scrolls inside its own box instead of widening
