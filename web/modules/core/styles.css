@@ -338,9 +338,25 @@ body {
 .ptc-chips {
   display: flex;
   gap: 6px;
+  flex-wrap: wrap;
   overflow-x: auto;
   padding-bottom: 2px;
   scrollbar-width: none;
+}
+/* On a phone the team chips stack: every team is visible without a sideways scroll, and a chip
+   never sits half off the screen. Two per row when the names are short, one when they are long. */
+@media (max-width: 639px) {
+  .ptc-chips {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 6px;
+    overflow-x: visible;
+  }
+  .ptc-chip {
+    width: 100%;
+    justify-content: center;
+    text-align: center;
+  }
 }
 .ptc-chips::-webkit-scrollbar {
   display: none;
