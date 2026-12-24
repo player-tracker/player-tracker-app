@@ -10,6 +10,7 @@
 // screens look like the design pass.
 
 import { moduleById, modules, createApi, translate, dirOf } from '../modules/core/index.js';
+import { icon } from '../modules/core/ui.js';
 import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 
 // ---- the build this page is running -------------------------------------------------------
@@ -88,6 +89,11 @@ const S = {
   ar: {
     appName: 'Player Tracker',
     moreNav: 'المزيد',
+    menuTitle: 'القائمة',
+    closeMenu: 'إغلاق القائمة',
+    groupTeam: 'الفريق',
+    groupTraining: 'التدريب والملعب',
+    groupGames: 'المباريات',
     signIn: 'تسجيل الدخول',
     email: 'البريد الإلكتروني',
     password: 'كلمة السر',
@@ -130,6 +136,11 @@ const S = {
   en: {
     appName: 'Player Tracker',
     moreNav: 'More',
+    menuTitle: 'Menu',
+    closeMenu: 'Close menu',
+    groupTeam: 'Team',
+    groupTraining: 'Training and court',
+    groupGames: 'Games',
     signIn: 'Sign in',
     email: 'Email',
     password: 'Password',
@@ -552,85 +563,148 @@ function renderApp() {
   document.documentElement.dir = dirOf(state.locale);
 
   const host = el('main', { class: 'ptx-screen', id: 'pt-screen' });
-  const nav = el('nav', { class: 'ptx-nav', attrs: { role: 'tablist' } });
+  // ---- the drawer ---------------------------------------------------------------------------
+  // The dashboard opens clean. Everything else lives in a drawer that slides in from the side the
+  // language reads from: a round hamburger at the top, the dashboard dimmed behind it, one row per
+  // screen with an icon and a label, the open screen marked, and the account actions folded under
+  // «المزيد» so the list of screens stays short.
+  const GROUPS = () => [
+    { title: t('groupTeam'), items: ['teams', 'players'] },
+    { title: t('groupTraining'), items: ['courts', 'trainings', 'practice', 'attendance', 'evaluations'] },
+    { title: t('groupGames'), items: ['matches'] },
+  ];
 
-  // The dashboard opens clean: four tabs the coach lives in, and one square button with three dots
-  // for the rest (training, attendance, courts, practice plan, player development). The menu closes
-  // on a second press, on a pick, on Escape and on a click outside, so it can never trap the screen.
-  const PRIMARY = ['dashboard', 'teams', 'players', 'matches'];
-  let menuOpen = false;
+  const titleOf = (id) => (NAV().find((item) => item.id === id) || {}).title || id;
+  const iconOf = (id) => (moduleById(id) && moduleById(id).icon) || (id === 'matches' ? 'chart' : 'grid');
 
-  const menuPanel = el('div', { class: 'ptx-more-menu', attrs: { role: 'menu', 'aria-label': t('moreNav'), hidden: 'hidden' } });
-  const moreBtn = el('button', {
-    class: 'ptx-more-btn',
+  let drawerOpen = false;
+  const drawerBody = el('div', { class: 'ptx-drawer-body' });
+  const drawer = el('aside', {
+    class: 'ptx-drawer',
+    attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('menuTitle'), hidden: 'hidden' },
+  }, drawerBody);
+  const scrim = el('div', { class: 'ptx-scrim', onClick: () => setDrawer(false) });
+
+  const menuBtn = el('button', {
+    class: 'ptx-menu-btn',
     type: 'button',
-    attrs: { 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': t('moreNav'), title: t('moreNav') },
-    onClick: (event) => {
-      event.stopPropagation();
-      setMenu(!menuOpen);
-    },
-  }, el('span', { class: 'ptx-more-dots', attrs: { 'aria-hidden': 'true' }, text: '\u22EF' }));
-  const moreWrap = el('div', { class: 'ptx-more' }, moreBtn, menuPanel);
+    attrs: { 'aria-label': t('menuTitle'), 'aria-haspopup': 'dialog', 'aria-expanded': 'false', title: t('menuTitle') },
+    onClick: () => setDrawer(true),
+  }, icon('menu', 20));
 
-  function setMenu(open) {
-    menuOpen = open;
-    moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
-    moreWrap.classList.toggle('is-open', open);
-    if (open) menuPanel.removeAttribute('hidden');
-    else menuPanel.setAttribute('hidden', 'hidden');
+  function setDrawer(open) {
+    drawerOpen = open;
+    menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    document.body.classList.toggle('ptx-drawer-open', open);
     if (open) {
-      const first = menuPanel.querySelector('button');
-      if (first) first.focus();
+      drawer.removeAttribute('hidden');
+      const closeBtn = drawer.querySelector('.ptx-drawer-close');
+      if (closeBtn) closeBtn.focus();
+    } else {
+      drawer.setAttribute('hidden', 'hidden');
+      if (document.activeElement && drawer.contains(document.activeElement)) menuBtn.focus();
     }
   }
 
-  function paintNav() {
-    const items = NAV();
-    const primary = items.filter((item) => PRIMARY.includes(item.id));
-    const secondary = items.filter((item) => !PRIMARY.includes(item.id));
-    const tab = (item) =>
-      el('button', {
-        class: 'ptx-tab',
-        type: 'button',
-        text: item.title,
-        attrs: { role: 'tab', 'aria-selected': item.id === state.active ? 'true' : 'false' },
-        onClick: () => go(item.id),
-      });
+  function drawerRow(id) {
+    const active = id === state.active;
+    return el('button', {
+      class: `ptx-drawer-row${active ? ' is-active' : ''}`,
+      type: 'button',
+      attrs: { 'aria-current': active ? 'page' : 'false' },
+      onClick: () => {
+        setDrawer(false);
+        go(id);
+      },
+    }, icon(iconOf(id), 18), el('span', { text: titleOf(id) }));
+  }
 
-    menuPanel.replaceChildren(
-      ...secondary.map((item) =>
-        el('button', {
-          class: 'ptx-more-item',
-          type: 'button',
-          text: item.title,
-          attrs: { role: 'menuitem', 'aria-current': item.id === state.active ? 'page' : 'false' },
-          onClick: () => {
-            setMenu(false);
-            go(item.id);
-          },
-        }),
+  function paintDrawer() {
+    const account = el('div', { class: 'ptx-drawer-account', attrs: { hidden: 'hidden' } });
+    const moreRow = el('button', {
+      class: 'ptx-drawer-row ptx-drawer-expand',
+      type: 'button',
+      attrs: { 'aria-expanded': 'false' },
+      onClick: () => {
+        const open = moreRow.getAttribute('aria-expanded') !== 'true';
+        moreRow.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) account.removeAttribute('hidden');
+        else account.setAttribute('hidden', 'hidden');
+      },
+    }, icon('chevron', 18), el('span', { text: t('moreNav') }));
+
+    drawerBody.replaceChildren(
+      el(
+        'div',
+        { class: 'ptx-drawer-head' },
+        el(
+          'div',
+          { class: 'ptx-drawer-brand' },
+          el('img', { src: 'assets/img/logo.png', alt: '' }),
+          el(
+            'div',
+            { class: 'ptx-drawer-brand-text' },
+            el('strong', { text: t('appName') }),
+            state.me && state.me.academy ? el('small', { text: state.me.academy.name }) : null,
+            state.me ? el('small', { text: state.me.email, attrs: { dir: 'ltr' } }) : null,
+          ),
+        ),
+        el(
+          'button',
+          { class: 'ptx-drawer-close', type: 'button', attrs: { 'aria-label': t('closeMenu'), title: t('closeMenu') }, onClick: () => setDrawer(false) },
+          icon('close', 18),
+        ),
       ),
+      drawerRow('dashboard'),
+      ...GROUPS().map((group) =>
+        el(
+          'div',
+          { class: 'ptx-drawer-group' },
+          el('div', { class: 'ptx-drawer-group-title', text: group.title }),
+          ...group.items.map(drawerRow),
+        ),
+      ),
+      moreRow,
+      account,
     );
 
-    // the square button carries a mark when the screen on show lives inside the menu
-    moreWrap.classList.toggle('is-current', secondary.some((item) => item.id === state.active));
-    nav.replaceChildren(...primary.map(tab), secondary.length ? moreWrap : null);
+    account.replaceChildren(
+      el(
+        'button',
+        {
+          class: 'ptx-drawer-row',
+          type: 'button',
+          onClick: () => {
+            state.locale = state.locale === 'ar' ? 'en' : 'ar';
+            localStorage.setItem(LOCALE_KEY, state.locale);
+            setDrawer(false);
+            renderApp();
+          },
+        },
+        icon('globe', 18),
+        el('span', { text: t('language') }),
+      ),
+      el(
+        'button',
+        { class: 'ptx-drawer-row', type: 'button', onClick: () => { setDrawer(false); signOut(); } },
+        icon('logout', 18),
+        el('span', { text: t('signOut') }),
+      ),
+    );
   }
 
-  // Escape and a click anywhere else both close the menu.
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && menuOpen) {
-      setMenu(false);
-      moreBtn.focus();
+  // Escape closes the drawer; focus starts inside it, so one listener on the panel is enough.
+  drawer.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      setDrawer(false);
     }
-  });
-  document.addEventListener('click', (event) => {
-    if (menuOpen && !moreWrap.contains(event.target)) setMenu(false);
   });
 
   const header = el(
     'header',
     { class: 'ptx-header' },
+    menuBtn,
     el(
       'div',
       { class: 'ptx-brand' },
@@ -644,28 +718,15 @@ function renderApp() {
         state.me && state.me.academy ? el('span', { class: 'ptx-brand-academy', text: state.me.academy.name }) : null,
       ),
     ),
-    nav,
     el(
       'div',
       { class: 'ptx-right' },
-      el('span', { class: 'ptx-who', text: state.me ? state.me.email : '', attrs: { dir: 'ltr' } }),
       el('span', { class: 'ptx-sync', attrs: { role: 'status', 'aria-live': 'polite' } }),
-      el('button', {
-        class: 'ptx-btn',
-        type: 'button',
-        text: t('language'),
-        onClick: () => {
-          state.locale = state.locale === 'ar' ? 'en' : 'ar';
-          localStorage.setItem(LOCALE_KEY, state.locale);
-          renderApp();
-        },
-      }),
-      el('button', { class: 'ptx-btn', type: 'button', text: t('signOut'), onClick: () => signOut() }),
     ),
   );
 
-  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host), buildTag());
-  paintNav();
+  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host, scrim, drawer), buildTag());
+  paintDrawer();
   state.syncChip = document.querySelector('.ptx-sync');
   paintSync();
 
@@ -675,7 +736,7 @@ function renderApp() {
     if (state.screen && state.screen.destroy) state.screen.destroy();
     state.active = id;
     if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
-    paintNav();
+    paintDrawer();
     host.replaceChildren();
     state.screen = screen.mount(host, {
       api,

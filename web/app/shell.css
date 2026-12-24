@@ -359,56 +359,124 @@
   user-select: text;
 }
 
-/* the square with three dots: everything that is not one of the four daily tabs. It sits at the end
-   of the nav (the inline-end side, so it follows the language) and opens a panel under itself. */
-.ptx-more {
-  position: relative;
-  display: inline-flex;
-}
-.ptx-more-btn {
-  width: 38px;
-  height: 38px;
+/* ---- the drawer ---------------------------------------------------------------------------
+   A round hamburger at the top of a clean dashboard, and the rest of the app in a panel that
+   slides in from the side the language reads from (inset-inline-start, so RTL and LTR each get
+   the right edge). The dashboard dims behind it; Escape, the close button and the scrim all shut
+   it, and the page behind cannot scroll while it is open. */
+.ptx-menu-btn {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
   padding: 0;
-  border-radius: 10px;
+  border-radius: 999px;
   border: 1px solid var(--pt-line, #e3e6ea);
   background: var(--pt-surface, #fff);
   color: var(--pt-ink, #06182d);
   display: grid;
   place-items: center;
   cursor: pointer;
-  line-height: 1;
 }
-.ptx-more-btn:hover { background: var(--pt-surface-2, #f5f6f8); }
-.ptx-more-btn[aria-expanded='true'] { background: var(--pt-surface-2, #f5f6f8); border-color: var(--pt-accent, #f97316); }
-/* the screen on show lives inside the menu: the button says so without opening it */
-.ptx-more.is-current .ptx-more-btn { border-color: var(--pt-accent, #f97316); color: var(--pt-accent, #f97316); }
-.ptx-more-dots { font-size: 22px; transform: translateY(-2px); }
-.ptx-more-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  inset-inline-end: 0;
-  min-width: 190px;
-  padding: 6px;
-  display: grid;
-  gap: 2px;
+.ptx-menu-btn:hover { background: var(--pt-surface-2, #f5f6f8); }
+
+.ptx-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(6, 24, 45, 0.42);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease;
+  z-index: 70;
+}
+body.ptx-drawer-open .ptx-scrim { opacity: 1; visibility: visible; }
+
+.ptx-drawer {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  inset-inline-start: 0;
+  width: min(320px, 86vw);
+  max-width: 100%;
   background: var(--pt-surface, #fff);
-  border: 1px solid var(--pt-line, #e3e6ea);
-  border-radius: 14px;
-  box-shadow: 0 14px 34px rgba(6, 24, 45, 0.16);
-  z-index: 60;
+  color: var(--pt-ink, #06182d);
+  box-shadow: 0 0 40px rgba(6, 24, 45, 0.22);
+  transform: translateX(-100%);
+  transition: transform 0.22s ease;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
-.ptx-more-menu[hidden] { display: none; }
-.ptx-more-item {
-  text-align: start;
-  padding: 10px 12px;
+[dir='rtl'] .ptx-drawer { transform: translateX(100%); }
+body.ptx-drawer-open .ptx-drawer { transform: translateX(0); }
+body.ptx-drawer-open { overflow: hidden; }
+
+.ptx-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 16px 14px 12px;
+  border-bottom: 1px solid var(--pt-line, #e3e6ea);
+}
+.ptx-drawer-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ptx-drawer-brand img { width: 34px; height: 34px; border-radius: 9px; }
+.ptx-drawer-brand-text { display: grid; gap: 1px; min-width: 0; }
+.ptx-drawer-brand-text strong { font-size: 15px; }
+.ptx-drawer-brand-text small {
+  font-size: 11.5px;
+  color: var(--pt-muted, #6b7280);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ptx-drawer-close {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 999px;
+  background: var(--pt-surface-2, #f5f6f8);
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.ptx-drawer-body { padding: 8px 10px 18px; display: grid; gap: 2px; }
+.ptx-drawer-group { display: grid; gap: 2px; padding-top: 6px; }
+.ptx-drawer-group-title {
+  padding: 10px 12px 4px;
+  font-size: 11.5px;
+  letter-spacing: 0.02em;
+  color: var(--pt-muted, #6b7280);
+}
+.ptx-drawer-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 12px;
+  border: 0;
+  border-radius: 12px;
   background: transparent;
   color: inherit;
   font: inherit;
+  text-align: start;
   cursor: pointer;
-  white-space: nowrap;
 }
-.ptx-more-item:hover,
-.ptx-more-item:focus-visible { background: var(--pt-surface-2, #f5f6f8); }
-.ptx-more-item[aria-current='page'] { color: var(--pt-accent, #f97316); font-weight: 700; }
+.ptx-drawer-row:hover,
+.ptx-drawer-row:focus-visible { background: var(--pt-surface-2, #f5f6f8); }
+.ptx-drawer-row.is-active {
+  background: var(--pt-surface-2, #f5f6f8);
+  color: var(--pt-accent, #f97316);
+  font-weight: 700;
+}
+.ptx-drawer-row svg { flex: 0 0 auto; }
+.ptx-drawer-expand { color: var(--pt-muted, #6b7280); }
+.ptx-drawer-expand[aria-expanded='true'] svg { transform: rotate(90deg); }
+[dir='rtl'] .ptx-drawer-expand svg { transform: rotate(180deg); }
+[dir='rtl'] .ptx-drawer-expand[aria-expanded='true'] svg { transform: rotate(90deg); }
+.ptx-drawer-account { display: grid; gap: 2px; padding-top: 2px; }
+.ptx-drawer-account[hidden] { display: none; }

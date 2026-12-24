@@ -2,7 +2,7 @@
 // Every number comes from the server; a missing measurement is shown as "—" with a
 // reason, never as 0. Nothing here recomputes totals from lists.
 
-import { h, card, emptyState, button, statCard, fmtDate, fmtTime, pill, moneyKpi, trendBars, egp } from '../ui.js';
+import { h, card, emptyState, button, statCard, fmtDate, fmtTime, pill, moneyKpi, trendBars, egp, icon } from '../ui.js';
 import { createView } from '../view.js';
 import { loadDashboard } from '../models/dashboard.js';
 
@@ -18,6 +18,34 @@ export const dashboardScreen = {
 
     function go(moduleId, params) {
       if (typeof ctx.onNavigate === 'function') ctx.onNavigate(moduleId, params);
+    }
+
+    // Quick tiles: one tap into every screen. The drawer holds the same list, grouped; this is the
+    // short version a coach uses on the way to a court, and it is the dashboard's own map of the app.
+    const SHORTCUTS = [
+      { id: 'trainings', key: 'nav.trainings', icon: 'whistle' },
+      { id: 'attendance', key: 'nav.attendance', icon: 'check' },
+      { id: 'practice', key: 'nav.practice', icon: 'chart' },
+      { id: 'players', key: 'nav.players', icon: 'player' },
+      { id: 'teams', key: 'nav.teams', icon: 'team' },
+      { id: 'courts', key: 'nav.courts', icon: 'court' },
+      { id: 'evaluations', key: 'nav.evaluations', icon: 'chart' },
+      { id: 'matches', key: 'nav.matches', icon: 'grid' },
+    ];
+
+    function shortcutTiles(t) {
+      return h(
+        'section',
+        { class: 'ptc-shortcuts', attrs: { 'aria-label': t('dashboard.shortcuts') } },
+        ...SHORTCUTS.map((item) =>
+          h(
+            'button',
+            { class: 'ptc-shortcut', type: 'button', onClick: () => go(item.id) },
+            h('span', { class: 'ptc-shortcut-icon' }, icon(item.icon, 20)),
+            h('span', { class: 'ptc-shortcut-label', text: t(item.key) }),
+          ),
+        ),
+      );
     }
 
     /** Numbers keep Latin digits and left-to-right order inside an Arabic page. */
@@ -214,6 +242,7 @@ export const dashboardScreen = {
           ),
           h('div', { class: 'ptc-hero-actions' }, button(t('dashboard.addSession'), { onClick: () => go('trainings'), iconName: 'plus' })),
         ),
+        shortcutTiles(t),
         kpis,
         h(
           'div',

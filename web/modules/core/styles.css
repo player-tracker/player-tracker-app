@@ -1468,3 +1468,43 @@ body {
 @media (max-width: 480px) {
   .ptc-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Quick tiles on the dashboard: the whole app at a glance, one tap each. Small, even, and the
+   label wraps under the icon so eight of them still fit a phone. */
+.ptc-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+.ptc-shortcut {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 12px 6px 10px;
+  border: 1px solid var(--pt-line, #e3e6ea);
+  border-radius: 14px;
+  background: var(--pt-surface, #fff);
+  color: var(--pt-ink, #06182d);
+  font: inherit;
+  cursor: pointer;
+}
+.ptc-shortcut:hover,
+.ptc-shortcut:focus-visible {
+  border-color: var(--pt-accent, #f97316);
+  background: var(--pt-surface-2, #f5f6f8);
+}
+.ptc-shortcut-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--pt-accent, #f97316) 12%, transparent);
+  color: var(--pt-accent, #f97316);
+}
+.ptc-shortcut-label {
+  font-size: 11.5px;
+  line-height: 1.25;
+  text-align: center;
+}
