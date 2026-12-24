@@ -400,7 +400,7 @@ async function logout(req, res, token) {
 async function me(req, res, token) {
   const u = await supa('/auth/v1/user', { token });
   if (u.status >= 400) return fail(res, 401, 'unauthorized', 'sign in required');
-  const m = await supa('/rest/v1/members?select=academy_id,role,display_name&user_id=eq.' + u.data.id, { token });
+  const m = await supa('/rest/v1/members?select=academy_id,role,display_name,theme&user_id=eq.' + u.data.id, { token });
   if (m.status >= 400) return dbError(res, m);
   if (!m.data.length) return send(res, 200, { user_id: u.data.id, email: u.data.email, role: null, academy: null });
   const academyId = m.data[0].academy_id;
@@ -408,6 +408,7 @@ async function me(req, res, token) {
   send(res, 200, {
     user_id: u.data.id, email: u.data.email, role: m.data[0].role,
     display_name: m.data[0].display_name,
+    theme: m.data[0].theme || 'light',
     academy: a.status < 400 ? (a.data[0] || null) : null,
     plan: a.status < 400 && a.data[0] ? a.data[0].plan : null,
   });
@@ -711,6 +712,8 @@ const server = http.createServer(async (req, res) => {
 
     // the academy's name is the one thing an academy outgrows; its owner may change it
     if (url.pathname === '/api/academy' && req.method === 'PATCH') return renameAcademy(req, res, token);
+    // the theme belongs to the person: a coach sets his own, whatever his role
+    if (url.pathname === '/api/theme' && req.method === 'PATCH') return setTheme(req, res, token);
     if (url.pathname === '/api/dashboard' && req.method === 'GET') return dashboard(req, res, token);
     if (url.pathname === '/api/attendance/bulk' && req.method === 'POST') return attendanceBulk(req, res, token);
     if (url.pathname === '/api/export' && req.method === 'POST') return exportAcademy(req, res, token);
@@ -806,4 +809,15 @@ async function renameAcademy(req, res, token) {
   if (r.status >= 400) return dbError(res, r);
   if (!r.data || !r.data.length) return fail(res, 403, 'forbidden', 'only an owner may rename the academy');
   send(res, 200, r.data[0]);
+}
+
+// Light or dark, remembered with the member. The function is security definer and only ever touches
+// the caller's own row, so a coach can set his theme without the right to edit member records.
+async function setTheme(req, res, token) {
+  const b = await readBody(req);
+  const theme = String((b && b.theme) || '');
+  if (theme !== 'light' && theme !== 'dark') return fail(res, 400, 'invalid_theme', 'theme must be light or dark');
+  const r = await supa('/rest/v1/rpc/set_my_theme', { method: 'POST', token, body: { p_theme: theme } });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 200, { theme });
 }

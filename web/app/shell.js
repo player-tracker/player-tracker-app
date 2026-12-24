@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-44';
+const BUILD = 'pt-build-45';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v44';
+const BUILD_TAG = 'v45';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -98,6 +98,8 @@ const S = {
     academyRename: 'اسم الأكاديمية',
     academyRenameAsk: 'اسم الأكاديمية الجديد',
     academyRenameFailed: 'مش قادر أغيّر الاسم دلوقتي.',
+    themeDark: 'الوضع الليلي',
+    themeLight: 'الوضع النهاري',
     signIn: 'تسجيل الدخول',
     email: 'البريد الإلكتروني',
     password: 'كلمة السر',
@@ -176,6 +178,8 @@ const S = {
     academyRename: 'Academy name',
     academyRenameAsk: 'The new academy name',
     academyRenameFailed: 'The name could not be changed.',
+    themeDark: 'Dark mode',
+    themeLight: 'Light mode',
     signIn: 'Sign in',
     email: 'Email',
     password: 'Password',
@@ -349,6 +353,27 @@ function lockup(surface = 'light', height = 30, { tagline = false } = {}) {
 }
 
 // ------------------------------- auth -----------------------------------
+
+// ---- the theme ------------------------------------------------------------------------------
+// Light is the default and dark is a real choice, remembered with the account (members.theme) and
+// cached on the device so a returning visitor paints in the right colours before the API answers.
+const THEME_KEY = 'pt.theme';
+
+function applyTheme(theme, { remember = true } = {}) {
+  const next = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', next);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', next === 'dark' ? '#06182d' : '#ffffff');
+  if (remember) { try { localStorage.setItem(THEME_KEY, next); } catch (err) { /* private mode */ } }
+  return next;
+}
+
+function storedTheme() {
+  try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch (err) { return 'light'; }
+}
+
+// before anything is painted: a device that chose dark last time should not flash white first
+applyTheme(storedTheme(), { remember: false });
 
 function renderLogin(message, kind) {
   document.documentElement.lang = state.locale;
@@ -798,6 +823,22 @@ function renderApp() {
         icon('globe', 18),
         el('span', { text: t('language') }),
       ),
+      // Light or dark, per person: the row says what it will switch to, not what is on.
+      el(
+        'button',
+        {
+          class: 'ptx-drawer-row',
+          type: 'button',
+          onClick: async () => {
+            const current = document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+            const next = applyTheme(current === 'dark' ? 'light' : 'dark');
+            setDrawer(false);
+            try { await call('/api/theme', { method: 'PATCH', body: { theme: next } }); } catch (err) { /* the device keeps it */ }
+          },
+        },
+        icon('globe', 18),
+        el('span', { text: document.documentElement.getAttribute('data-theme') === 'dark' ? t('themeLight') : t('themeDark') }),
+      ),
       // The academy's name is written once at sign-up; this is where its owner fixes it later.
       state.me && state.me.academy ? el(
         'button',
@@ -1055,6 +1096,8 @@ async function boot() {
   try {
     const me = await api.me();
     state.me = me;
+    // the account's own choice wins over whatever this device last used
+    if (me && me.theme) applyTheme(me.theme);
     if (!me || !me.role) {
       renderLogin(t('noAcademy'));
       return;

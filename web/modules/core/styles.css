@@ -1287,6 +1287,11 @@ body {
   padding: var(--pt-s4, 16px);
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
+/* the hero is navy in both themes; a number inside it never takes the surface colour */
+.ptc-hero .pt-num,
+.ptc-hero .ptc-hero-value {
+  color: inherit;
+}
 .ptc-hero-text {
   flex: 1 1 220px;
   min-width: 0;
