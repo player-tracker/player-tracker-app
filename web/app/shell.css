@@ -600,3 +600,10 @@ body.ptx-drawer-open { overflow: hidden; overscroll-behavior: none; }
   font-size: 12px;
   white-space: nowrap;
 }
+
+/* A grid item will not shrink below its own content unless it is told to. One wide table inside a
+   screen would then widen the whole page, and every dialog with it: the screen keeps the width the
+   shell gives it and lets its own content scroll. */
+.ptx-screen {
+  min-width: 0;
+}
