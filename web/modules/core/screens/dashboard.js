@@ -5,6 +5,7 @@
 import { h, card, emptyState, button, statCard, fmtDate, fmtTime, pill, moneyKpi, trendBars, egp, icon } from '../ui.js';
 import { createView } from '../view.js';
 import { loadDashboard } from '../models/dashboard.js';
+import { count } from '../i18n.js';
 
 export const dashboardScreen = {
   id: 'dashboard',
@@ -48,7 +49,7 @@ export const dashboardScreen = {
           title: t('dashboard.areaPlayers'),
           iconName: 'player',
           big: num(data.active_players),
-          sub: h('span', { class: 'ptc-area-sub' }, num(data.teams), ' ', t('dashboard.areaTeams')),
+          sub: h('span', { class: 'ptc-area-sub', text: count(view.locale, 'team', data.teams) }),
           onClick: () => go('players'),
         }),
         areaCard(t, {

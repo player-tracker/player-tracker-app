@@ -20,6 +20,7 @@ import {
   addDaysIso,
 } from '../ui.js';
 import { createView } from '../view.js';
+import { count } from '../i18n.js';
 
 const KINDS = ['training', 'match', 'other'];
 const WEEK = 7;
@@ -85,7 +86,7 @@ export const trainingsScreen = {
               )
             : [h('li', { class: 'ptc-muted', text: t('trainings.noParts') })]),
         );
-        totalNode.textContent = totalMinutes ? `${t('trainings.totalMinutes')}: ${totalMinutes} ${t('common.minutes')}` : '';
+        totalNode.textContent = totalMinutes ? `${t('trainings.totalMinutes')}: ${count(view.locale, 'minute', totalMinutes)}` : '';
       }
       const totalNode = h('span', { class: 'ptc-total' });
 

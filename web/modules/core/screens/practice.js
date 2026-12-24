@@ -11,6 +11,7 @@
 import { h, card, button, field, textInput, pill, toast, emptyState, dateInput } from '../ui.js';
 import { createView } from '../view.js';
 import { PARTS, INTENSITIES, label, partById, totalMinutes, planTiming, moveItem, duplicateRows, suggestedSkeleton } from '../models/practice.js';
+import { count } from '../i18n.js';
 
 export const practiceScreen = {
   id: 'practice',
@@ -164,9 +165,9 @@ export const practiceScreen = {
     function timingNode(timing) {
       const tone = timing.fits ? (timing.left === 0 ? 'ok' : 'info') : 'bad';
       return h('div', { class: 'ptc-plan-timing-row' },
-        pill(t('practice.total', { total: timing.total, budget: timing.budget }), tone),
+        pill(t('practice.total', { total: timing.total, budget: count(view.locale, 'minute', timing.budget) }), tone),
         timing.over ? h('span', { class: 'ptc-plan-warn', text: t('practice.over', { over: timing.over }) }) : null,
-        !timing.over && timing.left ? h('span', { class: 'ptc-plan-left', text: t('practice.left', { left: timing.left }) }) : null,
+        !timing.over && timing.left ? h('span', { class: 'ptc-plan-left', text: t('practice.left', { left: count(view.locale, 'minute', timing.left) }) }) : null,
       );
     }
 

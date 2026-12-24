@@ -2,6 +2,7 @@
 
 import { h, card, emptyState, button, iconButton, field, textInput, select, pill, confirmDialog, formDialog, toast } from '../ui.js';
 import { createView } from '../view.js';
+import { count } from '../i18n.js';
 
 export const teamsScreen = {
   id: 'teams',
@@ -74,7 +75,7 @@ export const teamsScreen = {
                 iconButton('trash', t('common.delete'), () => remove(team), 'danger'),
               ),
             ),
-            h('p', { class: 'ptc-muted', text: `${counts.get(team.id) || 0} ${t('teams.playerCount')}` }),
+            h('p', { class: 'ptc-muted', text: count(view.locale, 'player', counts.get(team.id) || 0) }),
             h('p', {
               class: `ptc-muted${team.branch_id ? '' : ' ptc-muted-soft'}`,
               text: team.branch_id ? branchName.get(team.branch_id) || t('teams.noBranch') : t('teams.noBranch'),

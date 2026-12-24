@@ -1,6 +1,39 @@
 // Arabic (Egyptian) first, English second. Every string the core screens show lives here.
 // Nothing in the screens hard-codes a label.
 
+// Arabic counts a noun by number: 1 takes the singular on its own (فاضل دقيقة), 2 the dual
+// (دقيقتين), 3 to 10 the plural (3 دقايق), and 11 and above the singular again (90 دقيقة).
+// English has one plural. Every screen that puts a number next to a noun asks this, so no screen
+// can say «1 دقايق» or «5 دقيقة».
+const COUNTS = {
+  ar: {
+    minute: { one: 'دقيقة', two: 'دقيقتين', few: 'دقايق', many: 'دقيقة' },
+    player: { one: 'لاعب', two: 'لاعبين', few: 'لاعبين', many: 'لاعب' },
+    team: { one: 'فريق', two: 'فريقين', few: 'فرق', many: 'فريق' },
+    drill: { one: 'تمرين', two: 'تمرينين', few: 'تمارين', many: 'تمرين' },
+    session: { one: 'حصة', two: 'حصتين', few: 'حصص', many: 'حصة' },
+  },
+  en: {
+    minute: { one: 'minute', other: 'minutes' },
+    player: { one: 'player', other: 'players' },
+    team: { one: 'team', other: 'teams' },
+    drill: { one: 'drill', other: 'drills' },
+    session: { one: 'session', other: 'sessions' },
+  },
+};
+
+/** A number with its noun, in the shape the language asks for. */
+export function count(locale, unit, n) {
+  const table = COUNTS[locale] || COUNTS.ar;
+  const forms = table[unit] || table.minute;
+  const value = Math.abs(Math.round(Number(n) || 0));
+  if (locale === 'en') return `${value} ${value === 1 ? forms.one : forms.other}`;
+  if (value === 1) return forms.one;
+  if (value === 2) return forms.two;
+  if (value >= 3 && value <= 10) return `${value} ${forms.few}`;
+  return `${value} ${forms.many}`;
+}
+
 const ar = {
   'app.name': 'HOOPMOVA',
   'app.academy': 'الأكاديمية',
@@ -53,8 +86,8 @@ const ar = {
   'branches.note': 'ملاحظة',
   'branches.active': 'الفرع شغال',
   'branches.closed': 'مقفول',
-  'branches.teams': '{n} فريق',
-  'branches.unplaced': '{n} فريق لسه مش متحدد له فرع.',
+  'branches.teams': '{n}',
+  'branches.unplaced': '{n} لسه مش متحدد له فرع.',
   'branches.nameRequired': 'اكتب اسم الفرع.',
   'branches.deleteTitle': 'حذف الفرع؟',
   'branches.deleteBody': 'هيتحذف «{name}». الفرق اللي فيه هتفضل موجودة، بس من غير فرع.',
@@ -127,9 +160,9 @@ const ar = {
   'practice.duplicated': 'اتنسخت على {date}.',
   'practice.pdf': 'تصدير PDF',
   'practice.attendance': 'حضور الحصة',
-  'practice.total': 'الزمن الكلي {total} من {budget} دقيقة',
+  'practice.total': 'الزمن الكلي {total} من {budget}',
   'practice.over': 'زيادة {over} دقيقة عن مدة الحصة',
-  'practice.left': 'فاضل {left} دقيقة',
+  'practice.left': 'فاضل {left}',
   'practice.part': 'الجزء',
   'practice.skill': 'المهارة',
   'practice.noSkill': 'بدون تحديد',
@@ -447,8 +480,8 @@ const en = {
   'branches.note': 'Note',
   'branches.active': 'Branch is open',
   'branches.closed': 'Closed',
-  'branches.teams': '{n} team(s)',
-  'branches.unplaced': '{n} team(s) not placed in a branch yet.',
+  'branches.teams': '{n}',
+  'branches.unplaced': '{n} not placed in a branch yet.',
   'branches.nameRequired': 'Enter the branch name.',
   'branches.deleteTitle': 'Delete this branch?',
   'branches.deleteBody': '"{name}" will be deleted. Its teams stay, without a branch.',
@@ -521,9 +554,9 @@ const en = {
   'practice.duplicated': 'Copied to {date}.',
   'practice.pdf': 'Export PDF',
   'practice.attendance': 'Session attendance',
-  'practice.total': 'Total {total} of {budget} minutes',
+  'practice.total': 'Total {total} of {budget}',
   'practice.over': '{over} minutes over the session length',
-  'practice.left': '{left} minutes left',
+  'practice.left': '{left} left',
   'practice.part': 'Part',
   'practice.skill': 'Skill',
   'practice.noSkill': 'Not set',

@@ -5,6 +5,7 @@
 
 import { h, card, emptyState, button, iconButton, field, textInput, confirmDialog, formDialog, toast, pill } from '../ui.js';
 import { createView } from '../view.js';
+import { count } from '../i18n.js';
 
 export const branchesScreen = {
   id: 'branches',
@@ -47,7 +48,7 @@ export const branchesScreen = {
       }
       view.paint(
         head,
-        unplaced ? h('p', { class: 'ptc-hint', text: t('branches.unplaced').replace('{n}', String(unplaced)) }) : null,
+        unplaced ? h('p', { class: 'ptc-hint', text: t('branches.unplaced').replace('{n}', count(view.locale, 'team', unplaced)) }) : null,
         card(
           h(
             'ul',
@@ -76,7 +77,7 @@ export const branchesScreen = {
                   h(
                     'div',
                     { class: 'ptc-row-meta' },
-                    t('branches.teams').replace('{n}', String(counts.get(branch.id) || 0)),
+                    t('branches.teams').replace('{n}', count(view.locale, 'team', counts.get(branch.id) || 0)),
                   ),
                 ),
                 h(
