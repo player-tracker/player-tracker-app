@@ -15,6 +15,7 @@
 // recalculated here.
 
 import { createRequire } from 'node:module';
+import { BOARD, courtShapes, normalizeDrawing } from '../../core/models/practice.js';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
@@ -597,6 +598,37 @@ export async function renderReportPdf(report, { lang = 'ar', academyName = '' } 
  * `plan` is the shape the route builds:
  *   { academy, team, date, start_at, end_at, duration, objectives, notes, drills:[{...}] }
  */
+/**
+ * The half court and the coach's strokes, drawn as vectors on the page. The geometry is the same
+ * one the screen uses (courtShapes), scaled to the width the layout gives it, so the printed plan
+ * is the drawing the coach made, not a picture of it.
+ */
+function drawBoard(doc, strokes, x, y, width) {
+  const scale = width / BOARD.width;
+  const height = BOARD.height * scale;
+  const trace = (points) => {
+    doc.moveTo(x + points[0] * scale, y + points[1] * scale);
+    for (let i = 2; i + 1 < points.length; i += 2) doc.lineTo(x + points[i] * scale, y + points[i + 1] * scale);
+  };
+  doc.save();
+  doc.lineWidth(0.5).strokeColor('#b9a48a');
+  for (const shape of courtShapes()) {
+    trace(shape.points);
+    if (shape.closed) doc.closePath();
+    if (shape.dashed) doc.dash(2, { space: 2 });
+    doc.stroke();
+    if (shape.dashed) doc.undash();
+  }
+  doc.lineWidth(1.1).strokeColor('#06182d');
+  for (const stroke of strokes) {
+    if (stroke.length < 4) continue;
+    trace(stroke);
+    doc.stroke();
+  }
+  doc.restore();
+  return height;
+}
+
 export async function renderPracticePdf(plan, { lang = 'ar', academyName = '' } = {}) {
   const PDFDocument = loadPdfKit();
   const arabicFont = pickFont(ARABIC_FONTS);
@@ -647,12 +679,23 @@ export async function renderPracticePdf(plan, { lang = 'ar', academyName = '' } 
     if (drill.reps) bits.push(`${ar ? 'تكرارات' : 'reps'} ${drill.reps}`);
     if (drill.rest_seconds != null) bits.push(`${ar ? 'راحة' : 'rest'} ${drill.rest_seconds}${ar ? 'ث' : 's'}`);
     if (drill.intensity_label) bits.push(drill.intensity_label);
+    // a rating nobody gave prints as nothing, never as 0/5
+    if (drill.rating) bits.push(`${ar ? 'التقييم' : 'rating'} ${drill.rating}/5`);
     rtl(doc, bits.join('  ·  '), right, L.y, 8.5, { color: MUTED });
     L.y += 11;
     if (drill.coach_note) {
       L.ensure(12);
       rtl(doc, drill.coach_note, right - 6, L.y, 8, { color: MUTED });
       L.y += 10;
+    }
+    const strokes = normalizeDrawing(drill.drawing);
+    if (strokes.length) {
+      const boardWidth = 168;
+      const boardHeight = boardWidth * (BOARD.height / BOARD.width);
+      L.ensure(boardHeight + 10);
+      const boardX = ar ? right - boardWidth : L.left;
+      drawBoard(doc, strokes, boardX, L.y, boardWidth);
+      L.y += boardHeight + 10;
     }
     L.y += 6;
   });

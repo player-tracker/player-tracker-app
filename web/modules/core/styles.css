@@ -1539,6 +1539,57 @@ body {
   .ptc-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
+/* A drill's rating and its drawing. The board is the half court itself, so the strokes mean
+   something: it takes the full width of the card on a phone and keeps the court's own 500x470
+   proportions, because a stroke stored in board coordinates only looks right at that ratio. */
+.ptc-plan-extras {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--pt-line);
+}
+.ptc-plan-extras-label {
+  font-size: 12px;
+  color: var(--pt-muted);
+  font-weight: 600;
+}
+.ptc-plan-rating { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ptc-stars { display: inline-flex; gap: 2px; direction: ltr; }
+.ptc-star {
+  border: 0; background: none; padding: 0 2px; cursor: pointer;
+  font-size: 20px; line-height: 1; color: var(--pt-line-strong);
+}
+.ptc-star.is-on { color: var(--pt-brand, #ff7900); }
+.ptc-star:focus-visible { outline: 2px solid var(--pt-brand, #ff7900); outline-offset: 2px; border-radius: 4px; }
+.ptc-stars-readout { font-size: 12px; color: var(--pt-muted); }
+.ptc-plan-board { display: grid; gap: 6px; }
+.ptc-plan-board-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ptc-link-btn {
+  border: 0; background: none; padding: 0; cursor: pointer;
+  color: var(--pt-brand, #ff7900); font: inherit; font-size: 12px; font-weight: 600;
+  text-decoration: underline;
+}
+.ptc-board-body { display: grid; gap: 6px; }
+.ptc-board {
+  width: 100%;
+  max-width: 460px;
+  aspect-ratio: 500 / 470;
+  display: block;
+  margin-inline: auto;
+  background: #fdf6ec;
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-r-md);
+  /* a finger drawing on the board must draw, not scroll the page */
+  touch-action: none;
+  cursor: crosshair;
+}
+.ptc-board-court path { fill: none; stroke: #b9a48a; stroke-width: 2; }
+.ptc-board-ink path {
+  fill: none; stroke: var(--pt-navy-900, #06182d); stroke-width: 3.2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.ptc-board-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+
 /* The dashboard's short summary: one small card per area with its own numbers, readable without
    opening the module. Five of them fit a phone two-up, and the whole row scrolls to one column. */
 .ptc-areas {

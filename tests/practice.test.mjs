@@ -4,7 +4,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { PARTS, INTENSITIES, label, partById, totalMinutes, planTiming, moveItem, duplicateRows } from '../web/modules/core/models/practice.js';
+import {
+  PARTS, INTENSITIES, label, partById, totalMinutes, planTiming, moveItem, duplicateRows,
+  BOARD, MAX_POINTS, MAX_STROKES, courtShapes, strokeToPath, normalizeDrawing, drawingIsEmpty, drawingPoints, clampRating,
+} from '../web/modules/core/models/practice.js';
 import { createGamesRouter } from '../web/modules/games/server/routes.mjs';
 
 test('the eleven parts are there, in the order a session runs', () => {
@@ -89,4 +92,71 @@ test('the practice report answers JSON and a PDF for the session it was asked ab
   assert.equal(pdf.status, 200);
   assert.equal(pdf.headers['content-type'], 'application/pdf');
   assert.match(pdf.raw.subarray(0, 20).toString(), /^%PDF-/);
+});
+
+
+// ---- the board and the rating ------------------------------------------------
+
+test('the court is a half court, and every shape stays inside the board', () => {
+  const shapes = courtShapes();
+  assert.ok(shapes.length >= 8);
+  for (const shape of shapes) {
+    assert.equal(shape.points.length % 2, 0, 'points are flat pairs');
+    assert.ok(shape.points.length >= 4);
+    for (let i = 0; i < shape.points.length; i += 2) {
+      assert.ok(shape.points[i] >= 0 && shape.points[i] <= BOARD.width, `x ${shape.points[i]} inside the board`);
+      assert.ok(shape.points[i + 1] >= 0 && shape.points[i + 1] <= BOARD.height, `y ${shape.points[i + 1]} inside the board`);
+    }
+  }
+  // the three-point arc reaches above the free-throw line: the arc is the big one
+  const arc = shapes.reduce((wide, shape) => (shape.points.length > wide.points.length ? shape : wide));
+  assert.ok(arc.points.length > 60);
+  assert.ok(Math.min(...arc.points.filter((_, i) => i % 2 === 1)) < 200);
+});
+
+test('a stroke becomes a path, and a closed shape closes', () => {
+  assert.equal(strokeToPath([0, 0, 10, 10]), 'M 0 0 L 10 10');
+  assert.equal(strokeToPath([0, 0, 10, 10], true), 'M 0 0 L 10 10 Z');
+  assert.equal(strokeToPath([]), '');
+  assert.equal(strokeToPath([1, 2]), '');
+});
+
+test('a drawing from the database is made safe before it is drawn', () => {
+  // junk rows are dropped, one bad stroke does not lose the plan
+  const cleaned = normalizeDrawing([[0, 0, 10, 10], ['x', 'y'], null, [5], [400, 400, 900, -40]]);
+  assert.equal(cleaned.length, 2);
+  // coordinates are clamped to the board, so a stroke drawn off the edge still prints inside it
+  assert.deepEqual(cleaned[1], [400, 400, 500, 0]);
+  assert.deepEqual(normalizeDrawing(null), []);
+  assert.deepEqual(normalizeDrawing('nonsense'), []);
+  assert.equal(drawingIsEmpty([]), true);
+  assert.equal(drawingIsEmpty([[0, 0, 1, 1]]), false);
+  assert.equal(drawingPoints([[0, 0, 1, 1], [2, 2, 3, 3, 4, 4]]), 5);
+});
+
+test('the board caps how much one drill can carry', () => {
+  const long = Array.from({ length: MAX_POINTS + 200 }, (_, i) => [i % BOARD.width, (i * 7) % BOARD.height]).flat();
+  const capped = normalizeDrawing([long]);
+  assert.ok(drawingPoints(capped) <= MAX_POINTS);
+  const many = normalizeDrawing(Array.from({ length: MAX_STROKES + 10 }, () => [0, 0, 5, 5]));
+  assert.equal(many.length, MAX_STROKES);
+});
+
+test('a rating is 1..5 or nothing, never 0', () => {
+  assert.equal(clampRating(1), 1);
+  assert.equal(clampRating(5), 5);
+  assert.equal(clampRating('4'), 4);
+  assert.equal(clampRating(3.4), 3);
+  assert.equal(clampRating(0), null);
+  assert.equal(clampRating(6), null);
+  assert.equal(clampRating(null), null);
+  assert.equal(clampRating(undefined), null);
+  assert.equal(clampRating('abc'), null);
+});
+
+test('a duplicated plan carries the drawing and not the rating', () => {
+  const [row] = duplicateRows([{ name: 'shooting', minutes: 12, drawing: [[0, 0, 10, 10]], rating: 5 }], 'session-2');
+  assert.deepEqual(row.drawing, [[0, 0, 10, 10]]);
+  assert.equal('rating' in row, false, 'how it went is about that day, not the copy');
+  assert.equal(row.session_id, 'session-2');
 });

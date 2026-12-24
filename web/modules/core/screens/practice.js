@@ -8,9 +8,12 @@
 //   * the minutes of the drills may not exceed the session's own length (0013 refuses it anyway),
 //   * nothing is written until the coach saves, and the save is one pass: create, update, delete.
 
-import { h, card, button, field, textInput, pill, toast, emptyState, dateInput } from '../ui.js';
+import { h, card, button, field, textInput, pill, toast, emptyState, dateInput, confirmDialog } from '../ui.js';
 import { createView } from '../view.js';
-import { PARTS, INTENSITIES, label, partById, totalMinutes, planTiming, moveItem, duplicateRows, suggestedSkeleton } from '../models/practice.js';
+import {
+  PARTS, INTENSITIES, label, partById, totalMinutes, planTiming, moveItem, duplicateRows, suggestedSkeleton,
+  BOARD, MAX_STROKES, MAX_POINTS, clampRating, normalizeDrawing, drawingIsEmpty, drawingPoints, strokeToPath, courtShapes,
+} from '../models/practice.js';
 import { count } from '../i18n.js';
 
 export const practiceScreen = {
@@ -55,7 +58,11 @@ export const practiceScreen = {
       state.objectives = session ? session.objectives || '' : '';
       state.notes = session ? session.plan_notes || '' : '';
       state.duration = session && session.start_at && session.end_at ? minutesBetween(session.start_at, session.end_at) : 90;
-      state.parts = session ? sortParts(session.session_parts || []) : [];
+      state.parts = session ? sortParts(session.session_parts || []).map((row) => ({
+        ...row,
+        drawing: normalizeDrawing(row.drawing),
+        rating: clampRating(row.rating),
+      })) : [];
     }
 
     function minutesBetween(start, end) {
@@ -205,6 +212,7 @@ export const practiceScreen = {
           field({ label: t('practice.intensity'), input: selectEl([{ value: '', text: t('practice.noIntensity') }, ...INTENSITIES.map((item) => ({ value: item.id, text: label(INTENSITIES, item.id, view.locale) }))], row.intensity || '', (value) => { row.intensity = value || null; }) }),
         ),
         field({ label: t('practice.note'), input: textInput({ value: row.coach_note || '', placeholder: t('practice.noteHint'), onInput: (value) => { row.coach_note = value; } }) }),
+        drillExtras(row),
       );
 
       node.addEventListener('dragstart', (event) => { event.dataTransfer.setData('text/plain', String(index)); node.classList.add('is-dragging'); });
@@ -223,6 +231,187 @@ export const practiceScreen = {
       return node;
     }
 
+    // ---- what a drill looks like and how it went --------------------------
+
+    function drillExtras(row) {
+      return h('div', { class: 'ptc-plan-extras' }, ratingRow(row), boardBlock(row));
+    }
+
+    function ratingText(row) {
+      return row.rating ? t('practice.ratingValue', { n: row.rating }) : t('practice.notRated');
+    }
+
+    // Five stars, and the same star again clears the rating: a drill is never rated by accident.
+    function ratingRow(row) {
+      const stars = h('div', { class: 'ptc-stars', attrs: { role: 'group', 'aria-label': t('practice.rating') } });
+      const readout = h('span', { class: 'ptc-stars-readout', text: ratingText(row) });
+      const paintStars = () => {
+        [...stars.children].forEach((star, index) => {
+          const on = (row.rating || 0) >= index + 1;
+          star.classList.toggle('is-on', on);
+          star.setAttribute('aria-pressed', String(on));
+        });
+        readout.textContent = ratingText(row);
+      };
+      for (let n = 1; n <= 5; n += 1) {
+        const star = h('button', {
+          class: 'ptc-star', type: 'button', text: '★',
+          attrs: { 'aria-label': t('practice.ratingStar', { n }), 'aria-pressed': 'false' },
+        });
+        star.addEventListener('click', () => {
+          row.rating = row.rating === n ? null : n;
+          paintStars();
+        });
+        stars.append(star);
+      }
+      paintStars();
+      return h('div', { class: 'ptc-plan-rating' },
+        h('span', { class: 'ptc-plan-extras-label', text: t('practice.rating') }),
+        stars,
+        readout,
+      );
+    }
+
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    function boardBlock(row) {
+      const label = h('span', { class: 'ptc-plan-extras-label', text: t('practice.drawing') });
+      const toggle = h('button', { class: 'ptc-link-btn', type: 'button' });
+      const body = h('div', { class: 'ptc-board-body' });
+      const node = h('div', { class: 'ptc-plan-board' }, h('div', { class: 'ptc-plan-board-head' }, label, toggle), body);
+      // a drill that already has a drawing opens with it: the coach sees his own work, not a button
+      let open = !drawingIsEmpty(row.drawing);
+
+      const sync = () => {
+        const count = (row.drawing || []).length;
+        toggle.textContent = open
+          ? t('practice.hideBoard')
+          : count ? t('practice.showBoardWith', { n: count }) : t('practice.showBoard');
+        body.hidden = !open;
+        node.classList.toggle('is-open', open);
+      };
+
+      const paintBoard = () => {
+        if (!open) {
+          body.replaceChildren();
+          sync();
+          return;
+        }
+        const svg = boardSvg(row, sync);
+        const undo = button(t('practice.undoStroke'), { kind: 'ghost', onClick: () => { row.drawing.pop(); paintBoard(); } });
+        const clear = button(t('practice.clearDrawing'), { kind: 'ghost', onClick: async () => {
+          if (drawingIsEmpty(row.drawing)) return;
+          const yes = await confirmDialog({
+            title: t('practice.clearDrawing'),
+            body: t('practice.clearDrawingAsk'),
+            confirmLabel: t('practice.clearDrawing'),
+            cancelLabel: t('common.cancel'),
+          });
+          if (!yes) return;
+          row.drawing = [];
+          paintBoard();
+        } });
+        body.replaceChildren(svg, h('div', { class: 'ptc-board-tools' }, undo, clear));
+        sync();
+      };
+
+      toggle.addEventListener('click', () => { open = !open; paintBoard(); });
+      paintBoard();
+      return node;
+    }
+
+    // The half court and the coach's strokes, in one SVG. A stroke is stored in board coordinates,
+    // never in screen ones, so the same drawing looks right on a phone, on a laptop and in the PDF.
+    function boardSvg(row, onChange) {
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('viewBox', `0 0 ${BOARD.width} ${BOARD.height}`);
+      svg.setAttribute('class', 'ptc-board');
+      svg.setAttribute('role', 'img');
+      svg.setAttribute('aria-label', t('practice.drawingHint'));
+
+      const court = document.createElementNS(SVG_NS, 'g');
+      court.setAttribute('class', 'ptc-board-court');
+      for (const shape of courtShapes()) {
+        const path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('d', strokeToPath(shape.points, shape.closed));
+        if (shape.dashed) path.setAttribute('stroke-dasharray', '7 6');
+        court.append(path);
+      }
+      const ink = document.createElementNS(SVG_NS, 'g');
+      ink.setAttribute('class', 'ptc-board-ink');
+      svg.append(court, ink);
+
+      const drawStroke = (points) => {
+        const path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('d', strokeToPath(points));
+        ink.append(path);
+        return path;
+      };
+      row.drawing = normalizeDrawing(row.drawing);
+      row.drawing.forEach(drawStroke);
+
+      const toBoard = (event) => {
+        const matrix = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
+        if (matrix && typeof svg.createSVGPoint === 'function') {
+          const point = svg.createSVGPoint();
+          point.x = event.clientX;
+          point.y = event.clientY;
+          const local = point.matrixTransform(matrix.inverse());
+          return [Math.round(local.x * 10) / 10, Math.round(local.y * 10) / 10];
+        }
+        const box = svg.getBoundingClientRect();
+        if (!box.width || !box.height) return null;
+        return [
+          Math.round((((event.clientX - box.left) / box.width) * BOARD.width) * 10) / 10,
+          Math.round((((event.clientY - box.top) / box.height) * BOARD.height) * 10) / 10,
+        ];
+      };
+
+      let stroke = null;
+      let path = null;
+
+      svg.addEventListener('pointerdown', (event) => {
+        if (typeof event.button === 'number' && event.button > 0) return;
+        const point = toBoard(event);
+        if (!point) return;
+        event.preventDefault();
+        if (row.drawing.length >= MAX_STROKES || drawingPoints(row.drawing) + 2 > MAX_POINTS) {
+          toast(t('practice.drawingFull'), 'info');
+          return;
+        }
+        try { svg.setPointerCapture(event.pointerId); } catch (err) { /* a browser without capture still draws */ }
+        // a tap leaves a dot: two almost equal points draw a round cap
+        stroke = [point[0], point[1], point[0] + 0.8, point[1] + 0.8];
+        row.drawing.push(stroke);
+        path = drawStroke(stroke);
+        if (onChange) onChange();
+      });
+
+      svg.addEventListener('pointermove', (event) => {
+        if (!stroke) return;
+        const point = toBoard(event);
+        if (!point) return;
+        event.preventDefault();
+        const last = stroke.length;
+        // points closer than 1.4 board units add nothing to the line but add to the payload
+        if (Math.abs(point[0] - stroke[last - 2]) < 1.4 && Math.abs(point[1] - stroke[last - 1]) < 1.4) return;
+        stroke.push(point[0], point[1]);
+        path.setAttribute('d', strokeToPath(stroke));
+      });
+
+      for (const name of ['pointerup', 'pointercancel', 'pointerleave']) {
+        svg.addEventListener(name, (event) => {
+          if (!stroke) return;
+          try { svg.releasePointerCapture(event.pointerId); } catch (err) { /* already released */ }
+          stroke = null;
+          path = null;
+          if (onChange) onChange();
+        });
+      }
+
+      return svg;
+    }
+
     function iconBtn(text, title, onClick) {
       const node = h('button', { class: 'ptc-icon-btn', type: 'button', title, text });
       node.addEventListener('click', onClick);
@@ -233,13 +422,13 @@ export const practiceScreen = {
       state.parts = [...state.parts, {
         name: '', category: 'fundamentals', skill: null, minutes: 10,
         sets: null, reps: null, rest_seconds: null, intensity: null,
-        coach_note: '', media_note: '', position: state.parts.length + 1,
+        coach_note: '', media_note: '', drawing: [], rating: null, position: state.parts.length + 1,
       }];
       refresh();
     }
 
     function skeletonRows() {
-      return suggestedSkeleton().map((row, index) => ({ ...row, position: index + 1, skill: null, sets: null, reps: null, rest_seconds: null, intensity: null, coach_note: '', media_note: '' }));
+      return suggestedSkeleton().map((row, index) => ({ ...row, position: index + 1, skill: null, sets: null, reps: null, rest_seconds: null, intensity: null, coach_note: '', media_note: '', drawing: [], rating: null }));
     }
 
     // ---- writing ----------------------------------------------------------
@@ -279,6 +468,8 @@ export const practiceScreen = {
             intensity: row.intensity || null,
             coach_note: row.coach_note || '',
             media_note: row.media_note || '',
+            drawing: normalizeDrawing(row.drawing),
+            rating: clampRating(row.rating),
           };
           if (row.id) {
             await ctx.api.parts.update(row.id, payload);

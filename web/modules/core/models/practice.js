@@ -135,6 +135,8 @@ export function duplicateRows(parts, sessionId) {
     intensity: row.intensity || null,
     coach_note: row.coach_note || '',
     media_note: row.media_note || '',
+    // the drawing travels with the drill; the rating does not, because it says how that day went
+    drawing: Array.isArray(row.drawing) ? row.drawing : [],
     position: index + 1,
   }));
 }
@@ -151,4 +153,114 @@ export function suggestedSkeleton() {
     { category: 'scrimmage', name: '', minutes: 15 },
     { category: 'cooldown', name: '', minutes: 8 },
   ];
+}
+
+// ---- the tactical board ---------------------------------------------------
+//
+// A drill's drawing is not an image: it is the strokes the coach made on a half court, kept as flat
+// coordinate arrays in the board's own space (15m x 14m mapped to 500 x 470, basket at the bottom).
+// The screen draws them as SVG and the PDF draws them as vectors, from this one definition, so a
+// plan stays a few kilobytes and nothing has to be uploaded or stored as a file.
+
+export const BOARD = { width: 500, height: 470 };
+export const MAX_STROKES = 40;
+export const MAX_POINTS = 900;
+
+const round1 = (n) => Math.round(n * 10) / 10;
+
+/** A circle as a closed polyline: one shape type serves the screen and the PDF. */
+function circlePoints(cx, cy, r, steps = 40) {
+  const points = [];
+  for (let i = 0; i < steps; i += 1) {
+    const angle = (i / steps) * Math.PI * 2;
+    points.push(round1(cx + r * Math.cos(angle)), round1(cy + r * Math.sin(angle)));
+  }
+  return points;
+}
+
+/** An arc as a polyline. Angles in radians, screen space (y grows downward). */
+function arcPoints(cx, cy, r, from, to, steps = 40) {
+  const points = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const angle = from + ((to - from) * i) / steps;
+    points.push(round1(cx + r * Math.cos(angle)), round1(cy + r * Math.sin(angle)));
+  }
+  return points;
+}
+
+/**
+ * The half court the coach draws on, as flat polylines (the same shape the strokes are stored in).
+ * FIBA measurements scaled to the board: 15m wide -> 500, 14m deep -> 470.
+ */
+export function courtShapes() {
+  const rimX = 250;
+  const rimY = 417.5;          // basket centre 1.575m from the baseline
+  const keyTop = 277;          // free-throw line 5.8m from the baseline
+  const keyHalf = 81.5;        // the key is 4.9m wide
+  const cornerX = 30;          // three-point line 0.9m in from each sideline
+  const arcY = round1(rimY - Math.sqrt(225 * 225 - 220 * 220));
+  const arcStart = Math.atan2(arcY - rimY, cornerX - rimX);
+  const arcEnd = Math.atan2(arcY - rimY, BOARD.width - cornerX - rimX);
+  return [
+    { points: [0, 0, BOARD.width, 0, BOARD.width, BOARD.height, 0, BOARD.height], closed: true },
+    { points: [rimX - keyHalf, keyTop, rimX + keyHalf, keyTop, rimX + keyHalf, BOARD.height, rimX - keyHalf, BOARD.height], closed: true },
+    { points: circlePoints(rimX, keyTop, 60), closed: true },
+    { points: circlePoints(rimX, rimY, 12), closed: true },
+    { points: [rimX - 30, 430, rimX + 30, 430] },
+    { points: [cornerX, BOARD.height, cornerX, arcY] },
+    { points: arcPoints(rimX, rimY, 225, arcStart, arcEnd) },
+    { points: [BOARD.width - cornerX, arcY, BOARD.width - cornerX, BOARD.height] },
+    { points: arcPoints(rimX, 0, 60, 0, Math.PI) },
+  ];
+}
+
+/** An SVG path for one stroke, as a flat [x0,y0,x1,y1,...] list. Empty string when there is nothing. */
+export function strokeToPath(points, closed = false) {
+  if (!Array.isArray(points) || points.length < 4) return '';
+  let d = `M ${points[0]} ${points[1]}`;
+  for (let i = 2; i + 1 < points.length; i += 2) d += ` L ${points[i]} ${points[i + 1]}`;
+  return closed ? `${d} Z` : d;
+}
+
+/**
+ * Whatever came back from the database, made safe to draw: pairs of finite numbers inside the
+ * board, at most MAX_STROKES strokes and MAX_POINTS points. A bad row loses the bad stroke, not
+ * the plan.
+ */
+export function normalizeDrawing(raw) {
+  const strokes = Array.isArray(raw) ? raw : [];
+  const out = [];
+  let points = 0;
+  for (const stroke of strokes) {
+    if (!Array.isArray(stroke) || out.length >= MAX_STROKES) continue;
+    const clean = [];
+    for (let i = 0; i + 1 < stroke.length; i += 2) {
+      const x = Number(stroke[i]);
+      const y = Number(stroke[i + 1]);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      if (points + clean.length / 2 >= MAX_POINTS) break;
+      clean.push(round1(Math.min(BOARD.width, Math.max(0, x))), round1(Math.min(BOARD.height, Math.max(0, y))));
+    }
+    if (clean.length < 4) continue;
+    points += clean.length / 2;
+    out.push(clean);
+  }
+  return out;
+}
+
+export function drawingIsEmpty(drawing) {
+  return !Array.isArray(drawing) || drawing.length === 0;
+}
+
+/** Points already spent on a drawing, for the cap the screen enforces while the coach draws. */
+export function drawingPoints(drawing) {
+  return (Array.isArray(drawing) ? drawing : []).reduce((sum, stroke) => sum + (Array.isArray(stroke) ? stroke.length / 2 : 0), 0);
+}
+
+/** A rating is 1..5 or nothing at all: never 0, never 7, never a fraction. */
+export function clampRating(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  const whole = Math.round(n);
+  return whole >= 1 && whole <= 5 ? whole : null;
 }
