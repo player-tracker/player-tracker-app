@@ -639,3 +639,8 @@ body.ptx-drawer-open { overflow: hidden; overscroll-behavior: none; }
 }
 .ptx-lockup-mark,
 .ptx-lockup-word { display: block; }
+
+/* The mark is an image and it moves: whatever the drawing does inside, nothing of it may paint
+   outside the box the header gave it. */
+.ptx-lockup { overflow: hidden; }
+.ptx-lockup-mark { overflow: hidden; clip-path: inset(0); }
