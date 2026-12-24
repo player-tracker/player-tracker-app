@@ -8,7 +8,7 @@
 //     than an honest "no connection": the request goes to the network, and when there is no
 //     network the worker answers 503 so the app can queue the write instead of showing fake data.
 
-const CACHE = 'pt-shell-v4';
+const CACHE = 'pt-shell-v5';
 const SHELL = [
   '/app.html',
   '/app/shell.js',
@@ -23,12 +23,13 @@ const SHELL = [
   '/assets/img/icon-192.png',
   '/assets/img/icon-512.png',
   '/assets/css/arabic.css',
-  '/assets/fonts/milan-display-black.woff2',
-  '/assets/fonts/almarai-400-arabic.woff2',
-  '/assets/fonts/almarai-700-arabic.woff2',
-  '/assets/fonts/almarai-800-arabic.woff2',
-  '/assets/fonts/almarai-400-latin.woff2',
-  '/assets/fonts/almarai-700-latin.woff2',
+  // the same ?v= the stylesheet asks for, so a font file from an older build cannot answer here
+  '/assets/fonts/milan-display-black.woff2?v=5',
+  '/assets/fonts/almarai-400-arabic.woff2?v=5',
+  '/assets/fonts/almarai-700-arabic.woff2?v=5',
+  '/assets/fonts/almarai-800-arabic.woff2?v=5',
+  '/assets/fonts/almarai-400-latin.woff2?v=5',
+  '/assets/fonts/almarai-700-latin.woff2?v=5',
 ];
 
 self.addEventListener('install', (event) => {

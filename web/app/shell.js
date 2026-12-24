@@ -12,6 +12,38 @@
 import { moduleById, modules, createApi, translate, dirOf } from '../modules/core/index.js';
 import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 
+// ---- the build this page is running -------------------------------------------------------
+// A returning visitor can hold an old worker, an old cache or an old font for days: iOS keeps a
+// home-screen app's worker until it decides otherwise, and a cache-first font entry outlives the
+// deploy that replaced it. This file is the one thing that is always current, because the worker
+// serves the shell network-first. So the build is stamped here, and a browser that last ran a
+// different stamp drops its worker and its caches and loads once more. Nobody clears anything by
+// hand, and a phone that has been asleep for a week catches up on its first load.
+const BUILD = 'pt-build-5';
+const BUILD_KEY = 'pt.build';
+
+async function reconcileBuild() {
+  let seen = null;
+  try { seen = localStorage.getItem(BUILD_KEY); } catch (err) { return; } // no storage: nothing to compare
+  if (seen === BUILD) return;
+
+  let held = [];
+  let registrations = [];
+  try { held = await caches.keys(); } catch (err) { /* no cache api */ }
+  try { registrations = await navigator.serviceWorker.getRegistrations(); } catch (err) { /* none */ }
+
+  try { localStorage.setItem(BUILD_KEY, BUILD); } catch (err) { return; } // do not reload what we cannot remember
+  const stale = held.length > 0 || registrations.length > 0;
+  await Promise.all([
+    ...held.map((name) => caches.delete(name).catch(() => {})),
+    ...registrations.map((reg) => reg.unregister().catch(() => {})),
+  ]);
+  // one reload, and only when there was something old to drop: a first visit just records the build
+  if (stale) location.reload();
+}
+
+await reconcileBuild();
+
 const params = new URLSearchParams(location.search);
 // Same origin by default (the API serves this page), overridable for local work: /app.html?api=http://localhost:8080
 const API_BASE = (params.get('api') || localStorage.getItem('pt.api') || '').replace(/\/$/, '');
@@ -606,7 +638,19 @@ window.addEventListener('hashchange', () => {
 // The app is installable and opens offline: the worker caches the shell and the screens already
 // used, and never caches data.
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  // A page that loaded under the previous worker reloads once when the new one takes over, so the
+  // coach sees the build that was just deployed rather than the one in their cache.
+  const hadController = !!navigator.serviceWorker.controller;
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading) return;
+    reloading = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('/sw.js').then((reg) => {
+    // ask for the new worker now instead of waiting for the browser's own check
+    reg.update().catch(() => {});
+  }).catch(() => {});
 }
 
 // A queued write goes out as soon as the phone has a connection again.
