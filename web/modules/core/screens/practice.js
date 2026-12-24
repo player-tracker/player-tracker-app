@@ -132,7 +132,7 @@ export const practiceScreen = {
           label: t('practice.objectives'),
           input: textInput({ value: state.objectives, placeholder: t('practice.objectivesHint'), onInput: (event) => { state.objectives = event.target.value; } }),
         }),
-        h('div', { class: 'ptc-plan-timing', id: 'ptc-plan-timing' }, timingNode(timing)),
+        (timingHost = h('div', { class: 'ptc-plan-timing', id: 'ptc-plan-timing' }, timingNode(timing))),
       );
 
       const list = state.parts.length
@@ -157,10 +157,12 @@ export const practiceScreen = {
       view.paint(head, setup, tools, list);
     }
 
+    // the row the duration field repaints; held as a reference because a query can land on a
+    // node from an earlier paint that is no longer on screen
+    let timingHost = null;
+
     function repaintTiming() {
-      // the row lives wherever the view painted it, not necessarily under this screen's root
-      const node = document.getElementById('ptc-plan-timing') || root.querySelector('#ptc-plan-timing');
-      if (node) node.replaceChildren(timingNode(planTiming(state.parts, state.duration)));
+      if (timingHost) timingHost.replaceChildren(timingNode(planTiming(state.parts, state.duration)));
     }
 
     function timingNode(timing) {
