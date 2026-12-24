@@ -326,10 +326,28 @@ export const practiceScreen = {
       return date.toISOString().slice(0, 10);
     }
 
-    function openPdf() {
+    // The report is behind the caller's own token, so a plain window.open would land on
+    // "sign in required": fetch it with the header the app already uses, then hand the
+    // bytes to the browser as a download.
+    async function openPdf() {
       if (!state.session) return;
       const url = `${ctx.api.baseUrl || ''}/api/reports/practice/${state.session.id}?format=pdf&lang=${view.locale}`;
-      window.open(url, '_blank', 'noopener');
+      const token = typeof ctx.api.getToken === 'function' ? ctx.api.getToken() : null;
+      try {
+        const res = await fetch(url, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+        if (!res.ok) throw new Error(`pdf_${res.status}`);
+        const blob = await res.blob();
+        const href = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = href;
+        link.download = `practice-plan-${state.session.date || 'plan'}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 4000);
+      } catch (err) {
+        toast(view.errorText(err), 'bad');
+      }
     }
 
     async function refresh() {

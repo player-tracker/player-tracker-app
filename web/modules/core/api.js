@@ -139,6 +139,9 @@ export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = glo
   return {
     baseUrl,
     request,
+    // the shell's current token: a caller that has to fetch a document outside the JSON
+    // helpers (a PDF, an export) needs the same Authorization header the helpers use.
+    getToken,
 
     // ---- academy context -------------------------------------------------
     me: () => request('GET', '/api/me'),
