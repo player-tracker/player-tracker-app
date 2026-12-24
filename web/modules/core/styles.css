@@ -346,16 +346,23 @@ body {
 /* On a phone the team chips stack: every team is visible without a sideways scroll, and a chip
    never sits half off the screen. Two per row when the names are short, one when they are long. */
 @media (max-width: 639px) {
+  /* One team per line, full width of the content column: nothing sits beside anything, and the
+     page scrolls normally to reach the rest. The row keeps the pill's own height and spacing so it
+     reads as a list, not as five fat buttons. */
   .ptc-chips {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    grid-template-columns: 1fr;
     gap: 6px;
     overflow-x: visible;
   }
   .ptc-chip {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
     width: 100%;
-    justify-content: center;
-    text-align: center;
+    min-height: 38px;
+    padding: 0 14px;
+    text-align: start;
   }
 }
 .ptc-chips::-webkit-scrollbar {
