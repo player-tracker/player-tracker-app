@@ -469,6 +469,13 @@ body.ptx-drawer-open { overflow: hidden; }
   text-align: start;
   cursor: pointer;
 }
+.ptx-drawer-row {
+  /* the menu rows weigh 600 in English (Poppins has that face) and 700 in Arabic, because Almarai
+     ships 400/700/800 and a 600 request would be synthesised into a fake bold. Same weight on
+     screen, no faked strokes. */
+  font-weight: 700;
+}
+html[lang='en'] .ptx-drawer-row { font-weight: 600; }
 .ptx-drawer-row:hover,
 .ptx-drawer-row:focus-visible { background: var(--pt-surface-2, #f5f6f8); }
 .ptx-drawer-row.is-active {
