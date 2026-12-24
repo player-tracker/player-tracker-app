@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-27';
+const BUILD = 'pt-build-28';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v27';
+const BUILD_TAG = 'v28';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -649,7 +649,7 @@ function renderApp() {
   // screen with an icon and a label, the open screen marked, and the account actions folded under
   // «المزيد» so the list of screens stays short.
   const GROUPS = () => [
-    { title: t('groupTeam'), items: ['teams', 'players'] },
+    { title: t('groupTeam'), items: ['teams', 'players', 'branches'] },
     { title: t('groupTraining'), items: ['courts', 'trainings', 'practice', 'attendance', 'evaluations'] },
     { title: t('groupGames'), items: ['matches'] },
     { title: t('groupMoney'), items: ['money'] },

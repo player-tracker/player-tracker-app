@@ -58,6 +58,7 @@ const TABLES = {
   audit: 'audit_log',
   expenses: 'expenses',
   salary_payments: 'salary_payments',
+  branches: 'branches',
 };
 
 // A CSP that is true for this app: everything is served from one origin, the browser talks to that

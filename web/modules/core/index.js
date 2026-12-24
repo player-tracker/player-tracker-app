@@ -20,6 +20,7 @@ import { practiceScreen } from './screens/practice.js';
 import { attendanceScreen } from './screens/attendance.js';
 import { evaluationsScreen } from './screens/evaluations.js';
 import { moneyScreen } from './screens/money.js';
+import { branchesScreen } from './screens/branches.js';
 
 import { h, clear, icon } from './ui.js';
 import { translate, dirOf, LOCALES } from './i18n.js';
@@ -37,6 +38,7 @@ export const modules = [
   attendanceScreen,
   evaluationsScreen,
   moneyScreen,
+  branchesScreen,
 ];
 
 export function moduleById(id) {
