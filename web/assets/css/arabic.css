@@ -1,98 +1,85 @@
-/* Alexandria (SIL OFL 1.1), self-hosted: the app must work offline. */
+/* Milan Display Black (Omar Hassan Type) - display face: headings, card titles, nav, numbers.
+   One weight only, so nothing here asks for a second one. */
 @font-face {
-  font-family: 'Alexandria';
+  font-family: 'Milan Display';
+  font-style: normal;
+  font-weight: 400 900;
+  font-display: swap;
+  src: url('./milan-display-black.woff2') format('woff2');
+}
+
+/* Almarai (SIL OFL 1.1), self-hosted: the app must work offline. */
+@font-face {
+  font-family: 'Almarai';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('./alexandria-400-arabic.woff2') format('woff2');
+  src: url('./almarai-400-arabic.woff2') format('woff2');
   unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
 }
 @font-face {
-  font-family: 'Alexandria';
+  font-family: 'Almarai';
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('./alexandria-400-latin.woff2') format('woff2');
+  src: url('./almarai-400-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Alexandria';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('./alexandria-500-arabic.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
-}
-@font-face {
-  font-family: 'Alexandria';
-  font-style: normal;
-  font-weight: 500;
-  font-display: swap;
-  src: url('./alexandria-500-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Alexandria';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('./alexandria-600-arabic.woff2') format('woff2');
-  unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
-}
-@font-face {
-  font-family: 'Alexandria';
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-  src: url('./alexandria-600-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-  font-family: 'Alexandria';
+  font-family: 'Almarai';
   font-style: normal;
   font-weight: 800;
   font-display: swap;
-  src: url('./alexandria-800-arabic.woff2') format('woff2');
+  src: url('./almarai-800-arabic.woff2') format('woff2');
   unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
 }
 @font-face {
-  font-family: 'Alexandria';
+  font-family: 'Almarai';
   font-style: normal;
   font-weight: 800;
   font-display: swap;
-  src: url('./alexandria-800-latin.woff2') format('woff2');
+  src: url('./almarai-800-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
-  font-family: 'Alexandria';
+  font-family: 'Almarai';
   font-style: normal;
-  font-weight: 900;
+  font-weight: 700;
   font-display: swap;
-  src: url('./alexandria-900-arabic.woff2') format('woff2');
+  src: url('./almarai-700-arabic.woff2') format('woff2');
   unicode-range: U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74, U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7, U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F, U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37, U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F, U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F, U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77, U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3, U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
 }
 @font-face {
-  font-family: 'Alexandria';
+  font-family: 'Almarai';
   font-style: normal;
-  font-weight: 900;
+  font-weight: 700;
   font-display: swap;
-  src: url('./alexandria-900-latin.woff2') format('woff2');
+  src: url('./almarai-700-latin.woff2') format('woff2');
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 /* ==========================================================================
-   Arabic typography — Alexandria (SIL OFL 1.1, self-hosted, so the app works offline).
-   Arabic only: the English interface keeps the design system's own font and scale.
+   Arabic typography
+   Display: Milan Display Black (headings, card titles, navigation, scores, numbers).
+   Body:    Almarai 400/700/800 (paragraphs, small labels, helper text).
+   Both are embedded: the app has to work offline and must not call a CDN.
+   English is untouched.
    ========================================================================== */
 
 html[lang="ar"] {
-  --pt-font: 'Alexandria', 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, Arial, sans-serif;
+  --pt-font: 'Almarai', 'IBM Plex Sans Arabic', system-ui, 'Segoe UI', Tahoma, Arial, sans-serif;
+  --pt-font-display: 'Milan Display', 'Almarai', 'IBM Plex Sans Arabic', system-ui, sans-serif;
   --pt-fs-3xl: 32px;
   --pt-fs-2xl: 22px;
   --pt-fs-xl: 18px;
   --pt-fs-base: 15px;
   --pt-fs-sm: 13px;
   --pt-fs-xs: 12px;
+}
+
+/* Milan has a single weight. Synthetic bold would smear it, so it is never asked to fake one. */
+html[lang="ar"] {
+  font-synthesis: none;
 }
 
 html[lang="ar"] body {
@@ -102,60 +89,82 @@ html[lang="ar"] body {
   font-weight: 400;
 }
 
-/* Screen title: 32/40 Black */
+/* Screen title 32/40, card title 22/30, section title 18/26 - all Milan Black */
 html[lang="ar"] h1 {
+  font-family: var(--pt-font-display);
   font-size: 32px;
   line-height: 40px;
   font-weight: 900;
   letter-spacing: -0.01em;
 }
 
-/* Card title: 22/30 ExtraBold */
 html[lang="ar"] h2 {
+  font-family: var(--pt-font-display);
   font-size: 22px;
   line-height: 30px;
-  font-weight: 800;
+  font-weight: 900;
   letter-spacing: -0.01em;
 }
 
 html[lang="ar"] h3 {
+  font-family: var(--pt-font-display);
   font-size: 18px;
   line-height: 26px;
-  font-weight: 800;
+  font-weight: 900;
 }
 
-/* Navigation: 16 SemiBold */
+/* Navigation labels: Milan Black */
 html[lang="ar"] .ptx-tab,
 html[lang="ar"] nav button {
+  font-family: var(--pt-font-display);
   font-size: 16px;
   line-height: 24px;
-  font-weight: 600;
+  font-weight: 900;
 }
 
-/* Caption: 12/18 Medium */
+/* Buttons and chips carry the display face too; body copy does not. */
+html[lang="ar"] .ptx-btn,
+html[lang="ar"] .ptc-chip,
+html[lang="ar"] button.ptc-tab {
+  font-family: var(--pt-font-display);
+  font-weight: 900;
+}
+
+/* Small labels and helper text: Almarai, 600 as the brief asks (served by the 700 face) */
 html[lang="ar"] small,
 html[lang="ar"] .muted,
 html[lang="ar"] .ptc-stat-label,
 html[lang="ar"] .ptx-subtitle,
 html[lang="ar"] figcaption {
+  font-family: var(--pt-font);
   font-size: 12px;
   line-height: 18px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
-/* Match result: 56-72 Black */
+/* Match result 56-72 Black */
 html[lang="ar"] .ptx-score,
 html[lang="ar"] .score-big {
+  font-family: var(--pt-font-display);
   font-size: clamp(56px, 12vw, 72px);
   line-height: 1.05;
   font-weight: 900;
   letter-spacing: -0.01em;
 }
 
-/* Percentage: 32-40 Black */
+/* Percentage 32-40 Black */
 html[lang="ar"] .ptc-stats .ptc-num {
+  font-family: var(--pt-font-display);
   font-size: clamp(32px, 8vw, 40px);
   line-height: 1.1;
+  font-weight: 900;
+}
+
+/* Every figure in a card keeps the display face, because the numbers are the content. */
+html[lang="ar"] .ptc-num,
+html[lang="ar"] .ptx-num,
+html[lang="ar"] .ptx-score-sm {
+  font-family: var(--pt-font-display);
   font-weight: 900;
 }
 
@@ -164,7 +173,7 @@ html[lang="ar"] .ptc-stats .ptc-num {
    Arabic reads right to left, so a bare run like "48 - 42" is laid out right to
    left and comes out as "42 - 48". Every number, score, date and percentage is
    therefore its own left-to-right island, and the tables use equal-width digits
-   because Arabic figures are not monospaced.
+   so a column of results lines up.
    -------------------------------------------------------------------------- */
 [dir="rtl"] bdi,
 [dir="rtl"] .ptc-num,
@@ -186,7 +195,7 @@ html[lang="ar"] .ptc-stats .ptc-num {
   font-feature-settings: "tnum" 1;
 }
 
-/* A score cell keeps its digits in order even when the cell itself is right aligned. */
+/* A score keeps its digits in order even when the cell itself is right aligned. */
 [dir="rtl"] .ptx-score,
 [dir="rtl"] .score-big {
   direction: ltr;
