@@ -1571,9 +1571,6 @@ body {
 }
 .ptc-board-body { display: grid; gap: 6px; }
 .ptc-board {
-  width: 100%;
-  max-width: 460px;
-  aspect-ratio: 500 / 470;
   display: block;
   margin-inline: auto;
   background: #fdf6ec;
@@ -1582,6 +1579,15 @@ body {
   /* a finger drawing on the board must draw, not scroll the page */
   touch-action: none;
   cursor: crosshair;
+}
+/* The shell sizes every stray svg as an 18px icon (app.css). The board is a drawing surface, not an
+   icon, so it names its own size with enough specificity to win wherever that rule lands in the
+   cascade: without this the court rendered 18x18 and could not be drawn on. */
+.ptc-plan-extras .ptc-plan-board .ptc-board-body svg.ptc-board {
+  width: 100%;
+  height: auto;
+  max-width: 460px;
+  aspect-ratio: 500 / 470;
 }
 .ptc-board-court path { fill: none; stroke: #b9a48a; stroke-width: 2; }
 .ptc-board-ink path {
