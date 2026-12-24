@@ -342,7 +342,9 @@ function mountMatches(host) {
         el('td', { class: 'ptx-num', text: g.date }),
         el('td', { text: team ? team.name : '-' }),
         el('td', { text: g.opponent }),
-        el('td', { class: 'ptx-num', text: `${g.our_score} - ${g.their_score}` }),
+        // One left-to-right island: in Arabic the two numbers would otherwise be laid out
+        // right to left and the result would read backwards.
+        el('td', { class: 'ptx-num' }, el('bdi', { class: 'ptx-score-sm', attrs: { dir: 'ltr' }, text: `${g.our_score} - ${g.their_score}` })),
         // never print the raw enum: a coach reads a word, not "final". A played match shows its
         // score and no status at all - whether it has been played is a fact about its time.
         el('td', { text: g.status === 'cancelled' ? t('cancelled') : g.status === 'scheduled' ? t('upcoming') : '' }),

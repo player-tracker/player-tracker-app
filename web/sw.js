@@ -22,6 +22,15 @@ const SHELL = [
   '/assets/img/logo.png',
   '/assets/img/icon-192.png',
   '/assets/img/icon-512.png',
+  '/assets/css/arabic.css',
+  '/assets/fonts/cairo-400-arabic.woff2',
+  '/assets/fonts/cairo-500-arabic.woff2',
+  '/assets/fonts/cairo-600-arabic.woff2',
+  '/assets/fonts/cairo-800-arabic.woff2',
+  '/assets/fonts/cairo-900-arabic.woff2',
+  '/assets/fonts/cairo-400-latin.woff2',
+  '/assets/fonts/cairo-600-latin.woff2',
+  '/assets/fonts/cairo-900-latin.woff2',
 ];
 
 self.addEventListener('install', (event) => {

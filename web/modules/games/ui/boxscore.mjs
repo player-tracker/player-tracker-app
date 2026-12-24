@@ -296,7 +296,7 @@ export async function renderBoxScore(shell, { id }) {
     periodsSum.className = 'score-check ' + (ok ? 'ok' : 'warn');
     periodsSum.append(
       h('span', {}, `${t('label.total')}: `, h('bdi', { dir: 'ltr' }, `${our} - ${their}`)),
-      h('span', {}, `${t('label.ourScore')} / ${t('label.theirScore')}: `, h('bdi', { dir: 'ltr' }, `${match.our_score} - ${match.their_score}`)),
+      h('span', {}, `${t('label.ourScore')} / ${t('label.theirScore')}: `, h('bdi', { class: 'score-big', dir: 'ltr' }, `${match.our_score} - ${match.their_score}`)),
       h('span', {}, rows === 0 ? t('msg.noPeriods') : ok ? t('msg.periodsMatch') : t('msg.periodsDiffer')),
     );
   }
