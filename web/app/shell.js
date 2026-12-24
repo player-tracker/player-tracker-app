@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-16';
+const BUILD = 'pt-build-17';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v16';
+const BUILD_TAG = 'v17';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -302,6 +302,18 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
+// The wordmark, as text: HOOP in white (or navy on white), MOVA in orange, skewed and tight.
+// It stands in for the badge image until the drawn mark lands, and it is one element so the header,
+// the drawer and the login screen can never drift apart.
+function wordmark(kind = 'light', size = 20) {
+  return el(
+    'span',
+    { class: `ptx-wordmark is-${kind}`, attrs: { role: 'img', 'aria-label': 'HOOPMOVA' }, style: `--wm-size:${size}px` },
+    el('span', { class: 'wm-a', text: 'HOOP' }),
+    el('span', { class: 'wm-b', text: 'MOVA' }),
+  );
+}
+
 // ------------------------------- auth -----------------------------------
 
 function renderLogin(message, kind) {
@@ -318,8 +330,7 @@ function renderLogin(message, kind) {
     el(
       'div',
       { class: 'ptx-login-head' },
-      el('img', { src: 'assets/img/logo.png', alt: '' }),
-      el('div', {}, el('h1', { class: 'ptx-login-title', text: t('appName') }), el('p', { class: 'ptx-login-sub', text: t('signIn') })),
+      el('div', {}, el('h1', { class: 'ptx-login-title' }, wordmark('dark', 26)), el('p', { class: 'ptx-login-sub', text: t('signIn') })),
     ),
     el('label', {}, el('span', { text: t('email') }), email),
     el('label', {}, el('span', { text: t('password') }), password),
@@ -414,8 +425,7 @@ function renderRegister(message) {
     el(
       'div',
       { class: 'ptx-login-head' },
-      el('img', { src: 'assets/img/logo.png', alt: '' }),
-      el('div', {}, el('h1', { class: 'ptx-login-title', text: t('registerTitle') }), el('p', { class: 'ptx-login-sub', text: t('appName') })),
+      el('div', {}, el('h1', { class: 'ptx-login-title', text: t('registerTitle') }), el('p', { class: 'ptx-login-sub' }, wordmark('dark', 18))),
     ),
     el('label', {}, el('span', { text: t('academyName') }), academy),
     el('label', {}, el('span', { text: t('email') }), email),
@@ -711,11 +721,10 @@ function renderApp() {
         el(
           'div',
           { class: 'ptx-drawer-brand' },
-          el('img', { src: 'assets/img/logo.png', alt: '' }),
+          wordmark('light', 18),
           el(
             'div',
             { class: 'ptx-drawer-brand-text' },
-            el('strong', { text: t('appName') }),
             state.me && state.me.academy ? el('small', { text: state.me.academy.name }) : null,
             state.me ? el('small', { text: state.me.email, attrs: { dir: 'ltr' } }) : null,
           ),
@@ -937,15 +946,10 @@ function renderApp() {
     el(
       'div',
       { class: 'ptx-brand' },
-      el('img', { src: 'assets/img/logo.png', alt: '' }),
-      el(
-        'div',
-        { class: 'ptx-brand-text' },
-        el('span', { text: t('appName') }),
-        // the academy this session belongs to, on every screen: after sign-up a coach must see the
-        // academy that already exists with his name on it, not only an empty state.
-        state.me && state.me.academy ? el('span', { class: 'ptx-brand-academy', text: state.me.academy.name }) : null,
-      ),
+      wordmark('light', 20),
+      // the academy this session belongs to, on every screen: after sign-up a coach must see the
+      // academy that already exists with his name on it, not only an empty state.
+      state.me && state.me.academy ? el('span', { class: 'ptx-brand-academy', text: state.me.academy.name }) : null,
     ),
     el(
       'div',

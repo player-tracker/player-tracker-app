@@ -607,3 +607,23 @@ body.ptx-drawer-open { overflow: hidden; overscroll-behavior: none; }
 .ptx-screen {
   min-width: 0;
 }
+
+/* ---- the wordmark -------------------------------------------------------------------------- */
+/* Text, not an image: HOOP and MOVA, skewed back, tight. White on the navy header, navy on the
+   white login card; MOVA is the product's orange in both. */
+.ptx-wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-family: var(--pt-font-display, 'Russo One', system-ui, sans-serif);
+  font-size: var(--wm-size, 20px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  transform: skewX(-10deg);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.ptx-wordmark .wm-a { color: #ffffff; }
+.ptx-wordmark .wm-b { color: #ff7a00; }
+.ptx-wordmark.is-dark .wm-a { color: var(--pt-navy-900, #06182d); }
+.ptx-wordmark.is-dark .wm-b { color: #ff7a00; }
