@@ -1,6 +1,6 @@
 // Teams: the unit everything else hangs on (players, sessions, evaluations).
 
-import { h, card, emptyState, button, iconButton, field, textInput, pill, confirmDialog, formDialog, toast } from '../ui.js';
+import { h, card, emptyState, button, iconButton, field, textInput, select, pill, confirmDialog, formDialog, toast } from '../ui.js';
 import { createView } from '../view.js';
 
 export const teamsScreen = {
@@ -12,18 +12,22 @@ export const teamsScreen = {
     const view = createView(root, ctx, { titleKey: 'teams.title', subtitleKey: 'teams.subtitle', iconName: 'team' });
 
     async function load() {
-      const [teams, players] = await Promise.all([
+      const [teams, players, branches] = await Promise.all([
         ctx.api.teams.list({ select: '*', order: 'name.asc' }),
         ctx.api.players.list({ select: 'id,team_id,active' }),
+        // the branch list is small and it is what the form's picker is built from; a build that
+        // has not got the branches table yet must still open this screen, so a failure is empty
+        ctx.api.branches.list().catch(() => []),
       ]);
       const counts = new Map();
       for (const player of players || []) {
         counts.set(player.team_id, (counts.get(player.team_id) || 0) + 1);
       }
-      return { teams: teams || [], counts };
+      const branchName = new Map((branches || []).map((b) => [b.id, b.name]));
+      return { teams: teams || [], counts, branches: branches || [], branchName };
     }
 
-    function paint({ teams, counts }) {
+    function paint({ teams, counts, branches, branchName }) {
       const t = view.t.bind(view);
       const head = view.header([
         button(t('teams.add'), { onClick: () => openForm(null), iconName: 'plus' }),
@@ -67,6 +71,10 @@ export const teamsScreen = {
               ),
             ),
             h('p', { class: 'ptc-muted', text: `${counts.get(team.id) || 0} ${t('teams.playerCount')}` }),
+            h('p', {
+              class: `ptc-muted${team.branch_id ? '' : ' ptc-muted-soft'}`,
+              text: team.branch_id ? branchName.get(team.branch_id) || t('teams.noBranch') : t('teams.noBranch'),
+            }),
           ),
         ),
       );
@@ -75,7 +83,7 @@ export const teamsScreen = {
 
     function openForm(team) {
       const t = view.t.bind(view);
-      const draft = { name: team?.name || '', age_group: team?.age_group || '' };
+      const draft = { name: team?.name || '', age_group: team?.age_group || '', branch_id: team?.branch_id || '' };
       formDialog({
         title: team ? t('teams.edit') : t('teams.add'),
         submitLabel: t('common.save'),
@@ -93,12 +101,30 @@ export const teamsScreen = {
               hint: t('teams.ageGroupHint'),
               input: textInput({ value: draft.age_group, onInput: (v) => (draft.age_group = v) }),
             }),
+            // The branch is optional: a coach can write the team now and say where it trains later,
+            // and the branches screen shows how many are still waiting for one.
+            branches.length
+              ? field({
+                  label: t('teams.branch'),
+                  hint: t('teams.branchHint'),
+                  input: select({
+                    name: 'branch_id',
+                    value: draft.branch_id,
+                    onChange: (v) => (draft.branch_id = v),
+                    options: [
+                      { value: '', label: t('teams.noBranch') },
+                      ...branches.map((b) => ({ value: b.id, label: b.name })),
+                    ],
+                  }),
+                })
+              : null,
           ),
         onSubmit: async () => {
           if (!draft.name.trim()) throw new Error(t('teams.nameRequired'));
           try {
-            if (team) await ctx.api.teams.update(team.id, { name: draft.name.trim(), age_group: draft.age_group.trim() });
-            else await ctx.api.teams.create({ name: draft.name.trim(), age_group: draft.age_group.trim() });
+            const payload = { name: draft.name.trim(), age_group: draft.age_group.trim(), branch_id: draft.branch_id || null };
+            if (team) await ctx.api.teams.update(team.id, payload);
+            else await ctx.api.teams.create(payload);
           } catch (err) {
             throw new Error(err.code === 'plan_limit_teams' ? t('teams.planLimit') : view.errorText(err));
           }

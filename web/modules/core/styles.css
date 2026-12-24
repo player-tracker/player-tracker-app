@@ -180,6 +180,8 @@ body {
   font-size: 0.9rem;
   margin: 4px 0;
 }
+/* a fact that is still waiting for an answer: the team has no branch yet */
+.ptc-muted-soft { opacity: 0.75; font-style: italic; }
 .ptc-today {
   margin: 0;
   color: var(--ptc-muted);

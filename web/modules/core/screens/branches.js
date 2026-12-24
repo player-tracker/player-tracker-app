@@ -16,7 +16,7 @@ export const branchesScreen = {
 
     async function load() {
       const [branches, teams] = await Promise.all([
-        ctx.api.request('GET', '/api/branches', { query: { select: '*', order: 'name.asc' } }),
+        ctx.api.branches.list(),
         ctx.api.request('GET', '/api/teams', { query: { select: 'id,branch_id' } }),
       ]);
       const counts = new Map();

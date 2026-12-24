@@ -2,7 +2,7 @@
 // Nothing in the screens hard-codes a label.
 
 const ar = {
-  'app.name': 'بلاير تراكر',
+  'app.name': 'HOOPMOVA',
   'app.academy': 'الأكاديمية',
 
   'common.loading': 'بيتحمّل…',
@@ -217,6 +217,9 @@ const ar = {
   'teams.name': 'اسم الفريق',
   'teams.ageGroup': 'الفئة العمرية',
   'teams.ageGroupHint': 'مثال: U12 أو مواليد 2014',
+  'teams.branch': 'الفرع',
+  'teams.branchHint': 'الفريق بيتمرن في أنهي فرع؟ تقدر تسيبه فاضي وتحدده بعدين.',
+  'teams.noBranch': 'من غير فرع',
   'teams.playerCount': 'لاعب',
   'teams.emptyTitle': 'مفيش فرق لسه',
   'teams.emptyBody': 'أول فريق هتضيفه هو اللي هيبدأ بيه الحضور والتقييمات.',
@@ -608,6 +611,9 @@ const en = {
   'teams.name': 'Team name',
   'teams.ageGroup': 'Age group',
   'teams.ageGroupHint': 'e.g. U12 or born 2014',
+  'teams.branch': 'Branch',
+  'teams.branchHint': 'Which branch this team trains at. You can leave it empty and set it later.',
+  'teams.noBranch': 'No branch',
   'teams.playerCount': 'players',
   'teams.emptyTitle': 'No teams yet',
   'teams.emptyBody': 'Your first team is what attendance and evaluations hang on.',

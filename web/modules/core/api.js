@@ -152,9 +152,19 @@ export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = glo
     teams: {
       list: (query) => list('teams', query || { select: '*', order: 'name.asc' }),
       get: (id) => read('teams', id),
-      create: (input) => create('teams', pick(input, ['name', 'age_group'])),
-      update: (id, patch) => update('teams', id, pick(patch, ['name', 'age_group'])),
+      create: (input) => create('teams', pick(input, ['name', 'age_group', 'branch_id'])),
+      update: (id, patch) => update('teams', id, pick(patch, ['name', 'age_group', 'branch_id'])),
       remove: (id) => remove('teams', id),
+    },
+
+    // ---- branches --------------------------------------------------------
+    // The places the academy runs from. A team belongs to at most one, and to none until the
+    // coach says where it trains.
+    branches: {
+      list: (query) => list('branches', query || { select: '*', order: 'name.asc' }),
+      create: (input) => create('branches', pick(input, ['name', 'address', 'phone', 'note', 'active'])),
+      update: (id, patch) => update('branches', id, pick(patch, ['name', 'address', 'phone', 'note', 'active'])),
+      remove: (id) => remove('branches', id),
     },
 
     // ---- players ---------------------------------------------------------
