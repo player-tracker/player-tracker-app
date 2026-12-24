@@ -33,7 +33,7 @@ const ar = {
   'common.language': 'English',
   'common.you': 'أنت',
 
-  'nav.dashboard': 'لوحة التحكم',
+  'nav.dashboard': 'الرئيسية',
   'nav.teams': 'الفرق',
   'nav.players': 'اللاعبين',
   'nav.courts': 'الملاعب',
@@ -154,7 +154,7 @@ const ar = {
   'position.C': 'سنتر (C)',
   'position.none': 'غير محدد',
 
-  'dashboard.title': 'لوحة التحكم',
+  'dashboard.title': 'الرئيسية',
   'dashboard.greeting': 'أهلاً يا كابتن',
   'dashboard.today': 'النهاردة',
   'dashboard.statTeams': 'الفرق',
@@ -407,7 +407,7 @@ const en = {
   'common.language': 'العربية',
   'common.you': 'you',
 
-  'nav.dashboard': 'Dashboard',
+  'nav.dashboard': 'Home',
   'nav.teams': 'Teams',
   'nav.players': 'Players',
   'nav.courts': 'Courts',
@@ -528,7 +528,7 @@ const en = {
   'position.C': 'Center (C)',
   'position.none': 'Not set',
 
-  'dashboard.title': 'Dashboard',
+  'dashboard.title': 'Home',
   'dashboard.greeting': 'Welcome, Coach',
   'dashboard.today': 'Today',
   'dashboard.statTeams': 'Teams',

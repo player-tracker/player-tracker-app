@@ -244,7 +244,7 @@ async function main() {
   console.log('overflow diag:', JSON.stringify(overflow));
 
   await goto('dashboard');
-  await waitFor('لوحة التحكم');
+  await waitFor('الرئيسية');
   const stats = await evaluate("[...document.querySelectorAll('.ptc-stat')].map((n) => n.innerText.replace(/\\n/g, '|'))");
   const dash = await text();
   const stat = (label) => (stats.find((s) => s.includes(label)) || '');

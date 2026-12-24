@@ -37,7 +37,7 @@
   };
 
   var ROUTES = {
-    dashboard: { icon: 'home', ar: 'الرئيسية', en: 'Dashboard', screen: 'dashboard' },
+    dashboard: { icon: 'home', ar: 'الرئيسية', en: 'Home', screen: 'dashboard' },
     teams: { icon: 'users', ar: 'الفرق', en: 'Teams', screen: 'teams' },
     players: { icon: 'user', ar: 'اللاعبون', en: 'Players', screen: 'players' },
     player: { icon: 'user', ar: 'ملف اللاعب', en: 'Player profile', screen: 'player' },
