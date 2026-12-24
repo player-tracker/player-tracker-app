@@ -20,32 +20,70 @@ export const dashboardScreen = {
       if (typeof ctx.onNavigate === 'function') ctx.onNavigate(moduleId, params);
     }
 
-    // Quick tiles: one tap into every screen. The drawer holds the same list, grouped; this is the
-    // short version a coach uses on the way to a court, and it is the dashboard's own map of the app.
-    const SHORTCUTS = [
-      { id: 'trainings', key: 'nav.trainings', icon: 'whistle' },
-      { id: 'attendance', key: 'nav.attendance', icon: 'check' },
-      { id: 'practice', key: 'nav.practice', icon: 'chart' },
-      { id: 'players', key: 'nav.players', icon: 'player' },
-      { id: 'teams', key: 'nav.teams', icon: 'team' },
-      { id: 'courts', key: 'nav.courts', icon: 'court' },
-      { id: 'evaluations', key: 'nav.evaluations', icon: 'chart' },
-      { id: 'matches', key: 'nav.matches', icon: 'grid' },
-    ];
+    // A short summary of every area, readable without opening the module: players, attendance,
+    // training, matches, money. Each card is the area's own numbers from GET /api/dashboard, and a
+    // card opens its module when the module has a screen (money is a number, not a screen yet).
+    function areaCard(t, { id, title, iconName, big, sub, onClick }) {
+      const body = [
+        h('span', { class: 'ptc-area-head' },
+          h('span', { class: 'ptc-area-icon' }, icon(iconName, 16)),
+          h('span', { class: 'ptc-area-title', text: title })),
+        h('span', { class: 'ptc-area-big' }, big),
+        sub ? h('span', { class: 'ptc-area-sub', text: sub }) : null,
+      ];
+      return onClick
+        ? h('button', { class: 'ptc-area', type: 'button', onClick }, ...body)
+        : h('div', { class: 'ptc-area' }, ...body);
+    }
 
-    function shortcutTiles(t) {
-      return h(
-        'section',
-        { class: 'ptc-shortcuts', attrs: { 'aria-label': t('dashboard.shortcuts') } },
-        ...SHORTCUTS.map((item) =>
-          h(
-            'button',
-            { class: 'ptc-shortcut', type: 'button', onClick: () => go(item.id) },
-            h('span', { class: 'ptc-shortcut-icon' }, icon(item.icon, 20)),
-            h('span', { class: 'ptc-shortcut-label', text: t(item.key) }),
-          ),
-        ),
-      );
+    function areaSummary(t, data) {
+      const pct = data.attendance_pct;
+      const next = data.upcoming_sessions && data.upcoming_sessions[0];
+      const match = data.upcoming_matches && data.upcoming_matches.rows && data.upcoming_matches.rows[0];
+      const cards = [
+        areaCard(t, {
+          id: 'players',
+          title: t('dashboard.areaPlayers'),
+          iconName: 'player',
+          big: num(data.active_players),
+          sub: `${num(data.teams)} ${t('dashboard.areaTeams')}`,
+          onClick: () => go('players'),
+        }),
+        areaCard(t, {
+          id: 'attendance',
+          title: t('dashboard.areaAttendance'),
+          iconName: 'check',
+          big: pct === null || pct === undefined ? h('span', { class: 'ptc-area-none', text: '—' }) : num(`${Math.round(pct)}%`),
+          sub: pct === null || pct === undefined ? t('dashboard.areaNoRecords') : `${num(data.attendance_records)} ${t('dashboard.areaRecords')}`,
+          onClick: () => go('attendance'),
+        }),
+        areaCard(t, {
+          id: 'training',
+          title: t('dashboard.areaTraining'),
+          iconName: 'whistle',
+          big: num(data.sessions_this_month),
+          sub: next
+            ? `${fmtDate(next.date, view.locale, { day: 'numeric', month: 'short' })}${next.start_at ? ' · ' + fmtTime(next.start_at) : ''}`
+            : t('dashboard.noUpcoming'),
+          onClick: () => go('trainings'),
+        }),
+        areaCard(t, {
+          id: 'matches',
+          title: t('dashboard.areaMatches'),
+          iconName: 'grid',
+          big: num(data.upcoming_matches ? data.upcoming_matches.count : 0),
+          sub: match ? `${match.team} × ${match.opponent}` : t('dashboard.areaNoMatches'),
+          onClick: () => go('matches'),
+        }),
+        areaCard(t, {
+          id: 'money',
+          title: t('dashboard.areaMoney'),
+          iconName: 'chart',
+          big: h('span', { class: 'ptc-area-money' }, moneyKpi(data.money ? data.money.outstanding_piasters : 0, view.locale)),
+          sub: data.money ? `${t('dashboard.areaCollected')}: ${egp(data.money.collected_piasters, view.locale)}` : null,
+        }),
+      ];
+      return h('section', { class: 'ptc-areas', attrs: { 'aria-label': t('dashboard.areas') } }, ...cards);
     }
 
     /** Numbers keep Latin digits and left-to-right order inside an Arabic page. */
@@ -242,7 +280,7 @@ export const dashboardScreen = {
           ),
           h('div', { class: 'ptc-hero-actions' }, button(t('dashboard.addSession'), { onClick: () => go('trainings'), iconName: 'plus' })),
         ),
-        shortcutTiles(t),
+        areaSummary(t, data),
         kpis,
         h(
           'div',
