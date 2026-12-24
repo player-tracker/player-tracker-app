@@ -8,7 +8,7 @@
 //     than an honest "no connection": the request goes to the network, and when there is no
 //     network the worker answers 503 so the app can queue the write instead of showing fake data.
 
-const CACHE = 'pt-shell-v6';
+const CACHE = 'pt-shell-v7';
 const SHELL = [
   '/app.html',
   '/app/shell.js',

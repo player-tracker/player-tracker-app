@@ -56,8 +56,12 @@
 }
 
 html[lang="en"] {
-  --pt-font: 'Poppins', system-ui, 'Segoe UI', Arial, sans-serif;
-  --pt-font-display: 'Russo One', 'Poppins', system-ui, 'Segoe UI', Arial, sans-serif;
+  /* Arabic first-fallback matters here: an academy name or a session title written in Arabic appears
+     inside the English screens, and Poppins and Russo One have no Arabic glyphs. With Almarai and
+     Milan behind them the Arabic line renders in the same two faces the Arabic screens use, instead
+     of dropping to the system font. Latin text never reaches them, so the English look is unchanged. */
+  --pt-font: 'Poppins', 'Almarai', 'Milan Display', system-ui, 'Segoe UI', Arial, sans-serif;
+  --pt-font-display: 'Russo One', 'Poppins', 'Almarai', 'Milan Display', system-ui, 'Segoe UI', Arial, sans-serif;
 }
 
 html[lang="en"] body {
