@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-43';
+const BUILD = 'pt-build-44';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v43';
+const BUILD_TAG = 'v44';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -95,6 +95,9 @@ const S = {
     groupTraining: 'التدريب والملعب',
     groupGames: 'المباريات',
     groupMoney: 'الحسابات',
+    academyRename: 'اسم الأكاديمية',
+    academyRenameAsk: 'اسم الأكاديمية الجديد',
+    academyRenameFailed: 'مش قادر أغيّر الاسم دلوقتي.',
     signIn: 'تسجيل الدخول',
     email: 'البريد الإلكتروني',
     password: 'كلمة السر',
@@ -170,6 +173,9 @@ const S = {
     groupTraining: 'Training and court',
     groupGames: 'Games',
     groupMoney: 'Accounts',
+    academyRename: 'Academy name',
+    academyRenameAsk: 'The new academy name',
+    academyRenameFailed: 'The name could not be changed.',
     signIn: 'Sign in',
     email: 'Email',
     password: 'Password',
@@ -792,6 +798,28 @@ function renderApp() {
         icon('globe', 18),
         el('span', { text: t('language') }),
       ),
+      // The academy's name is written once at sign-up; this is where its owner fixes it later.
+      state.me && state.me.academy ? el(
+        'button',
+        {
+          class: 'ptx-drawer-row',
+          type: 'button',
+          onClick: async () => {
+            const next = prompt(t('academyRenameAsk'), state.me.academy.name);
+            if (!next || !next.trim() || next.trim() === state.me.academy.name) return;
+            try {
+              const updated = await call('/api/academy', { method: 'PATCH', body: { name: next.trim() } });
+              state.me.academy.name = updated.name;
+              setDrawer(false);
+              renderApp();
+            } catch (err) {
+              alert(err.message || t('academyRenameFailed'));
+            }
+          },
+        },
+        icon('edit', 18),
+        el('span', { text: t('academyRename') }),
+      ) : null,
       el(
         'button',
         { class: 'ptx-drawer-row', type: 'button', onClick: () => { setDrawer(false); signOut(); } },

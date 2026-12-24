@@ -709,6 +709,8 @@ const server = http.createServer(async (req, res) => {
     }
     if (!token) return fail(res, 401, 'unauthorized', 'sign in required');
 
+    // the academy's name is the one thing an academy outgrows; its owner may change it
+    if (url.pathname === '/api/academy' && req.method === 'PATCH') return renameAcademy(req, res, token);
     if (url.pathname === '/api/dashboard' && req.method === 'GET') return dashboard(req, res, token);
     if (url.pathname === '/api/attendance/bulk' && req.method === 'POST') return attendanceBulk(req, res, token);
     if (url.pathname === '/api/export' && req.method === 'POST') return exportAcademy(req, res, token);
@@ -787,4 +789,21 @@ async function videoStatus(req, res, token) {
   } catch (err) {
     return send(res, 200, { state: 'unknown', provider: parsed.provider });
   }
+}
+
+// The academy's own name. The name is written once at sign-up and then lives in the drawer, so an
+// owner who picked a placeholder had no way to fix it. RLS decides who may write: a coach's update
+// touches no row and comes back as a refusal, never as a silent success.
+async function renameAcademy(req, res, token) {
+  const b = await readBody(req);
+  const name = String((b && b.name) || '').trim();
+  if (name.length < 2 || name.length > 80) return fail(res, 400, 'invalid_name', 'the name must be 2 to 80 characters');
+  const academy = await academyOf(token);
+  if (!academy) return fail(res, 403, 'forbidden', 'no academy membership');
+  const r = await supa(`/rest/v1/academies?id=eq.${encodeURIComponent(academy)}`, {
+    method: 'PATCH', token, body: { name }, headers: { Prefer: 'return=representation' },
+  });
+  if (r.status >= 400) return dbError(res, r);
+  if (!r.data || !r.data.length) return fail(res, 403, 'forbidden', 'only an owner may rename the academy');
+  send(res, 200, r.data[0]);
 }
