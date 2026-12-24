@@ -1193,11 +1193,39 @@ body {
   height: 28px;
 }
 
-/* dialog becomes the design's bottom sheet on phones */
-.ptc-dialog {
-  border-radius: var(--pt-r-xl, 20px) var(--pt-r-xl, 20px) 0 0;
-  padding: var(--pt-s4, 16px);
-  max-height: 88vh;
+/* A dialog on a phone is a full-width sheet from the bottom: no fixed 440px width that a 360px
+   screen has to crop, its own scroll so a long form (the player record) is reachable to the last
+   field, and safe-area padding so nothing hides under the notch or the gesture bar. */
+@media (max-width: 639px) {
+  .ptc-dialog,
+  .ptc-dialog-wide {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    inset: auto 0 0 0;
+    border-radius: var(--pt-r-xl, 20px) var(--pt-r-xl, 20px) 0 0;
+    max-height: 92vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: calc(var(--pt-s4, 16px) + env(safe-area-inset-top, 0px)) var(--pt-s4, 16px)
+      calc(var(--pt-s4, 16px) + env(safe-area-inset-bottom, 0px));
+  }
+  /* the buttons stay reachable while the fields scroll under them */
+  .ptc-dialog-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--ptc-surface, #fff);
+    padding-block: 10px calc(4px + env(safe-area-inset-bottom, 0px));
+    margin-top: 12px;
+    border-top: 1px solid var(--pt-line, #e3e6ea);
+  }
+  .ptc-dialog .ptc-input,
+  .ptc-dialog select,
+  .ptc-dialog textarea {
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
 }
 @media (min-width: 640px) {
   .ptc-dialog {
