@@ -8,7 +8,7 @@
 //     than an honest "no connection": the request goes to the network, and when there is no
 //     network the worker answers 503 so the app can queue the write instead of showing fake data.
 
-const CACHE = 'pt-shell-v1';
+const CACHE = 'pt-shell-v2';
 const SHELL = [
   '/app.html',
   '/app/shell.js',
@@ -83,7 +83,27 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Everything else: cache first, then network, and keep a copy.
+  // The shell itself (html, js, css, manifest): network first, so a fixed build reaches the coach
+  // on the next load instead of being pinned by the cache. The cache is the fallback when there is
+  // no connection.
+  const shellFile = /\.(?:html|js|mjs|css|webmanifest)$/.test(url.pathname);
+  if (shellFile) {
+    event.respondWith((async () => {
+      const cache = await caches.open(CACHE);
+      try {
+        const response = await fetch(request);
+        if (response && response.ok && response.type === 'basic') cache.put(request, response.clone());
+        return response;
+      } catch {
+        const hit = await cache.match(request);
+        if (hit) return hit;
+        return offlineAnswer();
+      }
+    })());
+    return;
+  }
+
+  // Fonts and images: cache first, they do not change under a version.
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const hit = await cache.match(request);
