@@ -259,7 +259,9 @@ export const practiceScreen = {
         for (let index = 0; index < state.parts.length; index += 1) {
           const row = state.parts[index];
           const payload = {
-            name: row.name || t('practice.untitled'),
+            // an unnamed drill stays unnamed in the database: the placeholder belongs to the
+            // input, not to the coach's plan, and the PDF prints the part name instead.
+            name: (row.name || '').trim(),
             minutes: Number(row.minutes) || 1,
             position: index + 1,
             category: row.category || null,

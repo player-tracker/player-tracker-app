@@ -635,7 +635,9 @@ export async function renderPracticePdf(plan, { lang = 'ar', academyName = '' } 
   const total = plan.drills.reduce((sum, d) => sum + (Number(d.minutes) || 0), 0);
   plan.drills.forEach((drill, index) => {
     L.ensure(34);
-    rtl(doc, `${index + 1}. ${drill.name || '—'}`, right, L.y, 11, { color: NAVY });
+    // a drill the coach did not name prints under its part ("warm-up"), never as a dash
+    const drillTitle = String(drill.name || '').trim() || drill.category_label || '—';
+    rtl(doc, `${index + 1}. ${drillTitle}`, right, L.y, 11, { color: NAVY });
     L.y += 14;
     const bits = [];
     if (drill.category_label) bits.push(drill.category_label);
