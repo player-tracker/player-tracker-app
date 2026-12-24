@@ -198,9 +198,9 @@ export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = glo
         list('trainings', { select: '*,session_parts(*)', team_id: `eq.${teamId}`, order: 'date.desc,start_at.desc' }),
       get: (id) => read('trainings', id),
       create: (input) =>
-        create('trainings', pick(input, ['team_id', 'court_id', 'coach_id', 'date', 'start_at', 'end_at', 'title', 'kind'])),
+        create('trainings', pick(input, ['team_id', 'court_id', 'coach_id', 'date', 'start_at', 'end_at', 'title', 'kind', 'objectives', 'plan_notes'])),
       update: (id, patch) =>
-        update('trainings', id, pick(patch, ['team_id', 'court_id', 'coach_id', 'date', 'start_at', 'end_at', 'title', 'kind'])),
+        update('trainings', id, pick(patch, ['team_id', 'court_id', 'coach_id', 'date', 'start_at', 'end_at', 'title', 'kind', 'objectives', 'plan_notes'])),
       remove: (id) => remove('trainings', id),
     },
 
@@ -210,8 +210,16 @@ export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = glo
     // ApiError with code `endpoint_not_available` and the screen says so.
     parts: {
       list: (sessionId) => list('session_parts', { select: '*', session_id: `eq.${sessionId}`, order: 'position.asc' }),
-      create: (input) => create('session_parts', pick(input, ['session_id', 'name', 'minutes', 'position'])),
-      update: (id, patch) => update('session_parts', id, pick(patch, ['name', 'minutes', 'position'])),
+      create: (input) =>
+        create('session_parts', pick(input, [
+          'session_id', 'name', 'minutes', 'position',
+          'category', 'skill', 'sets', 'reps', 'rest_seconds', 'intensity', 'coach_note', 'media_note',
+        ])),
+      update: (id, patch) =>
+        update('session_parts', id, pick(patch, [
+          'name', 'minutes', 'position',
+          'category', 'skill', 'sets', 'reps', 'rest_seconds', 'intensity', 'coach_note', 'media_note',
+        ])),
       remove: (id) => remove('session_parts', id),
     },
 

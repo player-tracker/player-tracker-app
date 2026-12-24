@@ -16,6 +16,7 @@ import { teamsScreen } from './screens/teams.js';
 import { playersScreen } from './screens/players.js';
 import { courtsScreen } from './screens/courts.js';
 import { trainingsScreen } from './screens/trainings.js';
+import { practiceScreen } from './screens/practice.js';
 import { attendanceScreen } from './screens/attendance.js';
 import { evaluationsScreen } from './screens/evaluations.js';
 
@@ -31,6 +32,7 @@ export const modules = [
   playersScreen,
   courtsScreen,
   trainingsScreen,
+  practiceScreen,
   attendanceScreen,
   evaluationsScreen,
 ];

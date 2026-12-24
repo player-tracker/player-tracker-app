@@ -317,6 +317,8 @@ documented code cannot reach a client as a generic `error`.
 | 400 | `height_out_of_range`, `weight_out_of_range`, `measurement_height_out_of_range`, `measurement_weight_out_of_range` | a height outside 50-250 cm or a weight outside 10-250 kg |
 | 400 | `measurement_not_in_future` | a measurement dated in the future |
 | 422 | `parts_exceed_session` | a session's parts add up to more than the session lasts |
+| 503 | `demo_unavailable` | the one-tap demo account is not configured on this deployment (`PT_DEMO_EMAIL` / `PT_DEMO_PASSWORD`) |
+| 502 | `demo_failed` | the configured demo account itself could not sign in - a server-side problem, not the visitor's |
 | 429 | `rate_limited` | too many failed sign-ins or sign-ups from that address; `Retry-After` and `details.retry_after_seconds` say how long. An account is slowed, never refused |
 | 500 | `server_error` | an unexpected failure; the message carries the detail |
 | 501 | `live_payments_disabled` | a live payment was attempted while the money path is still fake |

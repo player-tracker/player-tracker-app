@@ -17,6 +17,7 @@ import { validateLine } from '../core/formulas.mjs';
 import { reportCsv } from '../core/csv.mjs';
 import { makeT } from '../core/i18n.mjs';
 import { buildPlayerReport, buildTeamReport, buildAttendanceReport } from '../core/reports.mjs';
+import { PARTS, INTENSITIES, label as taxLabel } from '../../core/models/practice.js';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-fA-F-]{36}$/;
@@ -495,6 +496,90 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     }
   }
 
+  /** Same optional-dependency rule as the reports: no pdfkit, a clear 501. */
+  async function practicePdfFor(plan, opts) {
+    if (pdfModule === undefined) {
+      try {
+        pdfModule = await import('./pdf.mjs');
+      } catch {
+        pdfModule = null;
+      }
+    }
+    if (!pdfModule) return null;
+    try {
+      return await pdfModule.renderPracticePdf(plan, opts);
+    } catch (e) {
+      if (e && e.code === 'pdf_dependency_missing') return null;
+      throw e;
+    }
+  }
+
+  // ---------- practice plan ----------
+  // One session's plan, as JSON or as the printable page a coach takes to the court.
+  async function practiceReport(id, url, token) {
+    const sr = await get(`/rest/v1/sessions?select=*&id=eq.${encodeURIComponent(id)}`, token);
+    if (sr.status >= 400) return mapDbError(sr);
+    if (!sr.data || !sr.data.length) return err(404, 'not_found', 'session not found');
+    const session = sr.data[0];
+
+    const pr = await get(`/rest/v1/session_parts?select=*&session_id=eq.${encodeURIComponent(id)}&order=position.asc`, token);
+    if (pr.status >= 400) return mapDbError(pr);
+
+    let team = null;
+    if (session.team_id) {
+      const tr = await get(`/rest/v1/teams?select=*&id=eq.${session.team_id}`, token);
+      if (tr.status >= 400) return mapDbError(tr);
+      team = (tr.data && tr.data[0]) || null;
+    }
+
+    const lang = url.searchParams.get('lang') === 'en' ? 'en' : 'ar';
+    const minutesBetween = (a, b) => {
+      if (!a || !b) return 90;
+      const [sh, sm] = String(a).split(':').map(Number);
+      const [eh, em] = String(b).split(':').map(Number);
+      const diff = eh * 60 + em - (sh * 60 + sm);
+      return diff > 0 ? diff : 90;
+    };
+
+    const drills = (pr.data || []).map((row) => ({
+      ...row,
+      category_label: row.category ? taxLabel(PARTS, row.category, lang) : '',
+      skill_label: row.category && row.skill
+        ? taxLabel((PARTS.find((part) => part.id === row.category) || { skills: [] }).skills.map(([sid, ar, en]) => ({ id: sid, ar, en })), row.skill, lang)
+        : '',
+      intensity_label: row.intensity ? taxLabel(INTENSITIES, row.intensity, lang) : '',
+    }));
+
+    const plan = {
+      session_id: session.id,
+      date: session.date,
+      start_at: session.start_at,
+      end_at: session.end_at,
+      title: session.title,
+      objectives: session.objectives || '',
+      notes: session.plan_notes || '',
+      duration: minutesBetween(session.start_at, session.end_at),
+      team: team ? { id: team.id, name: team.name } : null,
+      drills,
+      total_minutes: drills.reduce((sum, d) => sum + (Number(d.minutes) || 0), 0),
+    };
+
+    const format = (url.searchParams.get('format') || 'json').toLowerCase();
+    if (format !== 'pdf') return { status: 200, body: plan };
+
+    const pdf = await practicePdfFor(plan, { lang, academyName: team ? team.name : '' });
+    if (!pdf) return err(501, 'pdf_unavailable', 'server-side PDF needs the optional pdfkit dependency');
+    return {
+      status: 200,
+      raw: pdf,
+      headers: {
+        'content-type': 'application/pdf',
+        'content-disposition': disposition(`practice-plan-${String(session.date)}.pdf`, `practice-plan-${session.date}.pdf`),
+        'cache-control': 'no-store',
+      },
+    };
+  }
+
   // ---------- reports ----------
 
   async function playerReport(id, url, token) {
@@ -687,6 +772,7 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     if (res === 'reports') {
       if (method !== 'GET') return err(405, 'method_not_allowed', method);
       if (parts[2] === 'player' && parts[3] && UUID.test(parts[3])) return playerReport(parts[3], url, token);
+      if (parts[2] === 'practice' && parts[3] && UUID.test(parts[3])) return practiceReport(parts[3], url, token);
       if (parts[2] === 'team' && parts[3] && UUID.test(parts[3])) return teamReport(parts[3], url, token);
       if (parts[2] === 'attendance') return attendanceReport(url, token);
       return err(404, 'not_found', 'unknown report');

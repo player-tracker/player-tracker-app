@@ -1419,3 +1419,52 @@ body {
   background: var(--ptc-info-bg);
   color: var(--ptc-info);
 }
+
+/* ---------------------------- practice plan ---------------------------- */
+.ptc-plan-setup {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+}
+.ptc-plan-timing-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.ptc-plan-warn { color: #a11; font-weight: 600; font-size: 12px; }
+.ptc-plan-left { color: var(--pt-muted); font-size: 12px; }
+.ptc-plan-tools { display: flex; gap: 8px; flex-wrap: wrap; }
+.ptc-plan-list { display: grid; gap: 10px; }
+.ptc-plan-row {
+  background: var(--pt-surface);
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-r-md);
+  padding: 10px;
+  display: grid;
+  gap: 8px;
+}
+.ptc-plan-row.is-dragging { opacity: 0.55; }
+.ptc-plan-row.is-over { border-color: var(--pt-orange-500); box-shadow: 0 0 0 2px var(--pt-orange-100); }
+.ptc-plan-row-head { display: flex; align-items: center; gap: 8px; }
+.ptc-plan-order {
+  min-width: 22px; height: 22px; border-radius: 999px;
+  background: var(--pt-navy-900); color: #fff; font-size: 12px;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.ptc-plan-row-actions { display: flex; gap: 4px; margin-inline-start: auto; }
+.ptc-icon-btn {
+  width: 26px; height: 26px; border-radius: 8px;
+  border: 1px solid var(--pt-field-border); background: var(--pt-surface);
+  cursor: pointer; font-size: 12px; line-height: 1;
+}
+.ptc-plan-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.ptc-input {
+  width: 100%; min-height: 34px; padding: 6px 8px;
+  border: 1px solid var(--pt-field-border); border-radius: var(--pt-r-md);
+  font: inherit; background: var(--pt-surface); color: var(--pt-ink);
+}
+@media (max-width: 480px) {
+  .ptc-plan-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

@@ -589,3 +589,93 @@ export async function renderReportPdf(report, { lang = 'ar', academyName = '' } 
   doc.end();
   return done;
 }
+
+/**
+ * A practice plan as one printable page: what the session is for, then every drill in the order it
+ * runs, with its part, skill and dose, then the total time against the session length.
+ *
+ * `plan` is the shape the route builds:
+ *   { academy, team, date, start_at, end_at, duration, objectives, notes, drills:[{...}] }
+ */
+export async function renderPracticePdf(plan, { lang = 'ar', academyName = '' } = {}) {
+  const PDFDocument = loadPdfKit();
+  const arabicFont = pickFont(ARABIC_FONTS);
+  const latinFont = pickFont(LATIN_FONTS);
+  if (!arabicFont || !latinFont) {
+    const e = new Error('no font found for the PDF');
+    e.code = 'pdf_dependency_missing';
+    throw e;
+  }
+  const { makeT } = await import('../core/i18n.mjs');
+  const t = makeT(lang);
+  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: { Title: 'practice plan', Producer: 'Player Tracker' } });
+  doc.registerFont('arabic', arabicFont);
+  doc.registerFont('latin', latinFont);
+  doc.font('arabic');
+
+  const chunks = [];
+  const done = new Promise((resolve) => {
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+  });
+
+  const L = new Layout(doc, t);
+  const ar = lang !== 'en';
+  const right = doc.page.width - 36;
+
+  L.head(academyName || (plan.academy ? plan.academy.name : ''), ar ? 'خطة التدريب' : 'Practice plan',
+    `${plan.team ? plan.team.name : ''} — ${plan.date}`, `${plan.start_at || ''} - ${plan.end_at || ''}`);
+  if (plan.objectives) {
+    L.section(ar ? 'أهداف الوحدة' : 'Objectives');
+    rtl(doc, plan.objectives, right, L.y, 10, { color: NAVY });
+    L.space(14);
+  }
+
+  L.section(ar ? 'التمارين' : 'Drills');
+  const total = plan.drills.reduce((sum, d) => sum + (Number(d.minutes) || 0), 0);
+  plan.drills.forEach((drill, index) => {
+    L.ensure(34);
+    rtl(doc, `${index + 1}. ${drill.name || '—'}`, right, L.y, 11, { color: NAVY });
+    L.y += 14;
+    const bits = [];
+    if (drill.category_label) bits.push(drill.category_label);
+    if (drill.skill_label) bits.push(drill.skill_label);
+    bits.push(`${drill.minutes || 0} ${ar ? 'دقيقة' : 'min'}`);
+    if (drill.sets) bits.push(`${ar ? 'مجموعات' : 'sets'} ${drill.sets}`);
+    if (drill.reps) bits.push(`${ar ? 'تكرارات' : 'reps'} ${drill.reps}`);
+    if (drill.rest_seconds != null) bits.push(`${ar ? 'راحة' : 'rest'} ${drill.rest_seconds}${ar ? 'ث' : 's'}`);
+    if (drill.intensity_label) bits.push(drill.intensity_label);
+    rtl(doc, bits.join('  ·  '), right, L.y, 8.5, { color: MUTED });
+    L.y += 11;
+    if (drill.coach_note) {
+      L.ensure(12);
+      rtl(doc, drill.coach_note, right - 6, L.y, 8, { color: MUTED });
+      L.y += 10;
+    }
+    L.y += 6;
+  });
+
+  L.space(10);
+  L.section(ar ? 'الزمن' : 'Time');
+  const line = ar
+    ? `إجمالي التمارين ${total} دقيقة من ${plan.duration} دقيقة للحصة`
+    : `Drills total ${total} of ${plan.duration} minutes`;
+  rtl(doc, line, right, L.y, 10, { color: total > plan.duration ? '#a11' : NAVY });
+  L.y += 14;
+  if (plan.notes) {
+    L.section(ar ? 'ملاحظات المدرب' : 'Coach notes');
+    rtl(doc, plan.notes, right, L.y, 9, { color: MUTED });
+  }
+
+  const range = doc.bufferedPageRange();
+  for (let i = 0; i < range.count; i += 1) {
+    doc.switchToPage(range.start + i);
+    doc.font('latin').fontSize(8).fillColor(MUTED)
+      .text(`${i + 1} / ${range.count}`, L.left, doc.page.height - 30, { lineBreak: false });
+    doc.fontSize(8).fillColor(MUTED)
+      .text('Player Tracker', L.right - 60, doc.page.height - 30, { lineBreak: false });
+  }
+
+  doc.end();
+  return done;
+}

@@ -232,6 +232,7 @@ const ERROR_STATUS = {
   invite_not_found: 400, invite_expired: 400, invite_already_used: 400,
   invite_email_mismatch: 400, invite_already_pending: 400,
   invalid_request: 400, invalid_role: 400, weak_secret: 400, weak_password: 400,
+  demo_unavailable: 503, demo_failed: 502,
   parts_exceed_session: 422,
   // measurements: named constraints, so the refusal reaches a client as a code
   height_out_of_range: 400, weight_out_of_range: 400,
