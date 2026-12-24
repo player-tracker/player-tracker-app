@@ -166,7 +166,8 @@ export const BOARD = { width: 500, height: 470 };
 export const MAX_STROKES = 40;
 export const MAX_POINTS = 900;
 
-const round1 = (n) => Math.round(n * 10) / 10;
+// one decimal, as a number a person would write: 109.9, never 109.89999999999999 in the stored JSON
+const round1 = (n) => Number(n.toFixed(1));
 
 /** A circle as a closed polyline: one shape type serves the screen and the PDF. */
 function circlePoints(cx, cy, r, steps = 40) {
