@@ -158,7 +158,8 @@ export const practiceScreen = {
     }
 
     function repaintTiming() {
-      const node = root.querySelector('#ptc-plan-timing');
+      // the row lives wherever the view painted it, not necessarily under this screen's root
+      const node = document.getElementById('ptc-plan-timing') || root.querySelector('#ptc-plan-timing');
       if (node) node.replaceChildren(timingNode(planTiming(state.parts, state.duration)));
     }
 
@@ -249,9 +250,12 @@ export const practiceScreen = {
       state.busy = true;
       try {
         const session = await ensureSession();
+        // the end time follows the length the coach typed, always: keeping the stored end_at made
+        // a saved plan reload with its old length, which is the number the screen promises to keep
+        const startAt = session.start_at || '17:00';
         await ctx.api.trainings.update(session.id, {
-          start_at: session.start_at || '17:00',
-          end_at: session.end_at || addMinutes('17:00', state.duration),
+          start_at: startAt,
+          end_at: addMinutes(startAt, state.duration),
           objectives: state.objectives,
           plan_notes: state.notes,
         });
