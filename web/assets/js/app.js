@@ -69,7 +69,7 @@
   /* ------------------------------- chrome --------------------------------- */
   function brandMark() {
     // The academy's real mark: the PNG the live app ships (his approved logo).
-    return '<img class="pt-header__mark" src="assets/img/logo.png" width="36" height="36" alt="Player Tracker">';
+    return '<img class="pt-header__mark" src="assets/img/logo.png" width="36" height="36" alt="HOOPMOVA">';
   }
 
   function demobar() {
@@ -157,7 +157,7 @@
     document.documentElement.lang = F.isAR() ? 'ar' : 'en';
     document.documentElement.dir = F.isAR() ? 'rtl' : 'ltr';
     document.documentElement.setAttribute('data-theme', PT.state.theme);
-    document.title = (F.isAR() ? 'بلاير تراكر' : 'Player Tracker') + ' · ' + pageTitle(PT.state.route);
+    document.title = (F.isAR() ? 'بلاير تراكر' : 'HOOPMOVA') + ' · ' + pageTitle(PT.state.route);
   }
 
   function parseHash() {

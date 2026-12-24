@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v11';
+const BUILD_TAG = 'v12';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -87,7 +87,7 @@ const state = {
 // Shell-owned strings. Module strings live in each module's i18n.
 const S = {
   ar: {
-    appName: 'Player Tracker',
+    appName: 'HOOPMOVA',
     moreNav: 'المزيد',
     menuTitle: 'القائمة',
     closeMenu: 'إغلاق القائمة',
@@ -134,7 +134,7 @@ const S = {
     syncRejected: '{n} تسجيل رفضه السيرفر، افتحه وصحّحه.',
   },
   en: {
-    appName: 'Player Tracker',
+    appName: 'HOOPMOVA',
     moreNav: 'More',
     menuTitle: 'Menu',
     closeMenu: 'Close menu',

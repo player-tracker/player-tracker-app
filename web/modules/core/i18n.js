@@ -335,7 +335,7 @@ const ar = {
 };
 
 const en = {
-  'app.name': 'Player Tracker',
+  'app.name': 'HOOPMOVA',
   'app.academy': 'Academy',
 
   'common.loading': 'Loading…',

@@ -141,7 +141,7 @@ function header(report, { academyName = '', title = '', subtitle = '' } = {}, t)
 }
 
 function footer(t) {
-  return `<div class="doc-foot"><span>Player Tracker</span><span>${esc(t('msg.csvNote'))}</span></div>`;
+  return `<div class="doc-foot"><span>HOOPMOVA</span><span>${esc(t('msg.csvNote'))}</span></div>`;
 }
 
 function resultTag(r, t) {

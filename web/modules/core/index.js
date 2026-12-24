@@ -54,7 +54,7 @@ export function createCoreRouter({ container, api, me, locale = 'ar', onLocaleCh
   const bar = h(
     'header',
     { class: 'ptc-topbar' },
-    h('div', { class: 'ptc-brand' }, h('span', { class: 'ptc-logo' }, icon('whistle', 20)), h('span', { text: 'Player Tracker' })),
+    h('div', { class: 'ptc-brand' }, h('span', { class: 'ptc-logo' }, icon('whistle', 20)), h('span', { text: 'HOOPMOVA' })),
     tabs,
     langBtn,
   );

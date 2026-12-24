@@ -559,7 +559,7 @@ export async function renderReportPdf(report, { lang = 'ar', academyName = '' } 
 
   const { makeT } = await import('../core/i18n.mjs');
   const t = makeT(lang);
-  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: { Title: `${report.report} report`, Producer: 'Player Tracker' } });
+  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: { Title: `${report.report} report`, Producer: 'HOOPMOVA' } });
   doc.registerFont('arabic', arabicFont);
   doc.registerFont('latin', latinFont);
   doc.font('arabic');
@@ -583,7 +583,7 @@ export async function renderReportPdf(report, { lang = 'ar', academyName = '' } 
     doc.font('latin').fontSize(8).fillColor(MUTED)
       .text(`${i + 1} / ${range.count}`, L.left, doc.page.height - 30, { lineBreak: false });
     doc.fontSize(8).fillColor(MUTED)
-      .text('Player Tracker', L.right - 60, doc.page.height - 30, { lineBreak: false });
+      .text('HOOPMOVA', L.right - 60, doc.page.height - 30, { lineBreak: false });
   }
 
   doc.end();
@@ -608,7 +608,7 @@ export async function renderPracticePdf(plan, { lang = 'ar', academyName = '' } 
   }
   const { makeT } = await import('../core/i18n.mjs');
   const t = makeT(lang);
-  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: { Title: 'practice plan', Producer: 'Player Tracker' } });
+  const doc = new PDFDocument({ size: 'A4', margin: 36, bufferPages: true, info: { Title: 'practice plan', Producer: 'HOOPMOVA' } });
   doc.registerFont('arabic', arabicFont);
   doc.registerFont('latin', latinFont);
   doc.font('arabic');
@@ -675,7 +675,7 @@ export async function renderPracticePdf(plan, { lang = 'ar', academyName = '' } 
     doc.font('latin').fontSize(8).fillColor(MUTED)
       .text(`${i + 1} / ${range.count}`, L.left, doc.page.height - 30, { lineBreak: false });
     doc.fontSize(8).fillColor(MUTED)
-      .text('Player Tracker', L.right - 60, doc.page.height - 30, { lineBreak: false });
+      .text('HOOPMOVA', L.right - 60, doc.page.height - 30, { lineBreak: false });
   }
 
   doc.end();

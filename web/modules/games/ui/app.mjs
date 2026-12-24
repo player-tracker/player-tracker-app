@@ -40,7 +40,7 @@ export function mount(root, ctx) {
   root.classList.add('pt-games');
 
   const nav = h('nav', { class: 'games-nav' },
-    h('span', { class: 'games-brand' }, h('b', {}, 'Player Tracker'), h('span', { class: 'brand-sep' }, ' · '), t('app.title')),
+    h('span', { class: 'games-brand' }, h('b', {}, 'HOOPMOVA'), h('span', { class: 'brand-sep' }, ' · '), t('app.title')),
     h('div', { class: 'games-tabs' },
       h('a', { href: '#/matches', dataset: { tab: 'matches' } }, t('nav.matches')),
       h('a', { href: '#/reports', dataset: { tab: 'reports' } }, t('nav.reports')),
