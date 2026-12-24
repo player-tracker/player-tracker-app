@@ -227,13 +227,13 @@ export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = glo
         create('session_parts', pick(input, [
           'session_id', 'name', 'minutes', 'position',
           'category', 'skill', 'sets', 'reps', 'rest_seconds', 'intensity', 'coach_note', 'media_note',
-          'drawing', 'rating',
+          'drawing', 'rating', 'video_url',
         ])),
       update: (id, patch) =>
         update('session_parts', id, pick(patch, [
           'name', 'minutes', 'position',
           'category', 'skill', 'sets', 'reps', 'rest_seconds', 'intensity', 'coach_note', 'media_note',
-          'drawing', 'rating',
+          'drawing', 'rating', 'video_url',
         ])),
       remove: (id) => remove('session_parts', id),
     },

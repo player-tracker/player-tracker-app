@@ -1766,3 +1766,25 @@ button.ptc-area:focus-visible {
     justify-content: center;
   }
 }
+
+/* A drill's video is a pasted link. The block says what the link is and whether it still works
+   before the coach walks onto the court with a plan that opens nothing. */
+.ptc-plan-video { display: grid; gap: 6px; }
+.ptc-video-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ptc-video-open,
+.ptc-video-check {
+  border: 1px solid var(--pt-field-border);
+  background: var(--pt-surface);
+  color: var(--pt-ink);
+  border-radius: var(--pt-r-md);
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: none;
+  cursor: pointer;
+}
+.ptc-video-open { border-color: var(--pt-brand, #ff7900); color: var(--pt-brand, #ff7900); font-weight: 600; }
+.ptc-video-info { font-size: 12px; color: var(--pt-muted); }
+.ptc-video-info.is-ok { color: var(--pt-ok-ink, #0b7a55); font-weight: 600; }
+.ptc-video-info.is-bad { color: var(--pt-bad-ink, #b42318); font-weight: 600; }
+.ptc-video-info.is-info { color: var(--pt-muted); }

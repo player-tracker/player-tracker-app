@@ -14,6 +14,7 @@ import {
   PARTS, INTENSITIES, label, partById, totalMinutes, planTiming, moveItem, duplicateRows, suggestedSkeleton,
   BOARD, MAX_STROKES, MAX_POINTS, clampRating, normalizeDrawing, drawingIsEmpty, drawingPoints, strokeToPath, courtShapes,
 } from '../models/practice.js';
+import { parseVideoUrl, providerLabel } from '../models/video.js';
 import { count } from '../i18n.js';
 
 export const practiceScreen = {
@@ -62,6 +63,7 @@ export const practiceScreen = {
         ...row,
         drawing: normalizeDrawing(row.drawing),
         rating: clampRating(row.rating),
+        video_url: row.video_url || '',
       })) : [];
     }
 
@@ -234,7 +236,7 @@ export const practiceScreen = {
     // ---- what a drill looks like and how it went --------------------------
 
     function drillExtras(row) {
-      return h('div', { class: 'ptc-plan-extras' }, ratingRow(row), boardBlock(row));
+      return h('div', { class: 'ptc-plan-extras' }, ratingRow(row), boardBlock(row), videoBlock(row));
     }
 
     function ratingText(row) {
@@ -269,6 +271,71 @@ export const practiceScreen = {
         h('span', { class: 'ptc-plan-extras-label', text: t('practice.rating') }),
         stars,
         readout,
+      );
+    }
+
+    // A drill's video is a link the coach pastes, never a file we host. The app says plainly when
+    // the link is not one it can open, and asks the API whether a YouTube link still resolves
+    // instead of opening an empty player.
+    function videoBlock(row) {
+      const input = textInput({
+        value: row.video_url || '',
+        placeholder: t('practice.videoHint'),
+        onInput: (value) => { row.video_url = value; sync(); },
+      });
+      const open = h('a', { class: 'ptc-video-open', attrs: { target: '_blank', rel: 'noopener noreferrer' }, text: t('practice.videoOpen') });
+      const check = h('button', { class: 'ptc-video-check', type: 'button', text: t('practice.videoCheck') });
+      const info = h('span', { class: 'ptc-video-info' });
+      const actions = h('div', { class: 'ptc-video-actions' }, open, check);
+
+      const say = (text, tone) => {
+        info.textContent = text;
+        info.className = `ptc-video-info${tone ? ` is-${tone}` : ''}`;
+      };
+
+      const sync = () => {
+        const parsed = parseVideoUrl(row.video_url);
+        if (!parsed.ok) {
+          actions.hidden = true;
+          if (parsed.reason === 'empty') say('', '');
+          else if (parsed.reason === 'scheme') say(t('practice.videoBadScheme'), 'bad');
+          else if (parsed.reason === 'host') say(t('practice.videoBadHost'), 'bad');
+          else say(t('practice.videoBadShape'), 'bad');
+          return;
+        }
+        actions.hidden = false;
+        open.href = parsed.openUrl;
+        check.hidden = !parsed.checkable;
+        if (parsed.provider === 'drive') say(`${providerLabel(parsed.provider, view.locale)} · ${t('practice.videoDriveNote')}`, 'info');
+        else say(providerLabel(parsed.provider, view.locale), 'info');
+      };
+
+      check.addEventListener('click', async () => {
+        const parsed = parseVideoUrl(row.video_url);
+        if (!parsed.ok || !parsed.checkable) return;
+        check.disabled = true;
+        say(t('practice.videoChecking'), 'info');
+        try {
+          const url = `${ctx.api.baseUrl || ''}/api/video/status?url=${encodeURIComponent(parsed.openUrl)}`;
+          const token = typeof ctx.api.getToken === 'function' ? ctx.api.getToken() : null;
+          const res = await fetch(url, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+          const body = await res.json().catch(() => ({}));
+          if (body.state === 'ok') say(t('practice.videoOk'), 'ok');
+          else if (body.state === 'missing') say(t('practice.videoMissing'), 'bad');
+          else say(t('practice.videoUnknown'), 'info');
+        } catch (err) {
+          say(t('practice.videoUnknown'), 'info');
+        } finally {
+          check.disabled = false;
+        }
+      });
+
+      sync();
+      return h('div', { class: 'ptc-plan-video' },
+        h('span', { class: 'ptc-plan-extras-label', text: t('practice.video') }),
+        input,
+        actions,
+        info,
       );
     }
 
@@ -422,13 +489,13 @@ export const practiceScreen = {
       state.parts = [...state.parts, {
         name: '', category: 'fundamentals', skill: null, minutes: 10,
         sets: null, reps: null, rest_seconds: null, intensity: null,
-        coach_note: '', media_note: '', drawing: [], rating: null, position: state.parts.length + 1,
+        coach_note: '', media_note: '', drawing: [], rating: null, video_url: '', position: state.parts.length + 1,
       }];
       refresh();
     }
 
     function skeletonRows() {
-      return suggestedSkeleton().map((row, index) => ({ ...row, position: index + 1, skill: null, sets: null, reps: null, rest_seconds: null, intensity: null, coach_note: '', media_note: '', drawing: [], rating: null }));
+      return suggestedSkeleton().map((row, index) => ({ ...row, position: index + 1, skill: null, sets: null, reps: null, rest_seconds: null, intensity: null, coach_note: '', media_note: '', drawing: [], rating: null, video_url: '' }));
     }
 
     // ---- writing ----------------------------------------------------------
@@ -470,6 +537,7 @@ export const practiceScreen = {
             media_note: row.media_note || '',
             drawing: normalizeDrawing(row.drawing),
             rating: clampRating(row.rating),
+            video_url: String(row.video_url || '').trim(),
           };
           if (row.id) {
             await ctx.api.parts.update(row.id, payload);

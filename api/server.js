@@ -694,6 +694,9 @@ const server = http.createServer(async (req, res) => {
       if (handled) return;
     }
     if (url.pathname === '/api/health') return send(res, 200, { ok: true, service: 'player-tracker-api', commit: COMMIT, started_at: STARTED_AT });
+    // is this drill's video link still there? The app never hosts video, so the only honest answer
+    // is the provider's own: YouTube's oEmbed answers 404 for a video that is gone or private.
+    if (url.pathname === '/api/video/status' && req.method === 'GET') return videoStatus(req, res, token);
     if (url.pathname === '/api/register' && req.method === 'POST') return register(req, res);
     if (url.pathname === '/api/login' && req.method === 'POST') return login(req, res);
     if (url.pathname === '/api/demo-login' && req.method === 'POST') return demoLogin(req, res);
@@ -743,3 +746,42 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => { loadRoutes(); console.log(`player-tracker-api listening on ${PORT}`); });
+
+// A drill's video is a link. Nothing is stored or streamed by us, so the app can only ask the
+// provider whether the link still resolves. Only https links to a public host are ever fetched,
+// and the caller must be signed in: this endpoint is not a general-purpose fetcher.
+async function videoStatus(req, res, token) {
+  const { parseVideoUrl } = await import('../web/modules/core/models/video.js');
+  const academy = await academyOf(token);
+  if (!academy) return fail(res, 403, 'forbidden', 'no academy membership');
+
+  const raw = new URL(req.url, 'http://local').searchParams.get('url') || '';
+  const parsed = parseVideoUrl(raw);
+  if (!parsed.ok) return send(res, 400, { state: 'invalid', reason: parsed.reason });
+
+  const timeout = (promise) => Promise.race([
+    promise,
+    new Promise((_, reject) => { setTimeout(() => reject(new Error('timeout')), 5000); }),
+  ]);
+
+  try {
+    if (parsed.provider === 'youtube') {
+      const r = await timeout(fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(parsed.openUrl)}&format=json`));
+      if (r.status === 200) return send(res, 200, { state: 'ok', provider: 'youtube' });
+      // 401/403/404 all mean the same thing to a coach: this link will not play
+      if (r.status === 401 || r.status === 403 || r.status === 404) return send(res, 200, { state: 'missing', provider: 'youtube' });
+      return send(res, 200, { state: 'unknown', provider: 'youtube' });
+    }
+    if (parsed.provider === 'drive') {
+      // a private file answers a signed-out request with a sign-in page, which is not a "missing"
+      // answer and not an "ok" one: say so instead of guessing
+      return send(res, 200, { state: 'unknown', provider: 'drive' });
+    }
+    const r = await timeout(fetch(parsed.openUrl, { method: 'HEAD', redirect: 'follow' }));
+    if (r.status >= 200 && r.status < 400) return send(res, 200, { state: 'ok', provider: 'other' });
+    if (r.status === 404 || r.status === 410) return send(res, 200, { state: 'missing', provider: 'other' });
+    return send(res, 200, { state: 'unknown', provider: 'other' });
+  } catch (err) {
+    return send(res, 200, { state: 'unknown', provider: parsed.provider });
+  }
+}

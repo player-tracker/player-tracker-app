@@ -160,3 +160,42 @@ test('a duplicated plan carries the drawing and not the rating', () => {
   assert.equal('rating' in row, false, 'how it went is about that day, not the copy');
   assert.equal(row.session_id, 'session-2');
 });
+
+// ---- the drill's video link --------------------------------------------------
+
+test('a pasted link is read as a provider, or refused with a reason', async () => {
+  const { parseVideoUrl, providerLabel, blockedHost } = await import('../web/modules/core/models/video.js');
+  const yt = parseVideoUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(yt.ok, true);
+  assert.equal(yt.provider, 'youtube');
+  assert.equal(yt.id, 'dQw4w9WgXcQ');
+  assert.equal(yt.openUrl, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(yt.checkable, true);
+  // the three shapes a coach actually pastes
+  assert.equal(parseVideoUrl('https://youtu.be/dQw4w9WgXcQ').id, 'dQw4w9WgXcQ');
+  assert.equal(parseVideoUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ').id, 'dQw4w9WgXcQ');
+  assert.equal(parseVideoUrl('https://m.youtube.com/watch?v=dQw4w9WgXcQ').id, 'dQw4w9WgXcQ');
+
+  const drive = parseVideoUrl('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view?usp=sharing');
+  assert.equal(drive.ok, true);
+  assert.equal(drive.provider, 'drive');
+  assert.equal(drive.openUrl, 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQr/view');
+  // a private file cannot be promised open from outside
+  assert.equal(drive.checkable, false);
+
+  assert.equal(parseVideoUrl('').reason, 'empty');
+  assert.equal(parseVideoUrl('http://www.youtube.com/watch?v=dQw4w9WgXcQ').reason, 'scheme');
+  assert.equal(parseVideoUrl('youtube.com/watch?v=dQw4w9WgXcQ').reason, 'shape');
+  assert.equal(parseVideoUrl('https://www.youtube.com/watch?v=short').reason, 'shape');
+  assert.equal(parseVideoUrl('https://localhost:8000/x').reason, 'host');
+  assert.equal(parseVideoUrl('https://127.0.0.1/x').ok, false);
+  assert.equal(blockedHost('10.1.2.3'), true);
+  assert.equal(blockedHost('example.com'), false);
+
+  const other = parseVideoUrl('https://vimeo.com/123456789');
+  assert.equal(other.ok, true);
+  assert.equal(other.provider, 'other');
+
+  assert.equal(providerLabel('youtube', 'ar'), 'يوتيوب');
+  assert.equal(providerLabel('drive', 'en'), 'Drive');
+});

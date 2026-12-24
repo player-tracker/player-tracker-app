@@ -135,8 +135,10 @@ export function duplicateRows(parts, sessionId) {
     intensity: row.intensity || null,
     coach_note: row.coach_note || '',
     media_note: row.media_note || '',
-    // the drawing travels with the drill; the rating does not, because it says how that day went
+    // the drawing and the video link travel with the drill; the rating does not, because it says
+    // how that day went
     drawing: Array.isArray(row.drawing) ? row.drawing : [],
+    video_url: row.video_url || '',
     position: index + 1,
   }));
 }
