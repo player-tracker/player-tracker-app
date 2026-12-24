@@ -801,6 +801,12 @@ if ('serviceWorker' in navigator) {
   }).catch(() => {});
 }
 
+// Nothing decorative keeps running while the coach is in another app: the dashboard's ball and any
+// other moving piece stop with the tab and pick up where they were when it comes back.
+document.addEventListener('visibilitychange', () => {
+  document.documentElement.classList.toggle('tab-hidden', document.visibilityState === 'hidden');
+});
+
 // A queued write goes out as soon as the phone has a connection again.
 window.addEventListener('online', () => syncNow());
 
