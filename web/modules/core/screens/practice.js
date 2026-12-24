@@ -8,7 +8,7 @@
 //   * the minutes of the drills may not exceed the session's own length (0013 refuses it anyway),
 //   * nothing is written until the coach saves, and the save is one pass: create, update, delete.
 
-import { h, card, button, field, textInput, pill, toast, emptyState } from '../ui.js';
+import { h, card, button, field, textInput, pill, toast, emptyState, dateInput } from '../ui.js';
 import { createView } from '../view.js';
 import { PARTS, INTENSITIES, label, partById, totalMinutes, planTiming, moveItem, duplicateRows, suggestedSkeleton } from '../models/practice.js';
 
@@ -113,8 +113,8 @@ export const practiceScreen = {
           }),
           field({
             label: t('practice.date'),
-            input: textInput({ type: 'date', value: state.date, onInput: (event) => {
-              state.date = event.target.value;
+            input: dateInput({ value: state.date, locale: view.locale, onInput: (value) => {
+              state.date = value;
               state.session = null;
               refresh();
             } }),

@@ -175,6 +175,23 @@ body {
   color: var(--ptc-muted);
   font-size: 0.9rem;
 }
+/* a date field whose value is drawn in the app's format over the native input */
+.ptc-date { position: relative; display: block; }
+.ptc-date .ptc-date-face {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: var(--ptc-text);
+}
+/* while the field has focus the native input shows its own text and the face steps aside */
+.ptc-date:focus-within .ptc-date-face { display: none; }
+.ptc-date input[type='date'] { color: transparent; }
+.ptc-date:focus-within input[type='date'] { color: inherit; }
+
 .ptc-muted {
   color: var(--ptc-muted);
   font-size: 0.9rem;

@@ -397,6 +397,34 @@ export function trendBars(points, { aria = '', locale = 'ar', showValue = true }
   return root;
 }
 
+/**
+ * A date field that shows the date in the app's own format, not the browser's.
+ * <input type="date"> paints its value with the browser's locale (US month-first on most of our
+ * phones), whatever lang the page carries, so an Arabic screen ended up reading 12/24/2026. The
+ * native input still does the picking and the typing; a face element draws day/month/year over it
+ * and steps aside while the field has focus, so nothing is lost when the coach types.
+ */
+export function dateInput({ value, onInput, locale = 'ar', name }) {
+  let current = value || '';
+  const input = h('input', {
+    class: 'ptc-input',
+    type: 'date',
+    name,
+    value: current,
+    onInput: (event) => {
+      current = event.target.value;
+      paint();
+      if (onInput) onInput(current, event);
+    },
+  });
+  const face = h('span', { class: 'ptc-date-face', attrs: { 'aria-hidden': 'true' } });
+  function paint() {
+    face.textContent = current ? fmtDate(current, locale, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+  }
+  paint();
+  return h('span', { class: 'ptc-date' }, input, face);
+}
+
 export function debounce(fn, ms = 220) {
   let timer;
   return (...args) => {
