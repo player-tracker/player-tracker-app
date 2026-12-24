@@ -29,7 +29,7 @@ export const dashboardScreen = {
           h('span', { class: 'ptc-area-icon' }, icon(iconName, 16)),
           h('span', { class: 'ptc-area-title', text: title })),
         h('span', { class: 'ptc-area-big' }, big),
-        sub ? h('span', { class: 'ptc-area-sub', text: sub }) : null,
+        sub ? (typeof sub === 'string' ? h('span', { class: 'ptc-area-sub', text: sub }) : sub) : null,
       ];
       return onClick
         ? h('button', { class: 'ptc-area', type: 'button', onClick }, ...body)
@@ -46,7 +46,7 @@ export const dashboardScreen = {
           title: t('dashboard.areaPlayers'),
           iconName: 'player',
           big: num(data.active_players),
-          sub: `${num(data.teams)} ${t('dashboard.areaTeams')}`,
+          sub: h('span', { class: 'ptc-area-sub' }, num(data.teams), ' ', t('dashboard.areaTeams')),
           onClick: () => go('players'),
         }),
         areaCard(t, {
@@ -54,7 +54,9 @@ export const dashboardScreen = {
           title: t('dashboard.areaAttendance'),
           iconName: 'check',
           big: pct === null || pct === undefined ? h('span', { class: 'ptc-area-none', text: '—' }) : num(`${Math.round(pct)}%`),
-          sub: pct === null || pct === undefined ? t('dashboard.areaNoRecords') : `${num(data.attendance_records)} ${t('dashboard.areaRecords')}`,
+          sub: pct === null || pct === undefined
+            ? t('dashboard.areaNoRecords')
+            : h('span', { class: 'ptc-area-sub' }, num(data.attendance_records), ' ', t('dashboard.areaRecords')),
           onClick: () => go('attendance'),
         }),
         areaCard(t, {
@@ -80,7 +82,9 @@ export const dashboardScreen = {
           title: t('dashboard.areaMoney'),
           iconName: 'chart',
           big: h('span', { class: 'ptc-area-money' }, moneyKpi(data.money ? data.money.outstanding_piasters : 0, view.locale)),
-          sub: data.money ? `${t('dashboard.areaCollected')}: ${egp(data.money.collected_piasters, view.locale)}` : null,
+          sub: data.money
+            ? h('span', { class: 'ptc-area-sub' }, `${t('dashboard.areaCollected')}: `, h('bdi', { attrs: { dir: 'ltr' }, text: egp(data.money.collected_piasters, view.locale) }))
+            : null,
         }),
       ];
       return h('section', { class: 'ptc-areas', attrs: { 'aria-label': t('dashboard.areas') } }, ...cards);
@@ -281,7 +285,6 @@ export const dashboardScreen = {
           h('div', { class: 'ptc-hero-actions' }, button(t('dashboard.addSession'), { onClick: () => go('trainings'), iconName: 'plus' })),
         ),
         areaSummary(t, data),
-        kpis,
         h(
           'div',
           { class: 'ptc-cols' },
