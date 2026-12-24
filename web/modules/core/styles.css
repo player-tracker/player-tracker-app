@@ -1656,3 +1656,50 @@ html.tab-hidden .ptc-hero-ball { animation-play-state: paused; }
   unicode-bidi: isolate;
   white-space: nowrap;
 }
+
+/* On a phone a six-column money table is not a table: it is six values per month, and sideways
+   scrolling hides the two that matter (what went out, what is left). Under 640px each month is its
+   own card, with the label beside each number, and nothing to scroll. */
+@media (max-width: 639px) {
+  .ptc-table-wrap {
+    border: 0;
+    overflow: visible;
+  }
+  .ptc-table,
+  .ptc-table tbody,
+  .ptc-table tr,
+  .ptc-table td {
+    display: block;
+    width: auto;
+  }
+  .ptc-table thead { display: none; }
+  .ptc-table tr {
+    border: 1px solid var(--ptc-border, #e3e6ea);
+    border-radius: var(--ptc-radius-sm, 10px);
+    padding: 6px 12px 8px;
+    margin-block-end: 8px;
+    background: var(--ptc-surface, #fff);
+  }
+  .ptc-table td {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    border: 0;
+    padding: 3px 0;
+    white-space: normal;
+  }
+  .ptc-table td:first-child {
+    font-weight: 700;
+    font-size: 14px;
+    padding-block-end: 6px;
+    margin-block-end: 4px;
+    border-block-end: 1px solid var(--ptc-border, #e3e6ea);
+  }
+  .ptc-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--ptc-muted, #5b6b7c);
+    font-size: 12px;
+  }
+  .ptc-table tr.ptc-total-row { background: var(--ptc-surface-2, #f2f5f9); }
+}
