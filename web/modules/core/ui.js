@@ -419,7 +419,11 @@ export function dateInput({ value, onInput, locale = 'ar', name }) {
   });
   const face = h('span', { class: 'ptc-date-face', attrs: { 'aria-hidden': 'true' } });
   function paint() {
-    face.textContent = current ? fmtDate(current, locale, { day: '2-digit', month: '2-digit', year: 'numeric' }) : '';
+    // Intl wraps Arabic-formatted numbers in bidi marks; inside a date the slashes then jump, so the
+    // face carries the digits alone and the direction comes from CSS.
+    face.textContent = current
+      ? fmtDate(current, locale, { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/[\u200e\u200f\u061c]/g, '')
+      : '';
   }
   paint();
   return h('span', { class: 'ptc-date' }, input, face);
