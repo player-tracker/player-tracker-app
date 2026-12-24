@@ -631,6 +631,8 @@ body.ptx-drawer-open { overflow: hidden; overscroll-behavior: none; }
 /* ---- the lockup --------------------------------------------------------------------------- */
 /* The mark (animated SVG) and the drawn wordmark, side by side. Inline order is the reading order,
    so the mark sits on the right in Arabic and on the left in English without a second layout. */
+/* the full lockup (mark, wordmark, tagline) never overflows its column */
+.ptx-lockup-full { display: block; max-width: 100%; height: auto; }
 .ptx-lockup {
   display: inline-flex;
   align-items: center;

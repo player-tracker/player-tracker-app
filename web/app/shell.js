@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-30';
+const BUILD = 'pt-build-31';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v30';
+const BUILD_TAG = 'v31';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -306,21 +306,35 @@ function el(tag, props = {}, ...children) {
 // Two facts decide which file: the surface (navy header, white login card) and the reading
 // direction (in Arabic the mark sits to the right of the wordmark, in English to the left), so
 // there is an RTL cut of each. Pure paths: nothing here needs a font at runtime.
-function lockup(surface = 'light', height = 30) {
+function lockup(surface = 'light', height = 30, { tagline = false } = {}) {
+  // The full lockup: mark, wordmark and the tagline drawn as one file, cut for the reading
+  // direction. Used where the identity introduces the app (login, register, drawer); the header
+  // itself stays mark plus wordmark so the bar does not grow.
+  if (tagline) {
+    const ar = state.locale === 'ar';
+    const full = el('img', {
+      class: 'ptx-lockup-full',
+      src: `assets/img/brand/hoopmova-lockup-${ar ? 'ar-' : ''}on-${surface}.svg?v=5`,
+      alt: ar ? 'HOOPMOVA — هندسة اللعبة' : 'HOOPMOVA — ENGINEERING THE GAME.',
+    });
+    full.style.height = `${height}px`;
+    full.style.width = 'auto';
+    return full;
+  }
   // The mark is the drawn SVG and it moves: the file carries its own CSS and stops itself when the
   // device asks for reduced motion. The wordmark beside it is the drawn one, cut from the lockup so
   // nothing here depends on a font. Inline order is the reading order, so Arabic puts the mark on
   // the right and English on the left without a second layout.
   const mark = el('img', {
     class: 'ptx-lockup-mark',
-    src: 'assets/img/brand/hoopmova-mark-loop.svg?v=4',
+    src: 'assets/img/brand/hoopmova-mark-loop.svg?v=5',
     alt: 'HOOPMOVA',
   });
   mark.style.height = `${height}px`;
   mark.style.width = 'auto';
   const word = el('img', {
     class: 'ptx-lockup-word',
-    src: `assets/img/brand/hoopmova-name-on-${surface}.svg?v=4`,
+    src: `assets/img/brand/hoopmova-name-on-${surface}.svg?v=5`,
     alt: '',
   });
   word.style.height = `${Math.round(height * 0.52)}px`;
@@ -344,7 +358,7 @@ function renderLogin(message, kind) {
     el(
       'div',
       { class: 'ptx-login-head' },
-      el('div', {}, el('h1', { class: 'ptx-login-title' }, lockup('light', 40)), el('p', { class: 'ptx-login-sub', text: t('signIn') })),
+      el('div', {}, el('h1', { class: 'ptx-login-title' }, lockup('light', 46, { tagline: true })), el('p', { class: 'ptx-login-sub', text: t('signIn') })),
     ),
     el('label', {}, el('span', { text: t('email') }), email),
     el('label', {}, el('span', { text: t('password') }), password),
@@ -439,7 +453,7 @@ function renderRegister(message) {
     el(
       'div',
       { class: 'ptx-login-head' },
-      el('div', {}, el('h1', { class: 'ptx-login-title', text: t('registerTitle') }), el('p', { class: 'ptx-login-sub' }, lockup('light', 22))),
+      el('div', {}, el('h1', { class: 'ptx-login-title', text: t('registerTitle') }), el('p', { class: 'ptx-login-sub' }, lockup('light', 30, { tagline: true }))),
     ),
     el('label', {}, el('span', { text: t('academyName') }), academy),
     el('label', {}, el('span', { text: t('email') }), email),
@@ -735,7 +749,7 @@ function renderApp() {
         el(
           'div',
           { class: 'ptx-drawer-brand' },
-          lockup('light', 24),
+          lockup('light', 34, { tagline: true }),
           el(
             'div',
             { class: 'ptx-drawer-brand-text' },
