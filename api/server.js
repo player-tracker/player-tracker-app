@@ -768,8 +768,11 @@ async function videoStatus(req, res, token) {
     if (parsed.provider === 'youtube') {
       const r = await timeout(fetch(`https://www.youtube.com/oembed?url=${encodeURIComponent(parsed.openUrl)}&format=json`));
       if (r.status === 200) return send(res, 200, { state: 'ok', provider: 'youtube' });
-      // 401/403/404 all mean the same thing to a coach: this link will not play
-      if (r.status === 401 || r.status === 403 || r.status === 404) return send(res, 200, { state: 'missing', provider: 'youtube' });
+      // YouTube answers 400 for an id that does not exist, and 401/403/404 for a video that is
+      // private or taken down; to a coach all of them mean the same thing: this link will not play
+      if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 404 || r.status === 410) {
+        return send(res, 200, { state: 'missing', provider: 'youtube' });
+      }
       return send(res, 200, { state: 'unknown', provider: 'youtube' });
     }
     if (parsed.provider === 'drive') {
