@@ -627,3 +627,15 @@ body.ptx-drawer-open { overflow: hidden; overscroll-behavior: none; }
 .ptx-wordmark .wm-b { color: #ff7a00; }
 .ptx-wordmark.is-dark .wm-a { color: var(--pt-navy-900, #06182d); }
 .ptx-wordmark.is-dark .wm-b { color: #ff7a00; }
+
+/* ---- the lockup --------------------------------------------------------------------------- */
+/* The mark (animated SVG) and the drawn wordmark, side by side. Inline order is the reading order,
+   so the mark sits on the right in Arabic and on the left in English without a second layout. */
+.ptx-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 0;
+}
+.ptx-lockup-mark,
+.ptx-lockup-word { display: block; }

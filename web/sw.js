@@ -8,7 +8,7 @@
 //     than an honest "no connection": the request goes to the network, and when there is no
 //     network the worker answers 503 so the app can queue the write instead of showing fake data.
 
-const CACHE = 'pt-shell-v18';
+const CACHE = 'pt-shell-v19';
 const SHELL = [
   '/app.html',
   '/app/shell.js',
@@ -22,6 +22,8 @@ const SHELL = [
   '/assets/img/logo.png',
   '/assets/img/icon-192.png',
   '/assets/img/icon-512.png',
+  '/assets/img/icon-512-maskable.png',
+  '/assets/img/brand/hoopmova-mark-loop.svg',
   '/assets/css/arabic.css',
   // the same ?v= the stylesheet asks for, so a font file from an older build cannot answer here
   '/assets/fonts/milan-display-black.woff2?v=5',

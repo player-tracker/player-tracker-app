@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-18';
+const BUILD = 'pt-build-19';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v18';
+const BUILD_TAG = 'v19';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -307,11 +307,20 @@ function el(tag, props = {}, ...children) {
 // direction (in Arabic the mark sits to the right of the wordmark, in English to the left), so
 // there is an RTL cut of each. Pure paths: nothing here needs a font at runtime.
 function lockup(surface = 'dark', height = 30) {
-  const dir = state.locale === 'ar' ? '-rtl' : '';
-  const img = el('img', { class: 'ptx-lockup', src: `assets/img/brand/hoopmova-lockup${dir}-on-${surface}.svg`, alt: 'HOOPMOVA — BEYOND THE HOOP.' });
-  img.style.height = `${height}px`;
-  img.style.width = 'auto';
-  return img;
+  // The mark moves (the SVG carries its own CSS and stops itself under prefers-reduced-motion);
+  // the wordmark is the drawn one, cut from the lockup so it never depends on a font.
+  const mark = el('img', { class: 'ptx-lockup-mark', src: 'assets/img/brand/hoopmova-mark-loop.svg', alt: '' });
+  mark.style.height = `${height}px`;
+  mark.style.width = 'auto';
+  const word = el('img', {
+    class: 'ptx-lockup-word',
+    src: `assets/img/brand/hoopmova-wordmark-on-${surface}.svg`,
+    alt: 'HOOPMOVA — BEYOND THE HOOP.',
+  });
+  word.style.height = `${Math.round(height * 0.62)}px`;
+  word.style.width = 'auto';
+  // inline order is the reading order: the mark comes first, so Arabic puts it on the right
+  return el('span', { class: 'ptx-lockup' }, mark, word);
 }
 
 // ------------------------------- auth -----------------------------------
