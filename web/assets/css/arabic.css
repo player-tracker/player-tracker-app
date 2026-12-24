@@ -193,3 +193,12 @@ html[lang="ar"] .ptc-stats .ptc-num {
   unicode-bidi: isolate;
   display: inline-block;
 }
+
+/* A result and a date are one token: they must never wrap onto two lines in a narrow column,
+   where "48 - 42" would read as a stacked pair and a date would break in the middle. */
+[dir="rtl"] .ptx-num,
+[dir="rtl"] .ptc-num,
+[dir="rtl"] .ptx-matches table td,
+[dir="rtl"] .ptx-matches table th {
+  white-space: nowrap;
+}

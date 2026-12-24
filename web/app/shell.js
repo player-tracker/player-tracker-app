@@ -60,6 +60,7 @@ const S = {
     cancelled: 'ملغاة',
     required: 'اختار الفريق والمنافس والتاريخ.',
     bootFail: 'تعذر تحميل البيانات. جرّب تحديث الصفحة.',
+    statusLabel: 'الحالة',
     pendingSync: '{n} تسجيل على الجهاز، لسه ما اتزامنش.',
     syncRejected: '{n} تسجيل رفضه السيرفر، افتحه وصحّحه.',
   },
@@ -95,6 +96,7 @@ const S = {
     cancelled: 'Cancelled',
     required: 'Team, opponent and date are required.',
     bootFail: 'Could not load your data. Try reloading the page.',
+    statusLabel: 'Status',
     pendingSync: '{n} record(s) on this device, not synced yet.',
     syncRejected: '{n} record(s) the server refused - open and fix them.',
   },
@@ -356,7 +358,7 @@ function mountMatches(host) {
         ? el(
             'table',
             {},
-            el('thead', {}, el('tr', {}, ...[t('date'), t('team'), t('opponent'), t('ourScore'), 'status'].map((h) => el('th', { text: h })))),
+            el('thead', {}, el('tr', {}, ...[t('date'), t('team'), t('opponent'), t('ourScore'), t('statusLabel')].map((h) => el('th', { text: h })))),
             el('tbody', {}, ...rows),
           )
         : el('p', { class: 'ptx-matches-empty', text: t('noMatches') }),
