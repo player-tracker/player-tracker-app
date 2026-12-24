@@ -195,10 +195,16 @@ html[lang="ar"] .ptc-stats .ptc-num {
 }
 
 /* A result and a date are one token: they must never wrap onto two lines in a narrow column,
-   where "48 - 42" would read as a stacked pair and a date would break in the middle. */
+   where "48 - 42" would read as a stacked pair and a date would break in the middle. Only the
+   number cells stay on one line - forcing every cell would push the table past the phone width. */
 [dir="rtl"] .ptx-num,
 [dir="rtl"] .ptc-num,
-[dir="rtl"] .ptx-matches table td,
-[dir="rtl"] .ptx-matches table th {
+[dir="rtl"] .ptx-score-sm {
   white-space: nowrap;
+}
+
+/* A wide table scrolls inside its own card instead of dragging the whole page sideways. */
+[dir="rtl"] .ptx-matches-card,
+[dir="rtl"] .grid {
+  overflow-x: auto;
 }
