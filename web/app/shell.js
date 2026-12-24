@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-21';
+const BUILD = 'pt-build-22';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v21';
+const BUILD_TAG = 'v22';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -728,7 +728,7 @@ function renderApp() {
         el(
           'div',
           { class: 'ptx-drawer-brand' },
-          lockup('dark', 24),
+          lockup('light', 24),
           el(
             'div',
             { class: 'ptx-drawer-brand-text' },
@@ -953,7 +953,7 @@ function renderApp() {
     el(
       'div',
       { class: 'ptx-brand' },
-      lockup('dark', 30),
+      lockup('light', 30),
       // the academy this session belongs to, on every screen: after sign-up a coach must see the
       // academy that already exists with his name on it, not only an empty state.
       state.me && state.me.academy ? el('span', { class: 'ptx-brand-academy', text: state.me.academy.name }) : null,
