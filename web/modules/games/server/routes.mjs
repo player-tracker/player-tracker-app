@@ -699,6 +699,72 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
     return respond(report, url, token, 'attendance');
   }
 
+  // ---------- money out ----------
+  // One row per month: invoiced, collected, expenses, salaries and the net. The numbers are the
+  // database's: this adds them up, in piasters, and never rounds.
+  async function moneyReport(url, token) {
+    const m = await membership(token);
+    if (!m) return err(403, 'forbidden', 'no academy membership');
+    if (m.role !== 'owner' && m.role !== 'accountant') {
+      return err(403, 'forbidden', 'the money report is for the owner and the accountant');
+    }
+
+    const monthOf = (d) => `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    const MONTH = /^[0-9]{4}-(0[1-9]|1[0-2])$/;
+    const thisMonth = monthOf(now());
+    const askedTo = url.searchParams.get('to');
+    const askedFrom = url.searchParams.get('from');
+    const to = askedTo && MONTH.test(askedTo) ? askedTo : thisMonth;
+    let from = askedFrom && MONTH.test(askedFrom) ? askedFrom : null;
+    if (!from) {
+      const d = new Date(`${to}-01T00:00:00Z`);
+      d.setUTCMonth(d.getUTCMonth() - 5);
+      from = monthOf(d);
+    }
+    if (from > to) return err(400, 'bad_range', 'from must not be after to');
+    const nextMonth = (month) => {
+      const d = new Date(`${month}-01T00:00:00Z`);
+      d.setUTCMonth(d.getUTCMonth() + 1);
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    };
+    const dayFrom = `${from}-01`;
+    const dayTo = `${nextMonth(to)}-01`;
+
+    const [inv, pay, exp, sal] = await Promise.all([
+      get(`/rest/v1/invoices?select=month,amount_piasters&month=gte.${from}&month=lte.${to}`, token),
+      get(`/rest/v1/payments?select=date,amount_piasters&date=gte.${dayFrom}&date=lt.${dayTo}`, token),
+      get(`/rest/v1/expenses?select=date,category,amount_piasters&date=gte.${dayFrom}&date=lt.${dayTo}`, token),
+      get(`/rest/v1/salary_payments?select=month,amount_piasters&month=gte.${from}&month=lte.${to}`, token),
+    ]);
+    for (const r of [inv, pay, exp, sal]) if (r.status >= 400) return mapDbError(r);
+
+    const months = [];
+    for (let cursor = from; cursor <= to; cursor = nextMonth(cursor)) {
+      months.push({ month: cursor, invoiced_piasters: 0, collected_piasters: 0,
+        expenses_piasters: 0, salaries_piasters: 0, net_piasters: 0 });
+    }
+    const add = (month, key, amount) => {
+      const row = months.find((r) => r.month === month);
+      if (row) row[key] += Number(amount) || 0;
+    };
+    for (const row of inv.data || []) add(row.month, 'invoiced_piasters', row.amount_piasters);
+    for (const row of pay.data || []) add(String(row.date).slice(0, 7), 'collected_piasters', row.amount_piasters);
+    for (const row of exp.data || []) add(String(row.date).slice(0, 7), 'expenses_piasters', row.amount_piasters);
+    for (const row of sal.data || []) add(row.month, 'salaries_piasters', row.amount_piasters);
+    for (const row of months) row.net_piasters = row.collected_piasters - row.expenses_piasters - row.salaries_piasters;
+
+    const totals = months.reduce((acc, row) => {
+      acc.invoiced_piasters += row.invoiced_piasters;
+      acc.collected_piasters += row.collected_piasters;
+      acc.expenses_piasters += row.expenses_piasters;
+      acc.salaries_piasters += row.salaries_piasters;
+      acc.net_piasters += row.net_piasters;
+      return acc;
+    }, { invoiced_piasters: 0, collected_piasters: 0, expenses_piasters: 0, salaries_piasters: 0, net_piasters: 0 });
+
+    return { status: 200, body: { from, to, currency: 'EGP', months, totals, generated_at: now().toISOString() } };
+  }
+
   // ---------- audit ----------
 
   async function audit(url, token) {
@@ -775,6 +841,7 @@ export function createGamesRouter({ supa, now = () => new Date() }) {
       if (parts[2] === 'practice' && parts[3] && UUID.test(parts[3])) return practiceReport(parts[3], url, token);
       if (parts[2] === 'team' && parts[3] && UUID.test(parts[3])) return teamReport(parts[3], url, token);
       if (parts[2] === 'attendance') return attendanceReport(url, token);
+      if (parts[2] === 'money') return moneyReport(url, token);
       return err(404, 'not_found', 'unknown report');
     }
 

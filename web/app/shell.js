@@ -94,6 +94,7 @@ const S = {
     groupTeam: 'الفريق',
     groupTraining: 'التدريب والملعب',
     groupGames: 'المباريات',
+    groupMoney: 'الحسابات',
     signIn: 'تسجيل الدخول',
     email: 'البريد الإلكتروني',
     password: 'كلمة السر',
@@ -168,6 +169,7 @@ const S = {
     groupTeam: 'Team',
     groupTraining: 'Training and court',
     groupGames: 'Games',
+    groupMoney: 'Accounts',
     signIn: 'Sign in',
     email: 'Email',
     password: 'Password',
@@ -626,6 +628,7 @@ function renderApp() {
     { title: t('groupTeam'), items: ['teams', 'players'] },
     { title: t('groupTraining'), items: ['courts', 'trainings', 'practice', 'attendance', 'evaluations'] },
     { title: t('groupGames'), items: ['matches'] },
+    { title: t('groupMoney'), items: ['money'] },
   ];
 
   const titleOf = (id) => (NAV().find((item) => item.id === id) || {}).title || id;
