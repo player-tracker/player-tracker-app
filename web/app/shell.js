@@ -45,6 +45,7 @@ const S = {
     language: 'English',
     noAcademy: 'الحساب ده مش مربوط بأكاديمية. كلّم صاحب الأكاديمية يضيفك.',
     wrongLogin: 'البريد أو كلمة السر غلط.',
+    networkError: 'مفيش اتصال بالسيرفر. جرّب تاني بعد لحظة.',
     matches: 'المباريات',
     newMatch: 'مباراة جديدة',
     team: 'الفريق',
@@ -81,6 +82,7 @@ const S = {
     language: 'العربية',
     noAcademy: 'This account is not attached to an academy yet. Ask the academy owner to add you.',
     wrongLogin: 'Wrong email or password.',
+    networkError: 'No connection to the server. Try again in a moment.',
     matches: 'Matches',
     newMatch: 'New match',
     team: 'Team',
@@ -213,12 +215,19 @@ function renderLogin(message, kind) {
     const button = form.querySelector('button[type="submit"]');
     button.disabled = true;
     try {
-      const out = await call('/api/login', { method: 'POST', body: { email: email.value.trim(), password: password.value } });
+      // A password copied from the vault page can carry a trailing space or newline, and the
+      // server then says "wrong password" for a credential that is right. No password here starts
+      // or ends with whitespace, so it is trimmed.
+      const out = await call('/api/login', { method: 'POST', body: { email: email.value.trim(), password: password.value.trim() } });
       state.token = out.token;
       sessionStorage.setItem(TOKEN_KEY, out.token);
       await boot();
     } catch (err) {
-      msg.textContent = err.code === 'invalid_credentials' ? t('wrongLogin') : err.message || t('wrongLogin');
+      msg.textContent = err.code === 'invalid_credentials'
+        ? t('wrongLogin')
+        : err.code === 'network_error'
+          ? t('networkError')
+          : err.message || t('wrongLogin');
     } finally {
       button.disabled = false;
     }
