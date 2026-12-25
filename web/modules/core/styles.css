@@ -187,10 +187,22 @@ body {
   unicode-bidi: isolate;
   color: var(--ptc-text);
 }
-/* while the field has focus the native input shows its own text and the face steps aside */
-.ptc-date:focus-within .ptc-date-face { display: none; }
+/* the drawn value stays put, focused or not: the native text is American-ordered and 12-hour */
 .ptc-date input[type='date'] { color: transparent; }
-.ptc-date:focus-within input[type='date'] { color: inherit; }
+.ptc-date input[type='date']::-webkit-datetime-edit { color: transparent; }
+.ptc-time { position: relative; display: block; }
+.ptc-time .ptc-time-face {
+  position: absolute;
+  inset-inline-start: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  direction: ltr;
+  unicode-bidi: isolate;
+  color: var(--ptc-text);
+}
+.ptc-time input[type='time'] { color: transparent; }
+.ptc-time input[type='time']::-webkit-datetime-edit { color: transparent; }
 
 .ptc-muted {
   color: var(--ptc-muted);

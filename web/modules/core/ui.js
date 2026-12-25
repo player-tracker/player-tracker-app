@@ -429,6 +429,28 @@ export function dateInput({ value, onInput, locale = 'ar', name }) {
   return h('span', { class: 'ptc-date' }, input, face);
 }
 
+export function timeInput({ value, onInput, name }) {
+  let current = value || '';
+  const input = h('input', {
+    class: 'ptc-input',
+    type: 'time',
+    name,
+    value: current,
+    onInput: (event) => {
+      current = event.target.value;
+      paint();
+      if (onInput) onInput(current, event);
+    },
+  });
+  const face = h('span', { class: 'ptc-time-face', attrs: { 'aria-hidden': 'true' } });
+  function paint() {
+    // the app draws every other time as 24-hour HH:MM, so the field does too
+    face.textContent = fmtTime(current);
+  }
+  paint();
+  return h('span', { class: 'ptc-time' }, input, face);
+}
+
 export function debounce(fn, ms = 220) {
   let timer;
   return (...args) => {
