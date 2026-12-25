@@ -404,6 +404,7 @@ const DASH = {
   active_players: 11,
   sessions_this_month: 12,
   upcoming_sessions: [{ id: 's1', date: '2026-12-21', start_at: '18:00:00', title: 'Skills', team: 'U12', kind: 'training' }],
+  pending_attendance: [],
   attendance_pct: 87.5,
   attendance_records: 48,
   evaluation_avg: 3.42,

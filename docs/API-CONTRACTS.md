@@ -131,7 +131,7 @@ Every row is the database row, so the names below are exact. Money is always pia
 - box score line (`match_stats`): `{id, academy_id, game_id, player_id, minutes, fgm, fga, three_pm, three_pa, ftm, fta, off_reb, def_reb, assists, steals, blocks, turnovers, fouls}`. Note the names: the UI's `tpm/tpa/oreb/dreb/ast/stl/blk/to/pf` map to `three_pm/three_pa/off_reb/def_reb/assists/steals/blocks/turnovers/fouls`.
 - invoice: `{id, academy_id, player_id, month, amount_piasters, created_at}`; balance row: `{id, academy_id, player_id, month, amount_piasters, paid_piasters, balance_piasters}`
 - payment: `{id, academy_id, invoice_id, date, amount_piasters, method, reference, created_at}`
-- dashboard: `{teams, active_players, sessions_this_month, upcoming_sessions[], attendance_pct, evaluation_avg, invoices, overdue_invoices, role}`
+- dashboard: `{teams, active_players, sessions_this_month, upcoming_sessions[] (not yet ended, Cairo time), pending_attendance[] (ended this month, no attendance), attendance_pct, evaluation_avg, invoices, overdue_invoices, role}`
 - errors: `{error: "<code>", message: "<text>"}` with HTTP 400/401/403/404/409. The UI should switch on `error`, not on the message text.
 
 ### Open questions the UI's assumptions raise
@@ -150,6 +150,7 @@ Every row is the database row, so the names below are exact. Money is always pia
   "active_players": 41,
   "sessions_this_month": 12,
   "upcoming_sessions": [{"id":"...","date":"2026-12-21","start_at":"18:00:00","title":"Skills","team":"U12","kind":"training"}],
+  "pending_attendance": [],
   "attendance_pct": 87.5,
   "attendance_records": 48,
   "evaluation_avg": 3.42,
@@ -306,7 +307,7 @@ documented code cannot reach a client as a generic `error`.
 | 400 | `player_not_on_game_team` | a box score line for a player outside the game's team |
 | 400 | `trial_already_used`, `not_on_free_plan` | the one-time trial has already been used |
 | 400 | `invite_not_found`, `invite_expired`, `invite_already_used`, `invite_email_mismatch`, `invite_already_pending` | invite flow |
-| 400 | `invalid_request`, `invalid_role`, `weak_password`, `weak_secret` | a malformed body, an unknown role, or a password under the minimum |
+| 400 | `invalid_request`, `invalid_role`, `weak_password`, `weak_secret`, `invalid_name`, `invalid_theme` | a malformed body, an unknown role, a password under the minimum, an academy name outside 2-80 characters, or a theme that is not light or dark |
 | 400 | `unknown_plan`, `unknown_provider`, `invoice_settled`, `email_confirmation_required` | unknown plan code, unknown payment provider, an invoice that is already settled, a sign-up that needs its email confirmed |
 | 401 | `unauthorized`, `invalid_credentials`, `invalid_signature` | no token, wrong password, bad webhook signature |
 | 403 | `forbidden`, `not_authorized` | the caller has no right to that row or action |

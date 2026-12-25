@@ -182,11 +182,11 @@ export const dashboardScreen = {
               ),
             );
 
-      const upcoming = data.upcoming_sessions.length
-        ? h(
+      const sessionList = (sessions) =>
+        h(
             'ul',
             { class: 'ptc-list' },
-            data.upcoming_sessions.map((session) =>
+            sessions.map((session) =>
               h(
                 'li',
                 { class: 'ptc-row' },
@@ -212,7 +212,10 @@ export const dashboardScreen = {
                 }),
               ),
             ),
-          )
+          );
+
+      const upcoming = data.upcoming_sessions.length
+        ? sessionList(data.upcoming_sessions)
         : emptyState({
             title: t('dashboard.noUpcoming'),
             body: null,
@@ -292,6 +295,9 @@ export const dashboardScreen = {
           'div',
           { class: 'ptc-cols' },
           h('div', { class: 'ptc-stack' },
+            data.pending_attendance.length
+              ? card(h('h2', { class: 'ptc-h2', text: t('dashboard.pendingAttendance') }), sessionList(data.pending_attendance))
+              : null,
             card(h('h2', { class: 'ptc-h2', text: t('dashboard.upcoming') }), upcoming),
             card(h('h2', { class: 'ptc-h2', text: t('dashboard.upcomingMatches') }), matches),
           ),

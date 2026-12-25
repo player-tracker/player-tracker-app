@@ -41,6 +41,17 @@ function money(value) {
   };
 }
 
+function sessionRows(value) {
+  return (Array.isArray(value) ? value : []).map((session) => ({
+    id: session.id,
+    date: session.date,
+    start_at: session.start_at || null,
+    title: session.title || '',
+    team: session.team || '',
+    kind: session.kind || 'training',
+  }));
+}
+
 function matches(value) {
   if (!value || typeof value !== 'object') return null;
   const rows = Array.isArray(value.rows) ? value.rows : [];
@@ -76,14 +87,8 @@ export function normalizeDashboard(data) {
     teams: count(data.teams),
     active_players: count(data.active_players),
     sessions_this_month: count(data.sessions_this_month),
-    upcoming_sessions: (Array.isArray(data.upcoming_sessions) ? data.upcoming_sessions : []).map((session) => ({
-      id: session.id,
-      date: session.date,
-      start_at: session.start_at || null,
-      title: session.title || '',
-      team: session.team || '',
-      kind: session.kind || 'training',
-    })),
+    upcoming_sessions: sessionRows(data.upcoming_sessions),
+    pending_attendance: sessionRows(data.pending_attendance),
     attendance_pct: maybeNumber(data.attendance_pct),
     attendance_records: count(data.attendance_records),
     evaluation_avg: maybeNumber(data.evaluation_avg),
