@@ -189,15 +189,19 @@ export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = glo
     // A team's fixed weekly rhythm, and the two calls that act on it: generate the season and look
     // for two teams sharing one court at one time.
     schedules: {
-      list: (query) => list('team_schedules', query || { select: '*', order: 'created_at.asc' }),
-      create: (input) => create('team_schedules', pick(input, [
+      list: (query) => list('mova_schedules', query || { select: '*', order: 'created_at.asc' }),
+      create: (input) => create('mova_schedules', pick(input, [
         'team_id', 'weekdays', 'start_time', 'duration_minutes', 'season_start', 'season_end', 'court_id', 'active',
       ])),
-      update: (id, patch) => update('team_schedules', id, pick(patch, [
+      update: (id, patch) => update('mova_schedules', id, pick(patch, [
         'weekdays', 'start_time', 'duration_minutes', 'season_start', 'season_end', 'court_id', 'active',
       ])),
-      remove: (id) => remove('team_schedules', id),
+      remove: (id) => remove('mova_schedules', id),
       generate: (scheduleId) => request('POST', '/api/schedule/generate', { body: { schedule_id: scheduleId } }),
+      edit: (input) => request('POST', '/api/schedule/edit', { body: input }),
+      cancel: (input) => request('POST', '/api/schedule/cancel', { body: input }),
+      postpone: (input) => request('POST', '/api/schedule/postpone', { body: input }),
+      makeup: (input) => request('POST', '/api/schedule/makeup', { body: input }),
       clashes: (from, to) => request('GET', '/api/schedule/clashes', { query: { from, to } }),
     },
 

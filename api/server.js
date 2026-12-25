@@ -59,7 +59,7 @@ const TABLES = {
   expenses: 'expenses',
   salary_payments: 'salary_payments',
   branches: 'branches',
-  team_schedules: 'team_schedules',
+  mova_schedules: 'mova_schedules',
 };
 
 // A CSP that is true for this app: everything is served from one origin, the browser talks to that
@@ -718,6 +718,11 @@ const server = http.createServer(async (req, res) => {
     // a team's fixed weekly schedule produces the season's sessions; generating twice adds nothing
     if (url.pathname === '/api/schedule/generate' && req.method === 'POST') return generateSchedule(req, res, token);
     if (url.pathname === '/api/schedule/clashes' && req.method === 'GET') return scheduleClashes(req, res, token);
+    // the engine's verbs: one session, a future scope, all of it, cancel, postpone, make-up
+    if (url.pathname === '/api/schedule/edit' && req.method === 'POST') return scheduleVerb(res, token, 'mova_edit_scope', req);
+    if (url.pathname === '/api/schedule/cancel' && req.method === 'POST') return scheduleVerb(res, token, 'mova_cancel', req);
+    if (url.pathname === '/api/schedule/postpone' && req.method === 'POST') return scheduleVerb(res, token, 'mova_postpone', req);
+    if (url.pathname === '/api/schedule/makeup' && req.method === 'POST') return scheduleVerb(res, token, 'mova_makeup', req);
     if (url.pathname === '/api/dashboard' && req.method === 'GET') return dashboard(req, res, token);
     if (url.pathname === '/api/attendance/bulk' && req.method === 'POST') return attendanceBulk(req, res, token);
     if (url.pathname === '/api/export' && req.method === 'POST') return exportAcademy(req, res, token);
@@ -832,7 +837,7 @@ async function generateSchedule(req, res, token) {
   const b = await readBody(req);
   const id = String((b && b.schedule_id) || '');
   if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(res, 400, 'invalid_request', 'schedule_id is required');
-  const r = await supa('/rest/v1/rpc/generate_schedule_sessions', { method: 'POST', token, body: { p_schedule_id: id } });
+  const r = await supa('/rest/v1/rpc/mova_generate', { method: 'POST', token, body: { p_schedule_id: id } });
   if (r.status >= 400) return dbError(res, r);
   send(res, 200, r.data || {});
 }
@@ -848,4 +853,26 @@ async function scheduleClashes(req, res, token) {
   const r = await supa('/rest/v1/rpc/court_clashes', { method: 'POST', token, body: { p_from: from, p_to: to } });
   if (r.status >= 400) return dbError(res, r);
   send(res, 200, r.data || []);
+}
+
+// One door for the engine's verbs. The functions are security definer and check the caller's role
+// themselves, so this route only names them: it can never widen what they allow.
+const SCHEDULE_VERBS = {
+  mova_edit_scope: ['p_session_id', 'p_scope', 'p_changes', 'p_reason'],
+  mova_cancel: ['p_session_id', 'p_reason'],
+  mova_postpone: ['p_session_id', 'p_new_date', 'p_new_start', 'p_reason'],
+  mova_makeup: ['p_cancelled_id', 'p_date', 'p_start'],
+};
+
+async function scheduleVerb(res, token, fn, req) {
+  const b = (await readBody(req)) || {};
+  const args = {};
+  for (const key of SCHEDULE_VERBS[fn]) {
+    const short = key.replace(/^p_/, '');
+    if (b[short] !== undefined) args[key] = b[short];
+    else if (b[key] !== undefined) args[key] = b[key];
+  }
+  const r = await supa(`/rest/v1/rpc/${fn}`, { method: 'POST', token, body: args });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 200, r.data || {});
 }
