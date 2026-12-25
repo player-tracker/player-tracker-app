@@ -196,3 +196,10 @@ create trigger trg_mova_audit after update or delete on public.sessions
 grant select, insert, update, delete on public.mova_schedules to authenticated;
 grant select, insert, update, delete on public.mova_holidays to authenticated;
 grant select on public.mova_schedule_audit to authenticated;
+
+-- The conflict target in mova_generate names (schedule_id, series_date). A PARTIAL unique index
+-- cannot be inferred by that target, so Postgres refused the ON CONFLICT with "no unique or
+-- exclusion constraint matching". A plain unique index infers cleanly and still allows every
+-- hand-made session, because NULLs are distinct in a unique index.
+drop index if exists public.ux_sessions_schedule_series;
+create unique index if not exists ux_sessions_schedule_series on public.sessions(schedule_id, series_date);
