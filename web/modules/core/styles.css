@@ -188,7 +188,7 @@ body {
   color: var(--ptc-text);
 }
 /* the drawn value stays put, focused or not: the native text is American-ordered and 12-hour */
-.ptc-date input[type='date'] { color: transparent; }
+.ptc-date input[type='date'] { color: transparent; -webkit-text-fill-color: transparent; }
 .ptc-date input[type='date']::-webkit-datetime-edit { color: transparent; }
 .ptc-time { position: relative; display: block; }
 .ptc-time .ptc-time-face {
@@ -201,7 +201,7 @@ body {
   unicode-bidi: isolate;
   color: var(--ptc-text);
 }
-.ptc-time input[type='time'] { color: transparent; }
+.ptc-time input[type='time'] { color: transparent; -webkit-text-fill-color: transparent; }
 .ptc-time input[type='time']::-webkit-datetime-edit { color: transparent; }
 
 .ptc-muted {
