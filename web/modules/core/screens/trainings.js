@@ -14,6 +14,8 @@ import {
   confirmDialog,
   formDialog,
   toast,
+  segmented,
+  dateInput,
   fmtDate,
   fmtTime,
   todayIso,
@@ -138,6 +140,10 @@ export const trainingsScreen = {
           h(
             'div',
             { class: 'ptc-card-actions' },
+            button(t('sched.editTitle'), { kind: 'ghost', onClick: () => openEdit(session) }),
+            session.status === 'scheduled'
+              ? button(t('sched.cancelTitle'), { kind: 'ghost', onClick: () => cancelSession(session) })
+              : null,
             typeof ctx.onNavigate === 'function'
               ? button(t('dashboard.openAttendance'), {
                   kind: 'ghost',
@@ -229,6 +235,67 @@ export const trainingsScreen = {
           ),
         ),
       );
+    }
+
+    function openEdit(session) {
+      const t = view.t.bind(view);
+      const draft = { scope: 'one', date: session.date, start_at: String(session.start_at || '17:00').slice(0, 5), reason: '', postpone: false };
+      const scopeField = session.schedule_id
+        ? field({
+            label: t('sched.scope'),
+            input: segmented({
+              name: 'scope',
+              value: 'one',
+              onChange: (v) => { draft.scope = v; },
+              options: [
+                { value: 'one', label: t('sched.scopeOne') },
+                { value: 'future', label: t('sched.scopeFuture') },
+                { value: 'all', label: t('sched.scopeAll') },
+              ],
+            }),
+          })
+        : null;
+
+      formDialog({
+        title: t('sched.editTitle'),
+        submitLabel: t('common.save'),
+        cancelLabel: t('common.cancel'),
+        build: () => h('div', { class: 'ptc-form-body' },
+          h('p', { class: 'ptc-muted', text: t('sched.editHint') }),
+          scopeField,
+          field({ label: t('sched.newDate'), input: dateInput({ value: draft.date, locale: view.locale, onInput: (v) => { draft.date = v; } }) }),
+          field({ label: t('sched.newTime'), input: textInput({ type: 'time', value: draft.start_at, onInput: (v) => { draft.start_at = v; } }) }),
+          field({ label: t('sched.reason'), hint: t('sched.reasonHint'), input: textInput({ value: '', placeholder: t('sched.reasonHint'), onInput: (v) => { draft.reason = v; } }) }),
+          field({ label: t('sched.postpone'), input: h('input', { type: 'checkbox', onChange: (e) => { draft.postpone = e.target.checked; } }) }),
+        ),
+        onSubmit: async () => {
+          try {
+            if (draft.postpone && draft.scope === 'one') {
+              await ctx.api.schedules.postpone({ session_id: session.id, new_date: draft.date, new_start: draft.start_at, reason: draft.reason });
+              toast(t('sched.postponed'), 'ok');
+            } else {
+              const result = await ctx.api.schedules.edit({ session_id: session.id, scope: draft.scope, changes: { date: draft.date, start_at: draft.start_at }, reason: draft.reason });
+              toast(t('sched.edited', { n: result.affected || 0 }), 'ok');
+            }
+            refresh();
+          } catch (err) {
+            throw new Error(view.errorText(err));
+          }
+        },
+      });
+    }
+
+    async function cancelSession(session) {
+      const t = view.t.bind(view);
+      const ok = await confirmDialog({ title: t('sched.cancelTitle'), body: t('sched.cancelBody'), confirmLabel: t('sched.cancelTitle'), cancelLabel: t('common.cancel') });
+      if (!ok) return;
+      try {
+        await ctx.api.schedules.cancel({ session_id: session.id, reason: t('sched.cancelBody') });
+        toast(t('sched.cancelled'), 'ok');
+        refresh();
+      } catch (err) {
+        view.showError(err);
+      }
     }
 
     function openForm() {
