@@ -136,9 +136,9 @@ export const teamsScreen = {
           ),
         onSubmit: async () => {
           if (!draft.name.trim()) throw new Error(t('teams.nameRequired'));
+          let created = null;
           try {
             const payload = { name: draft.name.trim(), age_group: draft.age_group.trim(), branch_id: draft.branch_id || null };
-            let created = null;
             if (team) await ctx.api.teams.update(team.id, payload);
             else created = await ctx.api.teams.create(payload);
           } catch (err) {
