@@ -345,6 +345,11 @@
 
 /* the build on screen: small, quiet, always there. A fresh deploy and a stale phone look the same
    without it. LTR so the hash is never reordered by the Arabic layout. */
+/* the build stamp sits over the page, so on a phone the screen keeps room for it */
+@media (max-width: 480px) {
+  .ptc-screen { padding-bottom: 24px; }
+}
+
 .ptx-build {
   position: fixed;
   inset-inline-start: 8px;

@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-54';
+const BUILD = 'pt-build-55';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v54';
+const BUILD_TAG = 'v55';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -1063,12 +1063,14 @@ function renderApp() {
   loadNotif();
 
   function go(id, nextParams) {
-    const screen = screenById(id);
+    // an address that names no screen lands on the home screen instead of leaving the coach on
+    // whatever they were looking at with a URL that says something else
+    const screen = screenById(id) || screenById('dashboard');
     if (!screen) return;
     if (drawerOpen) setDrawer(false);
     if (state.screen && state.screen.destroy) state.screen.destroy();
-    state.active = id;
-    if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
+    state.active = screen.id;
+    if (location.hash !== `#${screen.id}`) history.replaceState(null, '', `#${screen.id}`);
     paintDrawer();
     host.replaceChildren();
     state.screen = screen.mount(host, {
