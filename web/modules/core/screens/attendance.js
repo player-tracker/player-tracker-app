@@ -151,6 +151,9 @@ export const attendanceScreen = {
       );
 
       const session = currentSession();
+      const sessionStatus = session && session.status && session.status !== 'scheduled'
+        ? pill(view.t(`session.status.${session.status}`), session.status === 'cancelled' ? 'warn' : 'navy')
+        : null;
       const summaryHost = h('div', { class: 'ptc-summary' });
       const rosterHost = h('ul', { class: 'ptc-list ptc-roster' });
 
@@ -159,6 +162,7 @@ export const attendanceScreen = {
         const sum = summarize(state.roster, state.records);
         // appended in reverse of the reading order so RTL starts with the rate
         summaryHost.replaceChildren(
+          ...(sessionStatus ? [sessionStatus] : []),
           pill(`${t2('attendance.notRecorded')}: ${sum.unrecorded}`, 'neutral'),
           pill(`${t2('status.excused')}: ${sum.excused}`, 'info'),
           pill(`${t2('status.late')}: ${sum.late}`, 'warn'),
@@ -172,7 +176,18 @@ export const attendanceScreen = {
       function renderRoster() {
         const t2 = view.t.bind(view);
         if (!state.roster.length) {
-          rosterHost.replaceChildren(h('li', { class: 'ptc-empty-inline', text: t2('attendance.emptyRoster') }));
+          rosterHost.replaceChildren(
+            h(
+              'li',
+              { class: 'ptc-empty-inline' },
+              h('div', { text: t2('attendance.emptyRosterTitle') }),
+              h('div', { class: 'ptc-muted', text: t2('attendance.emptyRosterBody') }),
+              button(t2('attendance.addPlayers'), {
+                kind: 'ghost',
+                onClick: () => (typeof ctx.onNavigate === 'function' ? ctx.onNavigate('players', { teamId: state.teamId }) : null),
+              }),
+            ),
+          );
           return;
         }
         rosterHost.replaceChildren(

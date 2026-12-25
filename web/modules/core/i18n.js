@@ -311,6 +311,23 @@ const ar = {
   'sched.none': 'مفيش مواعيد ثابتة',
   'sched.weekly': '{days} · {time}',
   'sched.clash': 'تعارض: {teamA} و{teamB} على {court} يوم {day} في نفس الوقت.',
+  'holidays.title': 'أيام الإجازة',
+  'holidays.hint': 'الأيام دي مش هيتعمل عليها حصص لما تجدد مواعيد الموسم، والحصص اللي عليها مش هتتمسح.',
+  'holidays.none': 'مفيش أيام إجازة مسجلة.',
+  'holidays.add': 'ضيف يوم إجازة',
+  'holidays.remove': 'شيل يوم الإجازة',
+  'holidays.pickDay': 'اختار التاريخ الأول.',
+  'session.status.scheduled': 'مجدولة',
+  'session.status.in_progress': 'شغالة دلوقتي',
+  'session.status.completed': 'خلصت',
+  'session.status.cancelled': 'ملغاة',
+  'session.status.postponed': 'مؤجلة',
+  'session.status.rescheduled': 'اتنقلت لموعد جديد',
+  'attendance.emptyRosterTitle': 'الفريق ده لسه مفيش فيه لاعبين',
+  'attendance.emptyRosterBody': 'ضيف اللاعبين للفريق الأول، وبعدها ترجع هنا وتسجل حضورهم.',
+  'attendance.addPlayers': 'روح للاعبين',
+  'error.venue_conflict': 'الملعب مشغول في الوقت ده: {team} عنده حصة الساعة {time}. اختار وقت تاني أو ملعب تاني.',
+  'error.coach_conflict': 'المدرب عنده حصة تانية في نفس الوقت: {team} الساعة {time}. غيّر الوقت أو المدرب.',
   'sched.skip': 'من غير مواعيد دلوقتي',
   'teams.branchHint': 'الفريق بيتمرن في أنهي فرع؟ تقدر تسيبه فاضي وتحدده بعدين.',
   'teams.noBranch': 'من غير فرع',
@@ -759,6 +776,23 @@ const en = {
   'sched.none': 'No fixed schedule',
   'sched.weekly': '{days} · {time}',
   'sched.clash': 'Clash: {teamA} and {teamB} on {court} on {day} at the same time.',
+  'holidays.title': 'Holidays',
+  'holidays.hint': 'No sessions are generated on these days when the season is rebuilt; sessions already on them are left alone.',
+  'holidays.none': 'No holidays recorded.',
+  'holidays.add': 'Add a holiday',
+  'holidays.remove': 'Remove the holiday',
+  'holidays.pickDay': 'Pick a date first.',
+  'session.status.scheduled': 'Scheduled',
+  'session.status.in_progress': 'In progress',
+  'session.status.completed': 'Completed',
+  'session.status.cancelled': 'Cancelled',
+  'session.status.postponed': 'Postponed',
+  'session.status.rescheduled': 'Rescheduled',
+  'attendance.emptyRosterTitle': 'This team has no players yet',
+  'attendance.emptyRosterBody': 'Add the players to the team first, then come back and take their attendance.',
+  'attendance.addPlayers': 'Go to players',
+  'error.venue_conflict': 'The court is taken at that time: {team} has a session at {time}. Pick another time or another court.',
+  'error.coach_conflict': 'The coach has another session at that time: {team} at {time}. Change the time or the coach.',
   'sched.skip': 'No schedule for now',
   'teams.subtitle': 'Every team has its own players, trainings and evaluations.',
   'teams.add': 'New team',
@@ -977,6 +1011,11 @@ export function errorText(locale, err) {
   const t = translator(locale);
   if (!err) return t('error.unknown');
   const code = err.code && STRINGS[locale] && STRINGS[locale][`error.${err.code}`] ? err.code : null;
+  // the schedule guard sends "team|HH:MM", so the sentence can name who has the place and when
+  if (code && (code === 'venue_conflict' || code === 'coach_conflict') && typeof err.message === 'string' && err.message.includes('|')) {
+    const [team, time] = err.message.split('|');
+    return t(`error.${code}`, { team, time });
+  }
   if (code) return t(`error.${code}`);
   if (err.status === 0) return t('error.network_error');
   return t('error.unknown');

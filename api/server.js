@@ -60,6 +60,7 @@ const TABLES = {
   salary_payments: 'salary_payments',
   branches: 'branches',
   mova_schedules: 'mova_schedules',
+  holidays: 'mova_holidays',
 };
 
 // A CSP that is true for this app: everything is served from one origin, the browser talks to that
@@ -265,6 +266,10 @@ const ERROR_CODES = Object.keys(ERROR_STATUS).sort((a, b) => b.length - a.length
 
 function dbError(res, r) {
   const msg = typeof r.data === 'object' && r.data ? (r.data.message || '') : String(r.data || '');
+  // the schedule guard names who has the place and when: "venue_conflict: <team> already has <court> at 17:00:00"
+  // Hand the team and the time to the screen so the coach reads a sentence, not a constraint name.
+  const clash = msg.match(/^(venue_conflict|coach_conflict): (.*?) already has .*? at ([0-9]{1,2}:[0-9]{2})/);
+  if (clash) return fail(res, 409, clash[1], `${clash[2]}|${clash[3]}`);
   for (const code of ERROR_CODES) {
     if (!msg.includes(code)) continue;
     // the parts rule carries its numbers: "parts_exceed_session: session=60 requested=70"

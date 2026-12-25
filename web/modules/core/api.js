@@ -212,6 +212,12 @@ export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = glo
       makeup: (input) => request('POST', '/api/schedule/makeup', { body: input }),
       clashes: (from, to) => request('GET', '/api/schedule/clashes', { query: { from, to } }),
     },
+    // days the engine must not schedule: the coach adds them once, generation skips them
+    holidays: {
+      list: (query) => list('holidays', query || { select: '*', order: 'day.asc' }),
+      create: (input) => create('holidays', pick(input, ['day', 'name'])),
+      remove: (id) => remove('holidays', id),
+    },
 
     courts: {
       list: (query) => list('courts', query || { select: '*', order: 'name.asc' }),

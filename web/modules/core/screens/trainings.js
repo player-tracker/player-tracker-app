@@ -35,7 +35,7 @@ export const trainingsScreen = {
 
   mount(root, ctx) {
     const view = createView(root, ctx, { titleKey: 'trainings.title', iconName: 'whistle' });
-    const state = { anchor: todayIso(), teams: [], courts: [], sessions: [] };
+    const state = { anchor: todayIso(), teams: [], courts: [], sessions: [], holidays: [] };
 
     async function load() {
       const from = state.anchor;
@@ -47,6 +47,11 @@ export const trainingsScreen = {
       ]);
       state.teams = teams || [];
       state.courts = courts || [];
+      try {
+        state.holidays = (await ctx.api.holidays.list()) || [];
+      } catch {
+        state.holidays = []; // the screen still works if the holidays table is not there yet
+      }
       state.sessions = (sessions || []).map((session) => ({
         ...session,
         session_parts: (session.session_parts || []).slice().sort((a, b) => (a.position || 0) - (b.position || 0)),
@@ -137,6 +142,9 @@ export const trainingsScreen = {
             { class: 'ptc-card-title' },
             h('h2', { class: 'ptc-h2', text: `${fmtTime(session.start_at)} – ${fmtTime(session.end_at)} · ${teamName(session.team_id)}` }),
             pill(t(`trainings.kind.${session.kind}`), session.kind === 'match' ? 'warn' : 'navy'),
+            session.status && session.status !== 'scheduled'
+              ? pill(t(`session.status.${session.status}`), session.status === 'cancelled' ? 'warn' : session.status === 'completed' ? 'navy' : 'warn')
+              : null,
           ),
           h(
             'div',
@@ -201,10 +209,62 @@ export const trainingsScreen = {
 
       const head = view.header([button(t('trainings.add'), { onClick: () => openForm(), iconName: 'plus' })]);
 
+      const holidayDraft = { day: '' };
+      const holidaysCard = card(
+        h('h2', { class: 'ptc-h2', text: t('holidays.title') }),
+        h('p', { class: 'ptc-muted', text: t('holidays.hint') }),
+        state.holidays.length
+          ? h(
+              'div',
+              { class: 'ptc-chips' },
+              state.holidays.map((holiday) =>
+                h(
+                  'span',
+                  { class: 'ptc-chip' },
+                  `${fmtDate(holiday.day, view.locale)}${holiday.name ? ` · ${holiday.name}` : ''} `,
+                  h('button', {
+                    type: 'button',
+                    class: 'ptc-chip-x',
+                    attrs: { 'aria-label': t('holidays.remove') },
+                    text: '×',
+                    onClick: async () => {
+                      try {
+                        await ctx.api.holidays.remove(holiday.id);
+                        controller.refresh();
+                      } catch (err) {
+                        view.showError(err);
+                      }
+                    },
+                  }),
+                ),
+              ),
+            )
+          : h('p', { class: 'ptc-muted', text: t('holidays.none') }),
+        h(
+          'div',
+          { class: 'ptc-inline-form' },
+          dateInput({ value: '', locale: view.locale, onInput: (v) => (holidayDraft.day = v) }),
+          button(t('holidays.add'), {
+            kind: 'ghost',
+            iconName: 'plus',
+            onClick: async () => {
+              if (!holidayDraft.day) return toast(t('holidays.pickDay'), 'bad');
+              try {
+                await ctx.api.holidays.create({ day: holidayDraft.day, name: '' });
+                controller.refresh();
+              } catch (err) {
+                view.showError(err);
+              }
+            },
+          }),
+        ),
+      );
+
       if (!state.sessions.length) {
         view.paint(
           head,
           nav,
+          holidaysCard,
           card(
             emptyState({
               title: t('trainings.emptyTitle'),
@@ -222,6 +282,7 @@ export const trainingsScreen = {
       view.paint(
         head,
         nav,
+        holidaysCard,
         ...days.map(([date, sessions]) =>
           h(
             'section',
