@@ -1,6 +1,6 @@
 // Teams: the unit everything else hangs on (players, sessions, evaluations).
 
-import { h, card, emptyState, button, iconButton, field, textInput, select, pill, confirmDialog, formDialog, toast, dateInput } from '../ui.js';
+import { h, card, emptyState, button, iconButton, field, textInput, select, pill, confirmDialog, formDialog, toast, dateInput, timeInput } from '../ui.js';
 import { createView } from '../view.js';
 import { count } from '../i18n.js';
 
@@ -219,7 +219,7 @@ export const teamsScreen = {
         build: () => h('div', { class: 'ptc-form-body' },
           h('p', { class: 'ptc-muted', text: t('sched.subtitle') }),
           field({ label: t('sched.days'), input: chips }),
-          field({ label: t('sched.time'), input: textInput({ type: 'time', value: draft.start_time, onInput: (v) => (draft.start_time = v) }) }),
+          field({ label: t('sched.time'), input: timeInput({ value: draft.start_time, onInput: (v) => (draft.start_time = v) }) }),
           field({ label: t('sched.duration'), input: textInput({ type: 'number', min: 15, max: 300, value: String(draft.duration_minutes), onInput: (v) => (draft.duration_minutes = Number(v) || 90) }) }),
           field({ label: t('sched.seasonStart'), input: dateInput({ value: draft.season_start, locale: view.locale, onInput: (v) => (draft.season_start = v) }) }),
           field({ label: t('sched.seasonEnd'), input: dateInput({ value: draft.season_end, locale: view.locale, onInput: (v) => (draft.season_end = v) }) }),

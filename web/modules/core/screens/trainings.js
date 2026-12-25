@@ -413,11 +413,11 @@ export const trainingsScreen = {
             }),
             field({
               label: t('trainings.start'),
-              input: textInput({ type: 'time', value: draft.start_at, onInput: (v) => (draft.start_at = v) }),
+              input: timeInput({ value: draft.start_at, onInput: (v) => (draft.start_at = v) }),
             }),
             field({
               label: t('trainings.end'),
-              input: textInput({ type: 'time', value: draft.end_at, onInput: (v) => (draft.end_at = v) }),
+              input: timeInput({ value: draft.end_at, onInput: (v) => (draft.end_at = v) }),
             }),
             field({
               label: t('trainings.titleField'),
