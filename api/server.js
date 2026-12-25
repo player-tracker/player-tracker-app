@@ -59,6 +59,7 @@ const TABLES = {
   expenses: 'expenses',
   salary_payments: 'salary_payments',
   branches: 'branches',
+  team_schedules: 'team_schedules',
 };
 
 // A CSP that is true for this app: everything is served from one origin, the browser talks to that
@@ -714,6 +715,9 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/academy' && req.method === 'PATCH') return renameAcademy(req, res, token);
     // the theme belongs to the person: a coach sets his own, whatever his role
     if (url.pathname === '/api/theme' && req.method === 'PATCH') return setTheme(req, res, token);
+    // a team's fixed weekly schedule produces the season's sessions; generating twice adds nothing
+    if (url.pathname === '/api/schedule/generate' && req.method === 'POST') return generateSchedule(req, res, token);
+    if (url.pathname === '/api/schedule/clashes' && req.method === 'GET') return scheduleClashes(req, res, token);
     if (url.pathname === '/api/dashboard' && req.method === 'GET') return dashboard(req, res, token);
     if (url.pathname === '/api/attendance/bulk' && req.method === 'POST') return attendanceBulk(req, res, token);
     if (url.pathname === '/api/export' && req.method === 'POST') return exportAcademy(req, res, token);
@@ -820,4 +824,28 @@ async function setTheme(req, res, token) {
   const r = await supa('/rest/v1/rpc/set_my_theme', { method: 'POST', token, body: { p_theme: theme } });
   if (r.status >= 400) return dbError(res, r);
   send(res, 200, { theme });
+}
+
+// Fill the season from a team's weekly rhythm. The function is idempotent: the unique index on
+// (schedule_id, series_date) means a second run reports what it kept instead of adding a duplicate.
+async function generateSchedule(req, res, token) {
+  const b = await readBody(req);
+  const id = String((b && b.schedule_id) || '');
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return fail(res, 400, 'invalid_request', 'schedule_id is required');
+  const r = await supa('/rest/v1/rpc/generate_schedule_sessions', { method: 'POST', token, body: { p_schedule_id: id } });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 200, r.data || {});
+}
+
+// Two teams on one court at one time, for the window the screen is showing.
+async function scheduleClashes(req, res, token) {
+  const url = new URL(req.url, 'http://x');
+  const from = url.searchParams.get('from') || '';
+  const to = url.searchParams.get('to') || '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) {
+    return fail(res, 400, 'invalid_request', 'from and to are required dates');
+  }
+  const r = await supa('/rest/v1/rpc/court_clashes', { method: 'POST', token, body: { p_from: from, p_to: to } });
+  if (r.status >= 400) return dbError(res, r);
+  send(res, 200, r.data || []);
 }

@@ -1793,3 +1793,17 @@ button.ptc-area:focus-visible {
 .ptc-video-info.is-ok { color: var(--pt-ok-ink, #0b7a55); font-weight: 600; }
 .ptc-video-info.is-bad { color: var(--pt-bad-ink, #b42318); font-weight: 600; }
 .ptc-video-info.is-info { color: var(--pt-muted); }
+
+/* The weekly schedule's day chips: a week the coach taps, not seven dropdowns. */
+.ptc-day-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ptc-chip {
+  border: 1px solid var(--pt-field-border);
+  background: var(--pt-surface);
+  color: var(--pt-ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.ptc-chip.is-on { background: var(--pt-brand, #ff7900); border-color: var(--pt-brand, #ff7900); color: #fff; font-weight: 600; }
