@@ -189,3 +189,10 @@ end $$;
 drop trigger if exists trg_mova_audit on public.sessions;
 create trigger trg_mova_audit after update or delete on public.sessions
   for each row execute function public.mova_audit_session();
+
+-- ---------- grants ----------------------------------------------------------
+-- Row level security decides WHICH rows; a grant decides whether the role may touch the table at
+-- all. Without these the policies are decoration and every call answers "permission denied".
+grant select, insert, update, delete on public.mova_schedules to authenticated;
+grant select, insert, update, delete on public.mova_holidays to authenticated;
+grant select on public.mova_schedule_audit to authenticated;
