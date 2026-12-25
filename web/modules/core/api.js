@@ -85,7 +85,7 @@ export function isUuid(value) {
  * @param {typeof fetch} [options.fetchImpl]
  * @param {(err: ApiError) => void} [options.onUnauthorized]
  */
-export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = globalThis.fetch, onUnauthorized } = {}) {
+export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = globalThis.fetch, onUnauthorized, timeoutMs = 45000 } = {}) {
   if (typeof fetchImpl !== 'function') throw new Error('createApi needs a fetch implementation');
 
   async function request(method, path, { body, query, prefer } = {}) {
@@ -96,20 +96,28 @@ export function createApi({ baseUrl = '', getToken = () => null, fetchImpl = glo
     if (prefer) headers.prefer = prefer;
 
     const url = `${baseUrl}${path}${qs(query)}`;
+    // A read that never answers leaves the screen on its skeleton for ever, so give up and let the
+    // screen offer a retry. Writes are not cut off: the server may still be saving them.
+    const abort = method === 'GET' ? new AbortController() : null;
+    const timer = abort ? setTimeout(() => abort.abort(), timeoutMs) : null;
     let res;
+    let text = '';
     try {
       res = await fetchImpl(url, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
+        signal: abort?.signal,
       });
+      if (res.status !== 204) text = await res.text();
     } catch (cause) {
       throw new ApiError(0, 'network_error', cause && cause.message ? cause.message : 'network error');
+    } finally {
+      clearTimeout(timer);
     }
 
     if (res.status === 204) return null;
 
-    const text = await res.text();
     let data = null;
     if (text) {
       try {

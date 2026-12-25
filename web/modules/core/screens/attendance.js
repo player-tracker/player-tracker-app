@@ -24,7 +24,7 @@ export const attendanceScreen = {
     };
 
     async function load() {
-      state.teams = (await ctx.api.teams.list({ select: 'id,name', order: 'name.asc' })) || [];
+      const teamsRequest = ctx.api.teams.list({ select: 'id,name', order: 'name.asc' });
       // A deep link can arrive with only a session id (from the dashboard).
       if (state.sessionId && !state.teamId) {
         try {
@@ -34,6 +34,7 @@ export const attendanceScreen = {
           state.sessionId = null; // gone or not visible; fall back to the team picker
         }
       }
+      state.teams = (await teamsRequest) || [];
       if (!state.teamId && state.teams.length) state.teamId = state.teams[0].id;
       if (state.teamId && !state.teams.some((team) => team.id === state.teamId)) state.teamId = state.teams[0]?.id || null;
       if (!state.teamId) return state;

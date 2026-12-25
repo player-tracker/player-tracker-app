@@ -236,6 +236,7 @@ const ERROR_STATUS = {
   invite_not_found: 400, invite_expired: 400, invite_already_used: 400,
   invite_email_mismatch: 400, invite_already_pending: 400,
   invalid_request: 400, invalid_role: 400, weak_secret: 400, weak_password: 400,
+  invalid_name: 400, invalid_theme: 400,
   demo_unavailable: 503, demo_failed: 502,
   parts_exceed_session: 422,
   // measurements: named constraints, so the refusal reaches a client as a code
@@ -491,7 +492,11 @@ async function dashboard(req, res, token) {
   if (!aid) return fail(res, 403, 'forbidden', 'no academy membership');
   const now = new Date();
   const month = now.toISOString().slice(0, 7);
-  const today = now.toISOString().slice(0, 10);
+  // Session dates and times are stored as Egypt wall-clock, so "now" has to be read the same way.
+  const cairo = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Cairo', dateStyle: 'short', timeStyle: 'medium' }).format(now);
+  const [today, nowTime] = cairo.split(' ');
+  const ended = (s) => s.date < today || (s.date === today && (s.end_at || s.start_at) != null && (s.end_at || s.start_at) <= nowTime);
+  const bySessionTime = (a, b) => `${a.date} ${a.start_at || ''}`.localeCompare(`${b.date} ${b.start_at || ''}`);
   const q = async (path) => { const r = await supa(path, { token }); return r.status < 400 ? r.data : []; };
 
   const [academy, plans, teams, players, sessions, att, evals, invoices, payments, balances, games, recentSessions] = await Promise.all([
@@ -499,7 +504,7 @@ async function dashboard(req, res, token) {
     q('/rest/v1/plans?select=code,price_piasters,launch_price_piasters'),
     q(`/rest/v1/teams?select=id,name&academy_id=eq.${aid}`),
     q(`/rest/v1/players?select=id,team_id,active&academy_id=eq.${aid}`),
-    q(`/rest/v1/sessions?select=id,date,start_at,title,team_id,kind&academy_id=eq.${aid}&date=gte.${month}-01`),
+    q(`/rest/v1/sessions?select=id,date,start_at,end_at,title,team_id,kind&academy_id=eq.${aid}&date=gte.${month}-01`),
     q(`/rest/v1/attendance?select=session_id,status&academy_id=eq.${aid}`),
     q(`/rest/v1/evaluations?select=player_id,date,shooting,dribbling,passing,defense,rebounding,fitness,decision_making,discipline&academy_id=eq.${aid}&date=gte.${month}-01`),
     q(`/rest/v1/invoices?select=id,amount_piasters,month&academy_id=eq.${aid}`),
@@ -562,12 +567,16 @@ async function dashboard(req, res, token) {
   const moneyVisible = role === 'owner' || role === 'accountant';
   const activePlayers = players.filter((p2) => p2.active);
 
+  const sessionRow = (s2) => ({ id: s2.id, date: s2.date, start_at: s2.start_at, title: s2.title, team: teamName[s2.team_id] || null, kind: s2.kind });
+  const recorded = new Set(att.map((r) => r.session_id));
+
   send(res, 200, {
     teams: teams.length,
     active_players: activePlayers.length,
     sessions_this_month: sessions.length,
-    upcoming_sessions: sessions.filter((s2) => s2.date >= today).slice(0, 10)
-      .map((s2) => ({ id: s2.id, date: s2.date, start_at: s2.start_at, title: s2.title, team: teamName[s2.team_id] || null, kind: s2.kind })),
+    upcoming_sessions: sessions.filter((s2) => !ended(s2)).sort(bySessionTime).slice(0, 10).map(sessionRow),
+    // ended this month and nobody took attendance: newest first
+    pending_attendance: sessions.filter((s2) => ended(s2) && !recorded.has(s2.id)).sort((a, b) => bySessionTime(b, a)).slice(0, 5).map(sessionRow),
     attendance_pct: total ? Math.round((1000 * present) / total) / 10 : null,
     // the denominator behind attendance_pct. Without it a brand-new academy shows "100%" after one
     // saved row, which is arithmetically true and misleading: a number must carry what it is based on.
