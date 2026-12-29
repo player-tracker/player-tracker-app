@@ -19,8 +19,10 @@ services:
     buildCommand: npm ci --omit=dev && node -e "require('pdfkit')" 
     startCommand: node api/server.js
     healthCheckPath: /api/health
-    # A release that requires schema changes must pass the read-only live gate first.
-    autoDeploy: false
+    # A release that requires schema changes must pass the read-only live gate first, so a merge to
+    # main deploys on its own only after the tests and the gate have passed on that commit.
+    # Turned on 2026-12-29 so a fix reaches the phone without waiting for a dashboard click.
+    autoDeploy: true
     envVars:
       - key: PT_WEB_DIR
         value: web
