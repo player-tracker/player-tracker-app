@@ -259,6 +259,8 @@ const api = createApi({
   getToken: () => state.token,
   onUnauthorized: () => signOut(),
   fetchImpl: wakeFetch,
+  // a read may wait two minutes for a sleeping instance to wake (see wakeFetch below)
+  timeoutMs: 120000,
 });
 
 // ------------------------------ offline writes ------------------------------
@@ -310,7 +312,14 @@ async function call(path, { method = 'GET', body } = {}) {
 // what is happening, and the service worker opens the cached shell instead of waiting for a page
 // that will not come in time. Only requests that are safe to send twice are retried: reads, and
 // the sign-in calls. A write is never retried here - a second POST could book a payment twice.
-const WAKE_DELAYS_MS = [0, 2000, 4000, 8000, 12000, 16000, 20000];
+// Render's free instance takes about 50-60 seconds to wake, so the budget has to outlast that with
+// room to spare: the delays below add up to ~117 seconds across nine attempts. A read also gets a
+// two-minute ceiling from createApi (see the api = createApi({...}) call below), because a GET is
+// cut off at its own timeout and a 45-second cut-off would give up while the server is still coming
+// up. A write is still never retried.
+const WAKE_DELAYS_MS = [0, 2000, 4000, 8000, 12000, 16000, 20000, 25000, 30000];
+// A request that is still waiting after this long is not a dead screen: say what is happening.
+const WAKE_NOTICE_AFTER_MS = 8000;
 const WAKE_SAFE_WRITES = [/^\/api\/health$/, /^\/api\/login$/, /^\/api\/demo-login$/, /^\/api\/register$/];
 
 function apiPathOf(input) {
@@ -351,27 +360,34 @@ function hideWakeNotice() {
 async function wakeFetch(input, init = {}) {
   const delays = safeToRetry(input, init) ? WAKE_DELAYS_MS : [0];
   let lastError = null;
-  for (let attempt = 0; attempt < delays.length; attempt += 1) {
-    if (delays[attempt]) await new Promise((done) => setTimeout(done, delays[attempt]));
-    try {
-      const res = await fetch(input, init);
-      // the platform answers 502/503 while an instance is coming up: that is a wake, not a failure
-      const platformWaking = res.status === 502 || res.status === 503;
-      if (platformWaking && attempt < delays.length - 1) {
-        lastError = new Error('service waking');
-        showWakeNotice();
-        continue;
+  // an attempt can sit there for a minute without failing, so the strip is on a timer rather than
+  // only on a failed attempt: the coach sees the app is waiting, not a screen that did nothing
+  const slow = setTimeout(showWakeNotice, WAKE_NOTICE_AFTER_MS);
+  try {
+    for (let attempt = 0; attempt < delays.length; attempt += 1) {
+      if (delays[attempt]) await new Promise((done) => setTimeout(done, delays[attempt]));
+      try {
+        const res = await fetch(input, init);
+        // the platform answers 502/503 while an instance is coming up: that is a wake, not a failure
+        const platformWaking = res.status === 502 || res.status === 503;
+        if (platformWaking && attempt < delays.length - 1) {
+          lastError = new Error('service waking');
+          showWakeNotice();
+          continue;
+        }
+        hideWakeNotice();
+        return res;
+      } catch (err) {
+        if (err && err.name === 'AbortError') throw err; // the caller's own ceiling: not ours to retry
+        lastError = err;
+        if (attempt < delays.length - 1) showWakeNotice();
       }
-      hideWakeNotice();
-      return res;
-    } catch (err) {
-      if (err && err.name === 'AbortError') { hideWakeNotice(); throw err; }
-      lastError = err;
-      if (attempt < delays.length - 1) showWakeNotice();
     }
+    throw lastError || new Error('network request failed');
+  } finally {
+    clearTimeout(slow);
+    hideWakeNotice();
   }
-  hideWakeNotice();
-  throw lastError || new Error('network request failed');
 }
 
 function el(tag, props = {}, ...children) {
