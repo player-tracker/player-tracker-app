@@ -8,7 +8,7 @@
 //     than an honest "no connection": the request goes to the network, and when there is no
 //     network the worker answers 503 so the app can queue the write instead of showing fake data.
 
-const CACHE = 'pt-shell-v28';
+const CACHE = 'pt-shell-v29';
 const SHELL = [
   '/app.html',
   '/app/shell.js',
@@ -57,6 +57,9 @@ self.addEventListener('activate', (event) => {
   })());
 });
 
+// How long a page load waits for the server before the cached shell opens the app instead.
+const WAKE_GRACE_MS = 6000;
+
 function offlineAnswer() {
   return new Response(JSON.stringify({ error: 'offline', message: 'no connection' }), {
     status: 503,
@@ -72,20 +75,46 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   // Data: network only, never a cached answer.
+  //
+  // A free server sleeps when it is idle and takes about a minute to wake, and a phone that opens
+  // the app at that moment loses its first request. A GET is safe to send twice, so it is retried
+  // once after a short pause - long enough for a waking server to answer, short enough that a coach
+  // on a real dead zone still gets the honest "no connection" quickly. Writes are never retried
+  // here: a second POST could book a payment twice.
   if (url.pathname.startsWith('/api/')) {
-    event.respondWith(fetch(request).catch(offlineAnswer));
-    return;
-  }
-
-  // A page load: the network when it answers, the cached shell when it does not.
-  if (request.mode === 'navigate') {
     event.respondWith((async () => {
       try {
         return await fetch(request);
-      } catch {
-        const cache = await caches.open(CACHE);
-        return (await cache.match('/app.html')) || offlineAnswer();
+      } catch (err) {
+        await new Promise((done) => setTimeout(done, 2000));
+        try {
+          return await fetch(request);
+        } catch (err2) {
+          return offlineAnswer();
+        }
       }
+    })());
+    return;
+  }
+
+  // A page load: the network when it answers quickly, the cached shell when it does not.
+  //
+  // This is the fix for the phone that shows ERR_TIMED_OUT: a sleeping server can take a minute to
+  // answer, and the browser gives up long before that. After WAKE_GRACE_MS the app opens from the
+  // cache instead, and the request that is still in flight wakes the server behind it. The app then
+  // shows «بنشغّل الخدمة…» while the API comes up (see wakeFetch in app/shell.js).
+  if (request.mode === 'navigate') {
+    event.respondWith((async () => {
+      const network = fetch(request);
+      const cache = await caches.open(CACHE);
+      const cached = await cache.match('/app.html');
+      if (!cached) return network.catch(offlineAnswer);
+      const timer = new Promise((resolve) => setTimeout(() => resolve(null), WAKE_GRACE_MS));
+      const first = await Promise.race([network.catch(() => null), timer]);
+      if (first) return first;
+      // the network request is left running on purpose: it is what wakes the server
+      network.catch(() => {});
+      return cached;
     })());
     return;
   }

@@ -88,6 +88,7 @@ const state = {
 const S = {
   ar: {
     appName: 'HOOPMOVA',
+    waking: 'بنشغّل الخدمة… لحظة.',
     moreNav: 'المزيد',
     menuTitle: 'القائمة',
     closeMenu: 'إغلاق القائمة',
@@ -168,6 +169,7 @@ const S = {
   },
   en: {
     appName: 'HOOPMOVA',
+    waking: 'Starting the service… one moment.',
     moreNav: 'More',
     menuTitle: 'Menu',
     closeMenu: 'Close menu',
@@ -256,6 +258,7 @@ const api = createApi({
   baseUrl: API_BASE,
   getToken: () => state.token,
   onUnauthorized: () => signOut(),
+  fetchImpl: wakeFetch,
 });
 
 // ------------------------------ offline writes ------------------------------
@@ -278,7 +281,7 @@ const offline = {
 };
 
 async function call(path, { method = 'GET', body } = {}) {
-  const res = await fetch(API_BASE + path, {
+  const res = await wakeFetch(API_BASE + path, {
     method,
     headers: {
       accept: 'application/json',
@@ -296,6 +299,79 @@ async function call(path, { method = 'GET', body } = {}) {
     throw err;
   }
   return data;
+}
+
+// ---- a sleeping server is not a broken app ---------------------------------------------------
+// The API runs on a free instance: it sleeps when nothing has touched it for fifteen minutes and
+// takes about a minute to wake. A phone that opens the app at that moment used to get a dead
+// ERR_TIMED_OUT page or an "offline" answer for a server that was only still starting.
+//
+// Now a request that fails at the network level is retried for about a minute while the app says
+// what is happening, and the service worker opens the cached shell instead of waiting for a page
+// that will not come in time. Only requests that are safe to send twice are retried: reads, and
+// the sign-in calls. A write is never retried here - a second POST could book a payment twice.
+const WAKE_DELAYS_MS = [0, 2000, 4000, 8000, 12000, 16000, 20000];
+const WAKE_SAFE_WRITES = [/^\/api\/health$/, /^\/api\/login$/, /^\/api\/demo-login$/, /^\/api\/register$/];
+
+function apiPathOf(input) {
+  const raw = typeof input === 'string' ? input : (input && input.url) || '';
+  try { return new URL(raw, location.origin).pathname; } catch (err) { return String(raw); }
+}
+
+function safeToRetry(input, init) {
+  const method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase();
+  if (method === 'GET' || method === 'HEAD') return true;
+  const path = apiPathOf(input);
+  return WAKE_SAFE_WRITES.some((re) => re.test(path));
+}
+
+let wakeNotice = null;
+
+function showWakeNotice() {
+  if (wakeNotice || !document.body) return;
+  const dir = document.documentElement.getAttribute('dir') || 'rtl';
+  const box = el('div', { id: 'pt-wake', attrs: { role: 'status', 'aria-live': 'polite', dir } });
+  box.style.cssText = 'position:fixed;inset-inline:0;bottom:18px;z-index:9999;display:flex;justify-content:center;pointer-events:none;';
+  const card = el('div', {});
+  card.style.cssText = 'display:flex;align-items:center;gap:10px;background:#0B1425;color:#fff;padding:10px 16px;border-radius:999px;font:600 13px/1.3 Almarai,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.25);max-width:92vw;';
+  const dot = el('span', {});
+  dot.style.cssText = 'width:10px;height:10px;border-radius:50%;background:#FF7A00;flex:0 0 auto;';
+  card.append(dot, el('span', { text: t('waking') }));
+  box.append(card);
+  document.body.append(box);
+  wakeNotice = box;
+}
+
+function hideWakeNotice() {
+  if (!wakeNotice) return;
+  wakeNotice.remove();
+  wakeNotice = null;
+}
+
+async function wakeFetch(input, init = {}) {
+  const delays = safeToRetry(input, init) ? WAKE_DELAYS_MS : [0];
+  let lastError = null;
+  for (let attempt = 0; attempt < delays.length; attempt += 1) {
+    if (delays[attempt]) await new Promise((done) => setTimeout(done, delays[attempt]));
+    try {
+      const res = await fetch(input, init);
+      // the platform answers 502/503 while an instance is coming up: that is a wake, not a failure
+      const platformWaking = res.status === 502 || res.status === 503;
+      if (platformWaking && attempt < delays.length - 1) {
+        lastError = new Error('service waking');
+        showWakeNotice();
+        continue;
+      }
+      hideWakeNotice();
+      return res;
+    } catch (err) {
+      if (err && err.name === 'AbortError') { hideWakeNotice(); throw err; }
+      lastError = err;
+      if (attempt < delays.length - 1) showWakeNotice();
+    }
+  }
+  hideWakeNotice();
+  throw lastError || new Error('network request failed');
 }
 
 function el(tag, props = {}, ...children) {
