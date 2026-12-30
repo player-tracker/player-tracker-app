@@ -21,15 +21,40 @@ const MIME = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
 };
 
-function serveStatic(res, url) {
+// Static files: cacheable, but never trusted blindly.
+//
+// The Android app is a WebView (LOAD_DEFAULT), so the browser cache is the only thing that can open
+// the app without waiting for the server. A free Render instance sleeps after fifteen minutes and
+// takes about a minute to wake; with the old 'no-cache' header the WebView re-downloaded the whole
+// shell on every launch and a cold launch took twenty seconds. These headers let the device show the
+// copy it already has immediately and revalidate in the background, so the next launch is instant and
+// a new build still arrives one launch later. API answers keep 'no-store' (see CORS below): a stale
+// attendance list or invoice balance would be worse than a wait.
+const STATIC_CACHE = 'public, max-age=0, stale-while-revalidate=604800, stale-if-error=604800';
+
+function serveStatic(req, res, url) {
   let rel = decodeURIComponent(url.pathname);
   if (rel === '/' || rel === '') rel = '/app.html';
   const full = path.resolve(WEB_DIR, '.' + rel);
   if (!full.startsWith(WEB_DIR)) { res.writeHead(403, CORS); return res.end('forbidden'); }
-  fs.readFile(full, (err, buf) => {
-    if (err) { res.writeHead(404, { ...CORS, 'content-type': 'text/plain; charset=utf-8' }); return res.end('not found'); }
-    res.writeHead(200, { ...CORS, 'content-type': MIME[path.extname(full).toLowerCase()] || 'application/octet-stream', 'cache-control': 'no-cache' });
-    res.end(buf);
+  fs.stat(full, (statErr, stat) => {
+    if (statErr || !stat.isFile()) {
+      res.writeHead(404, { ...CORS, 'content-type': 'text/plain; charset=utf-8' });
+      return res.end('not found');
+    }
+    const etag = '"' + stat.size.toString(16) + '-' + Math.floor(stat.mtimeMs).toString(16) + '"';
+    const type = MIME[path.extname(full).toLowerCase()] || 'application/octet-stream';
+    const headers = { ...CORS, 'content-type': type, 'cache-control': STATIC_CACHE, etag };
+    // the revalidation the cache does in the background: 304 costs no body
+    if ((req.headers['if-none-match'] || '') === etag) {
+      res.writeHead(304, headers);
+      return res.end();
+    }
+    fs.readFile(full, (err, buf) => {
+      if (err) { res.writeHead(404, { ...CORS, 'content-type': 'text/plain; charset=utf-8' }); return res.end('not found'); }
+      res.writeHead(200, headers);
+      res.end(buf);
+    });
   });
 }
 
@@ -704,7 +729,7 @@ const server = http.createServer(async (req, res) => {
       req.destroy();
       return;
     }
-    if (WEB_DIR && req.method === 'GET' && !url.pathname.startsWith('/api/')) return serveStatic(res, url);
+    if (WEB_DIR && req.method === 'GET' && !url.pathname.startsWith('/api/')) return serveStatic(req, res, url);
     if (featureRoutes) {
       const handled = await featureRoutes(req, res, { url, parts, token, supa, send, fail, dbError, readBody, CORS });
       if (handled) return;
