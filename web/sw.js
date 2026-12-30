@@ -8,7 +8,7 @@
 //     than an honest "no connection": the request goes to the network, and when there is no
 //     network the worker answers 503 so the app can queue the write instead of showing fake data.
 
-const CACHE = 'pt-shell-v29';
+const CACHE = 'pt-shell-v30';
 const SHELL = [
   '/app.html',
   '/app/shell.js',
@@ -59,6 +59,10 @@ self.addEventListener('activate', (event) => {
 
 // How long a page load waits for the server before the cached shell opens the app instead.
 const WAKE_GRACE_MS = 6000;
+// A shell file (js, css, the page itself) waits this long for the network before the cached copy opens
+// the app. Short enough that a coach never watches a stuck loading screen, long enough that a working
+// connection still delivers a new build on the first load.
+const SHELL_GRACE_MS = 4000;
 
 function offlineAnswer() {
   return new Response(JSON.stringify({ error: 'offline', message: 'no connection' }), {
@@ -124,17 +128,34 @@ self.addEventListener('fetch', (event) => {
   // no connection.
   const shellFile = /\.(?:html|js|mjs|css|webmanifest)$/.test(url.pathname);
   if (shellFile) {
+    // Network first so a new build reaches the coach, but a waking server must not hold the boot
+    // screen hostage: if the network has not answered within SHELL_GRACE_MS the copy already on the
+    // device opens the app, and the response that arrives later still refreshes the cache.
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
-      try {
-        const response = await fetch(request);
-        if (response && response.ok && response.type === 'basic') cache.put(request, response.clone());
-        return response;
-      } catch {
-        const hit = await cache.match(request);
-        if (hit) return hit;
-        return offlineAnswer();
+      const cached = await cache.match(request);
+      const network = fetch(request);
+      if (!cached) {
+        try {
+          const response = await network;
+          if (response && response.ok && response.type === 'basic') cache.put(request, response.clone());
+          return response;
+        } catch {
+          return offlineAnswer();
+        }
       }
+      const timer = new Promise((resolve) => setTimeout(() => resolve(null), SHELL_GRACE_MS));
+      const first = await Promise.race([network.catch(() => null), timer]);
+      if (first) {
+        if (first.ok && first.type === 'basic') cache.put(request, first.clone());
+        return first;
+      }
+      network
+        .then((response) => {
+          if (response && response.ok && response.type === 'basic') cache.put(request, response.clone());
+        })
+        .catch(() => {});
+      return cached;
     })());
     return;
   }
