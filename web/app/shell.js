@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-60';
+const BUILD = 'pt-build-61';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v60';
+const BUILD_TAG = 'v61';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -1224,13 +1224,27 @@ function renderApp() {
 
 // -------------------------------- boot ----------------------------------
 
+// How long a stored session may hold the screen before the app stops waiting and shows the form.
+const BOOT_PATIENCE_MS = 5000;
+
 async function boot() {
   if (!state.token) {
     renderLogin();
     return;
   }
+  // A stored session must never be a gate on opening the app. /api/me can sit in the wake retry for
+  // two minutes when the API is asleep, and a coach watching a loading card cannot tell that from a
+  // dead app. After a few seconds the sign-in screen opens instead; the request keeps running, and
+  // if it still answers the app takes over on its own.
+  let movedOn = false;
+  const patience = setTimeout(() => {
+    if (movedOn) return;
+    movedOn = true;
+    renderLogin();
+  }, BOOT_PATIENCE_MS);
   try {
     const me = await api.me();
+    clearTimeout(patience);
     state.me = me;
     // the account's own choice wins over whatever this device last used
     if (me && me.theme) applyTheme(me.theme);
@@ -1241,6 +1255,7 @@ async function boot() {
     renderApp();
     syncNow();
   } catch (err) {
+    clearTimeout(patience);
     if (err && err.status === 401) {
       signOut();
       return;
