@@ -142,12 +142,17 @@ export async function directFetch(input, init, ctx) {
   // ---- who is signed in ---------------------------------------------------------------------
   if (rest === 'me' && method === 'GET') {
     if (!token) return json({ error: 'unauthorized', message: 'sign in required' }, 401);
-    const who = await call('/auth/v1/user');
+    // Row level security already limits members to the caller, so the membership can be read at the
+    // same time as the user: two round trips instead of three, and the phone sees the app sooner.
+    const [who, members] = await Promise.all([
+      call('/auth/v1/user'),
+      call('/rest/v1/members?select=academy_id,role,display_name,theme&limit=1'),
+    ]);
     if (who.status >= 400) return json({ error: 'unauthorized', message: 'sign in required' }, 401);
-    const members = await call('/rest/v1/members?select=academy_id,role,display_name,theme&user_id=eq.' + who.data.id);
     const rows = Array.isArray(members.data) ? members.data : [];
     if (!rows.length) return json({ user_id: who.data.id, email: who.data.email, role: null, academy: null });
     const m = rows[0];
+    cachedAcademy = m.academy_id; // the dashboard and every write below reuse it instead of asking again
     const ac = await call('/rest/v1/academies?select=id,name,plan,status,data_region,created_at&id=eq.' + m.academy_id);
     const academy = Array.isArray(ac.data) ? ac.data[0] || null : null;
     return json({
@@ -334,7 +339,7 @@ async function dashboard(call, aid) {
     return r.status < 400 && Array.isArray(r.data) ? r.data : [];
   };
 
-  const [academy, plans, teams, players, sessions, att, evals, invoices, payments, balances, games, recentSessions] = await Promise.all([
+  const [academy, plans, teams, players, sessions, att, evals, invoices, payments, balances, games, recentSessions, me] = await Promise.all([
     q(`/rest/v1/academies?select=id,plan,status,data_region,trial_ends_at&id=eq.${aid}`),
     q('/rest/v1/plans?select=code,price_piasters,launch_price_piasters'),
     q(`/rest/v1/teams?select=id,name&academy_id=eq.${aid}`),
@@ -347,6 +352,7 @@ async function dashboard(call, aid) {
     q(`/rest/v1/invoice_balances?select=balance_piasters&academy_id=eq.${aid}`),
     q(`/rest/v1/games?select=id,team_id,date,opponent,status&academy_id=eq.${aid}&date=gte.${today}&status=eq.scheduled&order=date.asc&limit=5`),
     q(`/rest/v1/sessions?select=id,date&academy_id=eq.${aid}&date=gte.${new Date(Date.now() - 56 * 864e5).toISOString().slice(0, 10)}`),
+    q('/rest/v1/members?select=role&limit=1'),
   ]);
 
   const a = academy[0] || {};
@@ -389,8 +395,7 @@ async function dashboard(call, aid) {
   for (const e of evals) for (const k of scoreKeys) if (e[k] != null) scores.push(e[k]);
   const evalAvg = scores.length ? Math.round((100 * scores.reduce((x, y) => x + y, 0)) / scores.length) / 100 : null;
 
-  const me = await call('/rest/v1/members?select=role&limit=1');
-  const role = me.status < 400 && Array.isArray(me.data) && me.data.length ? me.data[0].role : null;
+  const role = me.length ? me[0].role : null;
   const moneyVisible = role === 'owner' || role === 'accountant';
   const activePlayers = players.filter((p) => p.active);
 
