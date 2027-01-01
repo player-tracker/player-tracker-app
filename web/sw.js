@@ -8,7 +8,7 @@
 //     than an honest "no connection": the request goes to the network, and when there is no
 //     network the worker answers 503 so the app can queue the write instead of showing fake data.
 
-const CACHE = 'pt-shell-v31';
+const CACHE = 'pt-shell-v32';
 // Every entry is relative to this worker's own folder, so the same file works on the service that
 // serves the app from its root and on the static copy that serves it from a repository subpath.
 const SHELL = [
