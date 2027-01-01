@@ -69,7 +69,9 @@ async function loadServerCommit() {
 }
 
 function buildTag() {
-  const tag = el('div', { class: 'ptx-build', id: 'pt-build', text: BUILD_TAG + ' · …', attrs: { dir: 'ltr' } });
+  // On the direct path there is no server to ask, and a trailing ellipsis would read as a page still
+  // loading: the stamp in this file is the whole answer.
+  const tag = el('div', { class: 'ptx-build', id: 'pt-build', text: USE_DIRECT ? BUILD_TAG : BUILD_TAG + ' · …', attrs: { dir: 'ltr' } });
   loadServerCommit().then((commit) => { if (commit) tag.textContent = BUILD_TAG + ' · ' + commit; });
   return tag;
 }
