@@ -21,7 +21,7 @@ import { directFetch } from './direct.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-62';
+const BUILD = 'pt-build-63';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -50,11 +50,14 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v62';
+const BUILD_TAG = 'v63';
 let serverCommit = null;
 
 async function loadServerCommit() {
   if (serverCommit !== null) return serverCommit;
+  // On the direct path the page never needs the service to say which build it is: the stamp in this
+  // file is the answer, and a cross-origin health call at boot only competes for the network.
+  if (USE_DIRECT) { serverCommit = ''; return serverCommit; }
   try {
     const res = await fetch(API_BASE + '/api/health', { cache: 'no-store' });
     const data = await res.json();
