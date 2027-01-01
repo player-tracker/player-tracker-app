@@ -374,26 +374,29 @@ body {
   padding-bottom: 2px;
   scrollbar-width: none;
 }
-/* On a phone the team chips stack: every team is visible without a sideways scroll, and a chip
-   never sits half off the screen. Two per row when the names are short, one when they are long. */
+/* On a phone the chips are one draggable row.
+   They used to stack one per line, which put six teams and four filters between the top of the
+   screen and the first player: the list began below the fold. A single row that scrolls sideways
+   keeps every team reachable with a thumb and gives the list back its space. */
 @media (max-width: 639px) {
-  /* One team per line, full width of the content column: nothing sits beside anything, and the
-     page scrolls normally to reach the rest. The row keeps the pill's own height and spacing so it
-     reads as a list, not as five fat buttons. */
   .ptc-chips {
-    display: grid;
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-wrap: nowrap;
     gap: 6px;
-    overflow-x: visible;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    padding-bottom: 4px;
   }
   .ptc-chip {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    width: 100%;
-    min-height: 38px;
-    padding: 0 14px;
-    text-align: start;
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 34px;
+    padding: 0 12px;
+    white-space: nowrap;
+    scroll-snap-align: start;
   }
 }
 .ptc-chips::-webkit-scrollbar {
@@ -503,6 +506,26 @@ body {
   gap: 8px;
   margin-top: 6px;
 }
+/* The save bar of a long sheet stays where the thumb already is: pinned above the bottom
+   navigation, with its own surface so the names scrolling under it stay readable. */
+.ptc-save-dock {
+  position: sticky;
+  bottom: calc(var(--pt-bottomnav-h, 60px) + 8px);
+  z-index: 6;
+  margin: 10px -4px -4px;
+  padding: 8px 4px 4px;
+  background: linear-gradient(to top, var(--ptc-surface, #fff) 62%, transparent);
+  border-radius: 0 0 12px 12px;
+}
+.ptc-save-dock .ptc-actions-end { margin-top: 0; }
+.ptc-save-dock .ptc-btn, .ptc-save-dock button { min-height: 44px; }
+.ptc-progress {
+  margin: 2px 0 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ptc-ink-2, #4a6478);
+}
+.ptc-progress[data-done="0"] { color: var(--ptc-muted, #6b7f92); }
 
 /* ---------- buttons ---------- */
 .ptc-btn {
