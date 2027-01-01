@@ -510,7 +510,9 @@ body {
    navigation, with its own surface so the names scrolling under it stay readable. */
 .ptc-save-dock {
   position: sticky;
-  bottom: calc(var(--pt-bottomnav-h, 60px) + 8px);
+  /* This build has no bottom bar: the navigation lives in the drawer behind the menu button, so the
+     bar pins to the bottom edge itself, clear of the home indicator on a phone. */
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   z-index: 6;
   margin: 10px -4px -4px;
   padding: 8px 4px 4px;
