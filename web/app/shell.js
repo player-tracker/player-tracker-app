@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-58';
+const BUILD = 'pt-build-59';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v58';
+const BUILD_TAG = 'v59';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -84,8 +84,17 @@ const API_BASE = (params.get('api') || localStorage.getItem('pt.api') || (onStat
 const TOKEN_KEY = 'pt.token';
 const LOCALE_KEY = 'pt.locale';
 
+// The token lives in session storage so a reload keeps the session and closing the tab ends it.
+// A WebView can refuse that storage (some OEM builds, privacy modes): the token then lives in memory
+// only, and a sign-in that worked must never be reported as a failure because the store refused it.
+const tokenStore = {
+  get() { try { return sessionStorage.getItem(TOKEN_KEY); } catch (err) { return null; } },
+  set(value) { try { sessionStorage.setItem(TOKEN_KEY, value); } catch (err) { /* memory only */ } },
+  clear() { try { sessionStorage.removeItem(TOKEN_KEY); } catch (err) { /* nothing stored */ } },
+};
+
 const state = {
-  token: sessionStorage.getItem(TOKEN_KEY) || null,
+  token: tokenStore.get(),
   me: null,
   locale: localStorage.getItem(LOCALE_KEY) === 'en' ? 'en' : 'ar',
   active: (location.hash || '').replace('#', '') || 'dashboard',
@@ -509,10 +518,12 @@ function renderLogin(message, kind) {
           try {
             const out = await call('/api/demo-login', { method: 'POST' });
             state.token = out.token;
-            sessionStorage.setItem(TOKEN_KEY, out.token);
+            tokenStore.set(out.token);
             await boot();
           } catch (err) {
-            msg.textContent = err.code === 'demo_unavailable' ? t('demoOff') : t('demoFailed');
+            msg.textContent = err.code === 'demo_unavailable'
+              ? t('demoOff')
+              : t('demoFailed') + (err.status ? ' (' + err.status + ')' : '');
             msg.dataset.kind = 'err';
           } finally {
             btn.disabled = false;
@@ -550,7 +561,7 @@ function renderLogin(message, kind) {
       // or ends with whitespace, so it is trimmed.
       const out = await call('/api/login', { method: 'POST', body: { email: email.value.trim(), password: password.value.trim() } });
       state.token = out.token;
-      sessionStorage.setItem(TOKEN_KEY, out.token);
+      tokenStore.set(out.token);
       await boot();
     } catch (err) {
       msg.textContent = err.code === 'invalid_credentials'
@@ -611,7 +622,7 @@ function renderRegister(message) {
         body: { academy: academy.value.trim(), email: email.value.trim(), password: password.value },
       });
       state.token = out.token;
-      sessionStorage.setItem(TOKEN_KEY, out.token);
+      tokenStore.set(out.token);
       await boot();               // boot reads /api/me, which already carries the new academy
     } catch (err) {
       msg.textContent = err.code === 'email_taken' ? t('wrongLogin') : (err.message || t('registerFailed'));
@@ -627,7 +638,7 @@ function renderRegister(message) {
 function signOut() {
   state.token = null;
   state.me = null;
-  sessionStorage.removeItem(TOKEN_KEY);
+  tokenStore.clear();
   if (state.screen && state.screen.destroy) state.screen.destroy();
   state.screen = null;
   renderLogin();
