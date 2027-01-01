@@ -21,7 +21,7 @@ import { directFetch } from './direct.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-64';
+const BUILD = 'pt-build-p1';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -50,7 +50,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v64';
+const BUILD_TAG = 'p1';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -83,7 +83,9 @@ const params = new URLSearchParams(location.search);
 // origin, then the service itself - and only on a *.github.io host, so a local checkout still
 // defaults to same-origin.
 const STATIC_HOST_API = 'https://player-tracker-wjbg.onrender.com';
-const onStaticHost = /(^|\.)github\.io$/i.test(location.hostname);
+// github.io serves the app; the githack host serves the same files from a branch, which is how a
+// phase is reviewed before it is merged. Both are static: no API of their own.
+const onStaticHost = /(^|\.)github\.io$|(^|\.)githack\.com$/i.test(location.hostname);
 // On the static copy the browser talks to the database itself (see direct.js). On the service the
 // page is served by the same origin that answers /api, and its CSP allows only that origin, so the
 // direct path stays off there.
@@ -1224,6 +1226,8 @@ function renderApp() {
     // whatever they were looking at with a URL that says something else
     const screen = screenById(id) || screenById('dashboard');
     if (!screen) return;
+    // The screen owns the question; the shell only refuses to leave when the answer is no.
+    if (state.screen && state.screen.id !== screen.id && typeof state.screen.confirmLeave === 'function' && !state.screen.confirmLeave()) return;
     if (drawerOpen) setDrawer(false);
     if (state.screen && state.screen.destroy) state.screen.destroy();
     state.active = screen.id;
@@ -1286,6 +1290,14 @@ async function boot() {
     renderLogin(t('bootFail') + (err && err.message ? ` (${err.message})` : ''));
   }
 }
+
+// Closing the tab or the app with unsaved marks asks the same question the router asks.
+window.addEventListener('beforeunload', (event) => {
+  if (state.screen && typeof state.screen.confirmLeave === 'function' && !state.screen.confirmLeave()) {
+    event.preventDefault();
+    event.returnValue = '';
+  }
+});
 
 window.addEventListener('hashchange', () => {
   const id = (location.hash || '').replace('#', '');

@@ -272,11 +272,16 @@
   display: grid;
   gap: 12px;
 }
+/* A grid item never shrinks below its content unless it is told to, so a long team name in the
+   select pushed the whole row wider than the card and the score fields walked off the screen.
+   min(140px, 100%) keeps the track inside the container on a 320px phone, and min-width: 0 lets the
+   select itself shrink and ellipsise instead of forcing the layout. */
 .ptx-matches-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
   gap: 10px;
 }
+.ptx-matches-grid > * { min-width: 0; }
 .ptx-matches label {
   display: grid;
   gap: 6px;
@@ -286,6 +291,9 @@
 .ptx-matches input,
 .ptx-matches select {
   font: inherit;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   font-size: var(--pt-fs-md);
   min-height: 42px;
   padding: 6px 10px;
@@ -294,6 +302,9 @@
   background: var(--pt-field);
   color: var(--pt-ink);
 }
+/* the two score boxes are numbers, not prose: they pair up on any width */
+.ptx-matches-grid > label:has(> input[type="number"]) { min-width: 0; }
+.ptx-matches select { text-overflow: ellipsis; }
 .ptx-matches h2 {
   margin: 0;
   font-size: var(--pt-fs-lg);
