@@ -8,7 +8,7 @@
 //     than an honest "no connection": the request goes to the network, and when there is no
 //     network the worker answers 503 so the app can queue the write instead of showing fake data.
 
-const CACHE = 'pt-shell-v32';
+const CACHE = 'pt-shell-v33';
 // Every entry is relative to this worker's own folder, so the same file works on the service that
 // serves the app from its root and on the static copy that serves it from a repository subpath.
 const SHELL = [
@@ -111,7 +111,7 @@ self.addEventListener('fetch', (event) => {
   // shows «بنشغّل الخدمة…» while the API comes up (see wakeFetch in app/shell.js).
   if (request.mode === 'navigate') {
     event.respondWith((async () => {
-      const network = fetch(request);
+      const network = fetch(request, { cache: 'reload' });
       const cache = await caches.open(CACHE);
       const cached = await cache.match(new URL('app.html', self.location.href).href);
       if (!cached) return network.catch(offlineAnswer);
@@ -136,7 +136,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       const cache = await caches.open(CACHE);
       const cached = await cache.match(request);
-      const network = fetch(request);
+      const network = fetch(request, { cache: 'reload' });
       if (!cached) {
         try {
           const response = await network;
