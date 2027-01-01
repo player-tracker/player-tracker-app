@@ -39,6 +39,31 @@ const TABLES = {
   holidays: 'mova_holidays',
 };
 
+// Reads are cached for a few seconds and any write clears the cache. A coach moving between the
+// dashboard and a screen and back should not pay for the same six queries twice; a coach who just
+// saved something must see it immediately, which is why every write empties this.
+const READ_TTL_MS = 20000;
+const readCache = new Map();
+
+function cacheGet(key) {
+  const hit = readCache.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at > READ_TTL_MS) {
+    readCache.delete(key);
+    return null;
+  }
+  return hit.value;
+}
+
+function cacheSet(key, value) {
+  if (readCache.size > 120) readCache.clear();
+  readCache.set(key, { at: Date.now(), value });
+}
+
+function cacheClear() {
+  readCache.clear();
+}
+
 function json(data, status = 200) {
   if (status === 204) return new Response(null, { status: 204 });
   return new Response(JSON.stringify(data === undefined ? null : data), {
@@ -145,9 +170,14 @@ export async function directFetch(input, init, ctx) {
 
   // ---- the home screen ----------------------------------------------------------------------
   if (rest === 'dashboard' && method === 'GET') {
+    const key = 'dashboard:' + (token || '');
+    const hit = cacheGet(key);
+    if (hit) return json(hit);
     const aid = await academyId(call);
     if (!aid) return json({ error: 'forbidden', message: 'no academy membership' }, 403);
-    return json(await dashboard(call, aid));
+    const out = await dashboard(call, aid);
+    cacheSet(key, out);
+    return json(out);
   }
 
   // ---- attendance, saved in one write -------------------------------------------------------
@@ -200,7 +230,25 @@ export async function directFetch(input, init, ctx) {
     return json(Array.isArray(r.data) ? r.data[0] : null);
   }
 
+  if (rest === 'players/height-status' && method === 'GET') {
+    const r = await call('/rest/v1/rpc/player_height_status', { method: 'POST', body: {} });
+    if (r.status >= 400) return json({ error: 'db_error' }, r.status);
+    return json(r.data);
+  }
+
+  if (rest === 'player_measurements' && method === 'GET') {
+    const key = 'measurements:' + (url.search || '') + ':' + (token || '');
+    const hit = cacheGet(key);
+    if (hit) return json(hit);
+    const r = await call('/rest/v1/player_measurements' + (url.search || '?select=*'));
+    if (r.status >= 400) return json({ error: 'db_error' }, r.status);
+    cacheSet(key, r.data);
+    return json(r.data);
+  }
+
   // ---- every plain table --------------------------------------------------------------------
+  if (method !== 'GET') cacheClear();
+
   // Only a UUID is a row id: other subpaths (/api/players/height-status) belong to the service.
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const parts = rest.split('/');
@@ -212,8 +260,13 @@ export async function directFetch(input, init, ctx) {
   const qs = url.search || '?select=*';
 
   if (method === 'GET' && !id) {
+    const key = 'list:' + table + qs + ':' + (token || '');
+    const hit = cacheGet(key);
+    if (hit) return json(hit);
     const r = await call('/rest/v1/' + table + qs);
-    return r.status >= 400 ? json({ error: 'db_error' }, r.status) : json(r.data);
+    if (r.status >= 400) return json({ error: 'db_error' }, r.status);
+    cacheSet(key, r.data);
+    return json(r.data);
   }
   if (method === 'GET' && id) {
     const r = await call('/rest/v1/' + table + '?id=eq.' + encodeURIComponent(id) + '&select=*');
