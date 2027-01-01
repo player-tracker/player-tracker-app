@@ -8,36 +8,38 @@
 //     than an honest "no connection": the request goes to the network, and when there is no
 //     network the worker answers 503 so the app can queue the write instead of showing fake data.
 
-const CACHE = 'pt-shell-v30';
+const CACHE = 'pt-shell-v31';
+// Every entry is relative to this worker's own folder, so the same file works on the service that
+// serves the app from its root and on the static copy that serves it from a repository subpath.
 const SHELL = [
-  '/app.html',
-  '/app/shell.js',
-  '/app/offline.js',
-  '/app/shell.css',
-  '/manifest.webmanifest',
-  '/assets/css/tokens.css',
-  '/assets/css/base.css',
-  '/assets/css/components.css',
-  '/assets/css/app.css',
-  '/assets/img/logo.png',
-  '/assets/img/icon-192.png',
-  '/assets/img/icon-512.png',
-  '/assets/img/icon-512-maskable.png',
-  '/assets/img/brand/hoopmova-mark-loop.svg',
-  '/assets/css/arabic.css',
+  'app.html',
+  'app/shell.js',
+  'app/offline.js',
+  'app/shell.css',
+  'manifest.webmanifest',
+  'assets/css/tokens.css',
+  'assets/css/base.css',
+  'assets/css/components.css',
+  'assets/css/app.css',
+  'assets/img/logo.png',
+  'assets/img/icon-192.png',
+  'assets/img/icon-512.png',
+  'assets/img/icon-512-maskable.png',
+  'assets/img/brand/hoopmova-mark-loop.svg',
+  'assets/css/arabic.css',
   // the same ?v= the stylesheet asks for, so a font file from an older build cannot answer here
-  '/assets/fonts/milan-display-black.woff2?v=5',
-  '/assets/fonts/almarai-400-arabic.woff2?v=5',
-  '/assets/fonts/almarai-700-arabic.woff2?v=5',
-  '/assets/fonts/almarai-800-arabic.woff2?v=5',
-  '/assets/fonts/almarai-400-latin.woff2?v=5',
-  '/assets/fonts/almarai-700-latin.woff2?v=5',
-  '/assets/fonts/russo-one-400.woff2?v=6',
-  '/assets/fonts/poppins-400.woff2?v=6',
-  '/assets/fonts/poppins-500.woff2?v=6',
-  '/assets/fonts/poppins-600.woff2?v=6',
-  '/assets/fonts/poppins-700.woff2?v=6',
-  '/assets/fonts/poppins-800.woff2?v=6',
+  'assets/fonts/milan-display-black.woff2?v=5',
+  'assets/fonts/almarai-400-arabic.woff2?v=5',
+  'assets/fonts/almarai-700-arabic.woff2?v=5',
+  'assets/fonts/almarai-800-arabic.woff2?v=5',
+  'assets/fonts/almarai-400-latin.woff2?v=5',
+  'assets/fonts/almarai-700-latin.woff2?v=5',
+  'assets/fonts/russo-one-400.woff2?v=6',
+  'assets/fonts/poppins-400.woff2?v=6',
+  'assets/fonts/poppins-500.woff2?v=6',
+  'assets/fonts/poppins-600.woff2?v=6',
+  'assets/fonts/poppins-700.woff2?v=6',
+  'assets/fonts/poppins-800.woff2?v=6',
 ];
 
 self.addEventListener('install', (event) => {
@@ -111,7 +113,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith((async () => {
       const network = fetch(request);
       const cache = await caches.open(CACHE);
-      const cached = await cache.match('/app.html');
+      const cached = await cache.match(new URL('app.html', self.location.href).href);
       if (!cached) return network.catch(offlineAnswer);
       const timer = new Promise((resolve) => setTimeout(() => resolve(null), WAKE_GRACE_MS));
       const first = await Promise.race([network.catch(() => null), timer]);
