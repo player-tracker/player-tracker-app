@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-57';
+const BUILD = 'pt-build-58';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,13 +49,13 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v57';
+const BUILD_TAG = 'v58';
 let serverCommit = null;
 
 async function loadServerCommit() {
   if (serverCommit !== null) return serverCommit;
   try {
-    const res = await fetch('/api/health', { cache: 'no-store' });
+    const res = await fetch(API_BASE + '/api/health', { cache: 'no-store' });
     const data = await res.json();
     serverCommit = (data && data.commit) || '';
   } catch (err) {
@@ -71,8 +71,16 @@ function buildTag() {
 }
 
 const params = new URLSearchParams(location.search);
-// Same origin by default (the API serves this page), overridable for local work: /app.html?api=http://localhost:8080
-const API_BASE = (params.get('api') || localStorage.getItem('pt.api') || '').replace(/\/$/, '');
+// Where the API lives.
+//
+// The app runs in two places. On the Render service the API serves this page, so the base is empty
+// and every call is same-origin. On the static copy (GitHub Pages) there is no API at all: the page
+// is only files, so the base has to point at the service. ?api= wins, then a base stored on this
+// origin, then the service itself - and only on a *.github.io host, so a local checkout still
+// defaults to same-origin.
+const STATIC_HOST_API = 'https://player-tracker-wjbg.onrender.com';
+const onStaticHost = /(^|\.)github\.io$/i.test(location.hostname);
+const API_BASE = (params.get('api') || localStorage.getItem('pt.api') || (onStaticHost ? STATIC_HOST_API : '')).replace(/\/$/, '');
 const TOKEN_KEY = 'pt.token';
 const LOCALE_KEY = 'pt.locale';
 
@@ -1224,7 +1232,7 @@ if ('serviceWorker' in navigator) {
     reloading = true;
     location.reload();
   });
-  navigator.serviceWorker.register('/sw.js').then((reg) => {
+  navigator.serviceWorker.register(new URL('sw.js', location.href).pathname).then((reg) => {
     // ask for the new worker now instead of waiting for the browser's own check
     reg.update().catch(() => {});
   }).catch(() => {});
