@@ -1,40 +1,56 @@
-# Keeps the free Render web service awake so the app opens on a phone without a cold-start timeout.
-# A free Render instance sleeps after 15 minutes with no traffic; the next request then waits for a
-# cold start (~30-60s) and a mobile browser gives up with ERR_TIMED_OUT.
+# Keeps the free Render web service awake so the app answers immediately on a phone.
 #
-# This pings /api/health (a static JSON answer, no database call) every 5 minutes during Egypt
-# daytime/evening (04:00-23:00 UTC = 06:00-01:00 EET). It is deliberately NOT 24/7: a free instance
-# gets 750 hours a month and 24/7 awake is ~730, leaving almost no margin for builds; if the account
-# runs out, Render suspends the service until the next month. Widen the cron to "*/5 * * * *" only
-# after checking the Render usage page.
+# A free Render instance sleeps after 15 minutes with no traffic, and the next request then waits
+# ~50-60 seconds for a cold start. That wait is what a coach sees as a dead app: the WebView splash
+# sits there, or the browser gives up with a timeout.
+#
+# A plain "*/5 * * * *" cron is NOT enough here. GitHub throttles high-frequency schedules: the runs
+# landed 40-50 minutes apart, so the service was asleep almost every time someone opened the app.
+# This workflow instead starts a job that pings every 5 minutes for about five hours, and four
+# staggered jobs cover 04:00-23:00 UTC (06:00-01:00 Egypt). Outside that window the service sleeps
+# on purpose: a free instance gets 750 hours a month and 24/7 awake is ~730, which would leave no
+# margin for deploys and Render would suspend the service until the next month.
+#
+# If Render ever shows the month's hours running low, shorten the loop below - never widen it.
+
 name: keep-alive
 
 on:
   schedule:
-    - cron: '*/5 4-22 * * *'
+    - cron: '0 4 * * *'
+    - cron: '0 9 * * *'
+    - cron: '0 14 * * *'
+    - cron: '0 19 * * *'
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: keepalive
+  group: keepalive-${{ github.event.schedule || 'manual' }}
   cancel-in-progress: false
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # the job itself is capped at 6h by GitHub; stay under it with room for the last ping
+    timeout-minutes: 350
     steps:
-      - name: Wake the service and confirm it answers
+      - name: Ping every five minutes
         run: |
           url="https://player-tracker-wjbg.onrender.com/api/health"
-          for i in 1 2 3; do
-            code=$(curl -sS -o /tmp/health.json -m 90 -w '%{http_code}' "$url" || echo "000")
-            echo "attempt $i: HTTP $code"
+          end=$(( $(date +%s) + 5*3600 + 900 ))
+          ok=0
+          failed=0
+          while [ "$(date +%s)" -lt "$end" ]; do
+            code=$(curl -sS -o /tmp/health.json -m 120 -w '%{http_code}' "$url" || echo "000")
             if [ "$code" = "200" ]; then
-              cat /tmp/health.json; echo; exit 0
+              ok=$((ok+1))
+            else
+              failed=$((failed+1))
+              echo "ping failed: HTTP $code"
             fi
-            sleep 20
+            sleep 285
           done
-          echo "service did not answer 200 after 3 attempts"
-          exit 1
+          echo "pings answered=$ok failed=$failed"
+          # a run that never reached the service is a broken keep-alive, not a quiet one
+          [ "$ok" -gt 0 ]
