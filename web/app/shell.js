@@ -12,6 +12,7 @@
 import { moduleById, modules, createApi, translate, dirOf } from '../modules/core/index.js';
 import { icon } from '../modules/core/ui.js';
 import { flushOps, pendingCount, sendOrQueue } from './offline.js';
+import { directFetch } from './direct.js';
 
 // ---- the build this page is running -------------------------------------------------------
 // A returning visitor can hold an old worker, an old cache or an old font for days: iOS keeps a
@@ -20,7 +21,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-61';
+const BUILD = 'pt-build-62';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +50,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v61';
+const BUILD_TAG = 'v62';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -80,6 +81,10 @@ const params = new URLSearchParams(location.search);
 // defaults to same-origin.
 const STATIC_HOST_API = 'https://player-tracker-wjbg.onrender.com';
 const onStaticHost = /(^|\.)github\.io$/i.test(location.hostname);
+// On the static copy the browser talks to the database itself (see direct.js). On the service the
+// page is served by the same origin that answers /api, and its CSP allows only that origin, so the
+// direct path stays off there.
+const USE_DIRECT = onStaticHost;
 const API_BASE = (params.get('api') || localStorage.getItem('pt.api') || (onStaticHost ? STATIC_HOST_API : '')).replace(/\/$/, '');
 const TOKEN_KEY = 'pt.token';
 const LOCALE_KEY = 'pt.locale';
@@ -356,7 +361,7 @@ function safeToRetry(input, init) {
 let wakeNotice = null;
 
 function showWakeNotice() {
-  if (wakeNotice || !document.body) return;
+  if (USE_DIRECT || wakeNotice || !document.body) return;
   const dir = document.documentElement.getAttribute('dir') || 'rtl';
   const box = el('div', { id: 'pt-wake', attrs: { role: 'status', 'aria-live': 'polite', dir } });
   box.style.cssText = 'position:fixed;inset-inline:0;bottom:18px;z-index:9999;display:flex;justify-content:center;pointer-events:none;';
@@ -377,6 +382,21 @@ function hideWakeNotice() {
 }
 
 async function wakeFetch(input, init = {}) {
+  if (USE_DIRECT) {
+    // Answered from the database in the browser: no service, no wake, no wait.
+    try {
+      const direct = await directFetch(input, init, { token: () => state.token });
+      if (direct) return direct;
+    } catch (err) {
+      return new Response(JSON.stringify({ error: 'network_error', message: 'no connection' }), {
+        status: 503,
+        headers: { 'content-type': 'application/json; charset=utf-8' },
+      });
+    }
+    // What is left still belongs to the service (billing, export, the schedule engine). One attempt:
+    // a coach must get an honest "no connection" in a second, not a two minute wait.
+    return fetch(input, init);
+  }
   const delays = safeToRetry(input, init) ? WAKE_DELAYS_MS : [0];
   let lastError = null;
   // an attempt can sit there for a minute without failing, so the strip is on a timer rather than
