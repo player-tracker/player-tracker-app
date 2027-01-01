@@ -20,7 +20,7 @@ import { flushOps, pendingCount, sendOrQueue } from './offline.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-59';
+const BUILD = 'pt-build-60';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -49,7 +49,7 @@ await reconcileBuild();
 // Two deploys look identical on a phone that is holding an old copy, so the running build is
 // printed on every screen: the stamp from this file, and the commit the server itself reports.
 // The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'v59';
+const BUILD_TAG = 'v60';
 let serverCommit = null;
 
 async function loadServerCommit() {
@@ -106,6 +106,7 @@ const S = {
   ar: {
     appName: 'HOOPMOVA',
     waking: 'بنشغّل الخدمة… لحظة.',
+    signingIn: 'بندخل…',
     moreNav: 'المزيد',
     menuTitle: 'القائمة',
     closeMenu: 'إغلاق القائمة',
@@ -187,6 +188,7 @@ const S = {
   en: {
     appName: 'HOOPMOVA',
     waking: 'Starting the service… one moment.',
+    signingIn: 'Signing in…',
     moreNav: 'More',
     menuTitle: 'Menu',
     closeMenu: 'Close menu',
@@ -513,8 +515,15 @@ function renderLogin(message, kind) {
         text: t('demoEnter'),
         onClick: async (event) => {
           const btn = event.currentTarget;
-          btn.disabled = true;
+          // Never `disabled`: a button that goes grey and stays grey while a sleeping server wakes
+          // reads as a broken app. It keeps its look, says what it is doing, and stays tappable.
+          if (btn.dataset.busy === '1') return;
+          btn.dataset.busy = '1';
+          const label = btn.textContent;
+          btn.textContent = t('signingIn');
           msg.textContent = '';
+          // a second tap after ten seconds is allowed: the first attempt may be waiting on a wake
+          const release = setTimeout(() => { btn.dataset.busy = ''; }, 10000);
           try {
             const out = await call('/api/demo-login', { method: 'POST' });
             state.token = out.token;
@@ -526,7 +535,9 @@ function renderLogin(message, kind) {
               : t('demoFailed') + (err.status ? ' (' + err.status + ')' : '');
             msg.dataset.kind = 'err';
           } finally {
-            btn.disabled = false;
+            clearTimeout(release);
+            btn.dataset.busy = '';
+            btn.textContent = label;
           }
         },
       }),
@@ -552,9 +563,13 @@ function renderLogin(message, kind) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    msg.textContent = '';
     const button = form.querySelector('button[type="submit"]');
-    button.disabled = true;
+    if (button.dataset.busy === '1') return;
+    button.dataset.busy = '1';
+    const buttonLabel = button.textContent;
+    button.textContent = t('signingIn');
+    const release = setTimeout(() => { button.dataset.busy = ''; }, 10000);
+    msg.textContent = '';
     try {
       // A password copied from the vault page can carry a trailing space or newline, and the
       // server then says "wrong password" for a credential that is right. No password here starts
@@ -570,7 +585,9 @@ function renderLogin(message, kind) {
           ? t('networkError')
           : err.message || t('wrongLogin');
     } finally {
-      button.disabled = false;
+      clearTimeout(release);
+      button.dataset.busy = '';
+      button.textContent = buttonLabel;
     }
   });
 
@@ -613,9 +630,13 @@ function renderRegister(message) {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    msg.textContent = '';
     const button = form.querySelector('button[type="submit"]');
-    button.disabled = true;
+    if (button.dataset.busy === '1') return;
+    button.dataset.busy = '1';
+    const buttonLabel = button.textContent;
+    button.textContent = t('signingIn');
+    const release = setTimeout(() => { button.dataset.busy = ''; }, 10000);
+    msg.textContent = '';
     try {
       const out = await call('/api/register', {
         method: 'POST',
@@ -627,7 +648,9 @@ function renderRegister(message) {
     } catch (err) {
       msg.textContent = err.code === 'email_taken' ? t('wrongLogin') : (err.message || t('registerFailed'));
     } finally {
-      button.disabled = false;
+      clearTimeout(release);
+      button.dataset.busy = '';
+      button.textContent = buttonLabel;
     }
   });
 
