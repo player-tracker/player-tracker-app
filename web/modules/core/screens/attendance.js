@@ -154,12 +154,22 @@ export const attendanceScreen = {
       const sessionStatus = session && session.status && session.status !== 'scheduled'
         ? pill(view.t(`session.status.${session.status}`), session.status === 'cancelled' ? 'warn' : 'navy')
         : null;
+      const progressHost = h('p', { class: 'ptc-progress', attrs: { role: 'status', 'aria-live': 'polite' } });
       const summaryHost = h('div', { class: 'ptc-summary' });
       const rosterHost = h('ul', { class: 'ptc-list ptc-roster' });
 
       function renderSummary() {
         const t2 = view.t.bind(view);
         const sum = summarize(state.roster, state.records);
+        // How far down the sheet the coach is. The pills below count states; this counts the work
+        // that is still open, which is the question a coach actually asks while walking the line.
+        if (progressHost) {
+          const done = state.roster.filter((player) => state.draft[player.id]).length;
+          progressHost.textContent = t2('attendance.progress')
+            .replace('{done}', String(done))
+            .replace('{total}', String(state.roster.length));
+          progressHost.dataset.done = String(done);
+        }
         // appended in reverse of the reading order so RTL starts with the rate
         summaryHost.replaceChildren(
           ...(sessionStatus ? [sessionStatus] : []),
@@ -253,9 +263,12 @@ export const attendanceScreen = {
 
       const saveBtn = button(t('attendance.save'), {
         onClick: async () => {
+          // One save at a time: a second tap while the first is in flight would post the sheet twice
           if (state.saving) return;
           state.saving = true;
           saveBtn.disabled = true;
+          const saveLabel = saveBtn.textContent;
+          saveBtn.textContent = t('attendance.saving');
           try {
             let result;
             try {
@@ -288,6 +301,7 @@ export const attendanceScreen = {
           } finally {
             state.saving = false;
             saveBtn.disabled = false;
+            saveBtn.textContent = saveLabel;
           }
         },
       });
@@ -320,14 +334,26 @@ export const attendanceScreen = {
         ),
         card(
           h('div', { class: 'ptc-card-head' }, h('h2', { class: 'ptc-h2', text: t('attendance.roster') }), h('div', { class: 'ptc-card-actions' }, markAll)),
+          progressHost,
           summaryHost,
           rosterHost,
-          h('div', { class: 'ptc-actions-end' }, saveBtn),
+          // Pinned above the bottom navigation on a phone: the coach saves with the thumb that is
+          // already there, without scrolling to the end of a twelve-name list first.
+          h('div', { class: 'ptc-save-dock' }, h('div', { class: 'ptc-actions-end' }, saveBtn)),
         ),
       );
     }
 
     const controller = {
+      // Asked by the shell before it leaves this screen. The sheet on the device is the only copy of
+      // work the coach did on the court, so leaving with unsaved marks needs a yes.
+      confirmLeave() {
+        if (!state.sessionId || state.saving) return true;
+        const changes = planChanges({ roster: state.roster, records: state.records, draft: state.draft });
+        const pending = changes.create.length + changes.update.length + changes.remove.length;
+        if (!pending) return true;
+        return window.confirm(t('attendance.unsaved'));
+      },
       refresh: () => view.run(load, () => paint()),
       setLocale(locale) {
         view.setLocale(locale);

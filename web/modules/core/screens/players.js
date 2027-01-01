@@ -243,9 +243,11 @@ export const playersScreen = {
       }
 
       view.paint(
-        view.header([button(t('players.add'), { onClick: () => openForm(null), iconName: 'plus' })]),
+        view.header([]),
         teamChips,
-        h('div', { class: 'ptc-toolbar' }, search, activeToggle, summary),
+        // The add button sits with the search box instead of in the screen header: one row the thumb
+        // reaches without travelling, and one row less between the top of the screen and the list.
+        h('div', { class: 'ptc-toolbar' }, search, button(t('players.add'), { onClick: () => openForm(null), iconName: 'plus' }), activeToggle, summary),
         heightChips,
         heightCaption,
         card(listHost),
