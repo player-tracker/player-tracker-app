@@ -776,6 +776,40 @@ function mountMatches(host) {
   return { destroy() {} };
 }
 
+// ---- about --------------------------------------------------------------------------------
+// The version used to sit as a fixed stamp in the corner of every screen, which is a debug label
+// a coach should never have to read. It lives here now, next to what the app actually is.
+function mountAbout(host) {
+  const row = (label, value) =>
+    el(
+      'div',
+      { class: 'ptx-about-row' },
+      el('span', { class: 'ptx-about-label', text: label }),
+      el('span', { class: 'ptx-about-value', text: value, attrs: { dir: 'ltr' } }),
+    );
+
+  host.append(
+    el(
+      'div',
+      { class: 'ptx-about' },
+      el('div', { class: 'ptx-about-brand' }, lockup('light', 40, { tagline: true })),
+      el(
+        'section',
+        { class: 'ptc-card' },
+        el('h1', { class: 'ptc-h1', text: t('about') }),
+        row(t('about.version'), BUILD_TAG),
+        row(t('about.build'), BUILD),
+        el('h2', { text: t('about.fonts') }),
+        el('p', { class: 'ptc-muted', text: t('about.fontsBody') }),
+        el('h2', { text: t('about.data') }),
+        el('p', { class: 'ptc-muted', text: t('about.dataBody') }),
+        el('p', { class: 'ptc-muted', text: t('about.rights') }),
+      ),
+    ),
+  );
+  return { destroy() {} };
+}
+
 function screenById(id) {
   const core = moduleById(id);
   if (core) return core;
