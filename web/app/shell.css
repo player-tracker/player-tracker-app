@@ -662,3 +662,32 @@ body.ptx-drawer-open { overflow: hidden; overscroll-behavior: none; }
    outside the box the header gave it. */
 .ptx-lockup { overflow: hidden; }
 .ptx-lockup-mark { overflow: hidden; clip-path: inset(0); }
+
+/* ---- about --------------------------------------------------------------------------------
+   One quiet page: the brand, then the facts a person asks about an app they trust. Nothing here
+   competes with the screens they came from. */
+.ptx-about {
+  display: grid;
+  gap: 14px;
+  padding: 14px 14px 28px;
+  max-width: 620px;
+  margin: 0 auto;
+}
+.ptx-about-brand { display: flex; justify-content: center; padding: 6px 0 2px; }
+.ptx-about .ptc-card { display: grid; gap: 6px; }
+.ptx-about h2 {
+  font-family: var(--pt-font-display);
+  font-size: var(--pt-fs-lg, 18px);
+  line-height: 1.4;
+  margin: 14px 0 0;
+}
+.ptx-about-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--pt-navy-200);
+}
+.ptx-about-label { color: var(--pt-navy-400); font-size: var(--pt-fs-sm, 13px); }
+.ptx-about-value { font-weight: 700; font-size: var(--pt-fs-sm, 13px); }

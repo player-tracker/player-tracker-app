@@ -21,7 +21,7 @@ import { directFetch } from './direct.js';
 // serves the shell network-first. So the build is stamped here, and a browser that last ran a
 // different stamp drops its worker and its caches and loads once more. Nobody clears anything by
 // hand, and a phone that has been asleep for a week catches up on its first load.
-const BUILD = 'pt-build-p1';
+const BUILD = 'pt-build-p2';
 const BUILD_KEY = 'pt.build';
 
 async function reconcileBuild() {
@@ -46,35 +46,7 @@ async function reconcileBuild() {
 
 await reconcileBuild();
 
-// ---- which build is on screen ---------------------------------------------------------------
-// Two deploys look identical on a phone that is holding an old copy, so the running build is
-// printed on every screen: the stamp from this file, and the commit the server itself reports.
-// The server's word wins, because the server is the thing that changed.
-const BUILD_TAG = 'p1';
-let serverCommit = null;
-
-async function loadServerCommit() {
-  if (serverCommit !== null) return serverCommit;
-  // On the direct path the page never needs the service to say which build it is: the stamp in this
-  // file is the answer, and a cross-origin health call at boot only competes for the network.
-  if (USE_DIRECT) { serverCommit = ''; return serverCommit; }
-  try {
-    const res = await fetch(API_BASE + '/api/health', { cache: 'no-store' });
-    const data = await res.json();
-    serverCommit = (data && data.commit) || '';
-  } catch (err) {
-    serverCommit = '';
-  }
-  return serverCommit;
-}
-
-function buildTag() {
-  // On the direct path there is no server to ask, and a trailing ellipsis would read as a page still
-  // loading: the stamp in this file is the whole answer.
-  const tag = el('div', { class: 'ptx-build', id: 'pt-build', text: USE_DIRECT ? BUILD_TAG : BUILD_TAG + ' · …', attrs: { dir: 'ltr' } });
-  loadServerCommit().then((commit) => { if (commit) tag.textContent = BUILD_TAG + ' · ' + commit; });
-  return tag;
-}
+const BUILD_TAG = 'p2';
 
 const params = new URLSearchParams(location.search);
 // Where the API lives.
@@ -618,7 +590,7 @@ function renderLogin(message, kind) {
     }
   });
 
-  document.body.replaceChildren(el('div', { class: 'ptx-login' }, form), buildTag());
+  document.body.replaceChildren(el('div', { class: 'ptx-login' }, form));
   email.focus();
 }
 
@@ -681,7 +653,7 @@ function renderRegister(message) {
     }
   });
 
-  document.body.replaceChildren(el('div', { class: 'ptx-login' }, form), buildTag());
+  document.body.replaceChildren(el('div', { class: 'ptx-login' }, form));
   academy.focus();
 }
 
@@ -810,10 +782,17 @@ function screenById(id) {
   if (id === 'matches') {
     return { id: 'matches', titleKey: null, mount: (host) => mountMatches(host) };
   }
+  if (id === 'about') {
+    return { id: 'about', titleKey: null, mount: (host) => mountAbout(host) };
+  }
   return null;
 }
 
-const NAV = () => [...modules.map((m) => ({ id: m.id, title: translate(state.locale, m.titleKey) })), { id: 'matches', title: t('matches') }];
+const NAV = () => [
+  ...modules.map((m) => ({ id: m.id, title: translate(state.locale, m.titleKey) })),
+  { id: 'matches', title: t('matches') },
+  { id: 'about', title: t('about') },
+];
 
 // How many writes are still on the device, said plainly. A coach must never wonder whether the
 // attendance he took on the court was sent.
@@ -964,6 +943,7 @@ function renderApp() {
           ...group.items.map(drawerRow),
         ),
       ),
+      drawerRow('about'),
       moreRow,
       account,
     );
@@ -1217,7 +1197,7 @@ function renderApp() {
     ),
   );
 
-  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host), scrim, drawer, notifPanel, buildTag());
+  document.body.replaceChildren(el('div', { class: 'ptx-shell' }, header, host), scrim, drawer, notifPanel);
   paintDrawer();
   state.syncChip = document.querySelector('.ptx-sync');
   paintSync();
